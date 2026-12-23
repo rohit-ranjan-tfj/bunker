@@ -31,7 +31,16 @@ Done
 
 Done
 - New shell: pane rail, per-pane history (search, pin, rename, export, delete), memory meter, start screens, composer with model picker and thinking switch, permission and question docks, Models pane with tuning (context, parallel requests, cache precision, thinking) and a live memory estimate.
+- Model library: curated catalogue, Hugging Face search, every variant with size and fit, download queue with pause, resume and cancel that survives a restart, delete with confirmation. A 3.4 GB download and a 2.7 GB delete were done from the app.
+- Work on Qwen3.5 4B: search, two reads, an approved file write and a summary in 60 s.
+- Review panel for Work and Code: changes with diffs, undo and restore, file browser and viewer, and a terminal in Code (xterm.js over the server's PTY route). Works in plain folders (D12).
+- Message box: attach pictures and text files (button, paste, drop), `@` file mentions, `/` commands. Qwen3.5 4B read the text in a pasted picture.
+- Settings pane, command palette (Cmd+K), search inside conversations (D14), phone-width layout, dark and light.
+- Code on its own agent profile (D13); approval cards show the proposed change (D15).
+- Tests at this point: engines 33, governor 20, library 67, hub 6 (file routes, including refusal of paths and links that leave the home folder).
+- 22:42. Milestone 1 is functionally complete about 1 h 20 min after it started, well inside its box.
 
 Open
+- A session whose changes were undone keeps showing the old diff until the next request; the banner says the changes are undone.
 - Commits use a local placeholder identity (`Bunker build <bunker@localhost>`) because this Mac has no git identity set. Change it with `git config user.name` and `git config user.email` in `bunker/` if you want your own on later commits.
 - Measurements so far were taken with other apps holding about 9 GB of the 16 GB. The final pass should repeat them with those apps closed.

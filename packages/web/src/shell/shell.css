@@ -1062,6 +1062,57 @@
     font-size: 12px;
   }
 
+  .bk-dock-diff {
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--v2-border-border-muted);
+    border-radius: 9px;
+    background: var(--v2-background-bg-base);
+  }
+
+  .bk-dock-diff figcaption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--v2-border-border-muted);
+    font-family: var(--font-family-mono, ui-monospace, monospace);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bk-dock-diff figcaption .bk-truncate {
+    flex: 1;
+  }
+
+  .bk-dock-diff pre {
+    max-height: 220px;
+    margin: 0;
+    padding: 6px 0;
+    overflow: auto;
+    font-family: var(--font-family-mono, ui-monospace, monospace);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .bk-dock-diff pre span {
+    display: block;
+    padding: 0 10px;
+    white-space: pre;
+  }
+
+  .bk-dock-diff pre span[data-sign="+"] {
+    background: color-mix(in srgb, var(--bk-ok) 14%, transparent);
+  }
+
+  .bk-dock-diff pre span[data-sign="-"] {
+    background: color-mix(in srgb, var(--bk-danger) 14%, transparent);
+  }
+
+  .bk-dock-diff pre span[data-sign="more"] {
+    color: var(--v2-text-text-faint);
+  }
+
   /* Settings */
 
   .bk-settings {

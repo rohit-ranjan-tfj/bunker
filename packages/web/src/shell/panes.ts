@@ -29,7 +29,7 @@ export const panes: readonly PaneInfo[] = [
 export const paneInfo = (id: PaneID) => panes.find((pane) => pane.id === id) ?? panes[0]
 
 /** The agent each session pane starts new sessions with. */
-export const paneAgent: Record<SessionPane, string> = { chat: "chat", work: "work", code: "build" }
+export const paneAgent: Record<SessionPane, string> = { chat: "chat", work: "work", code: "code" }
 
 /** Agents whose sessions belong to other panes, or to no list at all. */
 const hiddenAgents = new Set(["swarm", "browser", "automation", "title", "summary", "compaction"])

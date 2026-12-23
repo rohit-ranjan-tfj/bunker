@@ -82,3 +82,26 @@ omlx is 35% faster alone and 46% faster across four parallel requests, and reads
 - The harness loads project instructions from the folder a session runs in. Run from the repository it sent a 5,900-token prompt (this repo's `AGENTS.md`) with every chat message: first token after 11.6 s. Chat sessions now run in `~/Bunker/files/chat`, which holds no project files: 690 tokens, first token after 1.8 s, 38 tok/s (Qwen3.5 4B GGUF).
 - The harness sends title requests with no output limit, and a thinking model wrote 3,000 tokens for one title. The harness now labels each request with its kind (`x-bunker-request-kind`), and the gateway turns thinking off and caps titles at 40 tokens: a title takes 1.8 s.
 - Tool calls go straight to the model's tool-calling (`-codemode_agents`), not through the script runner (see D7).
+
+### D12. Review and undo work in any folder, not only Git repositories
+
+The core recorded file snapshots only inside a Git repository, so a session in a plain folder had no diff and no undo. Most Work folders are plain folders. `core/src/snapshot.ts` now treats a folder with no repository as its own worktree with no ignore rules. Checked from the app in `~/Bunker/files/work/sample` and `~/Bunker/files/code/sample-app` (neither is a repository): the Changes panel listed the edits, Undo put the files back, Restore reapplied them.
+
+### D13. Code has its own agent profile; the stock coding agent is not used
+
+The stock `build` agent runs in the script-writing tool mode (one `execute` tool that takes JavaScript). Qwen3.5 4B could not drive it: in a test it called `tools.read`, `tools.shell` and `search` as if they were tools and wrote Python into `execute`, and got nowhere in 20 seconds. Code now uses a `code` agent defined by the hub: the same direct tools as Work, a 150-word prompt, and the same rule (look freely, ask before changing files or running commands).
+
+Measured on Qwen3.5 4B (MLX 4-bit) in `sample-app`, a Python module with two bugs and four tests: it ran the tests, read the file, made two correct edits and re-ran the tests to green in 1 min 32 s including four approvals by hand; about 42 tokens/s throughout. A one-line fix with a check took 55 s.
+
+### D14. History search uses the core's own full-text index
+
+The core keeps a full-text index of titles and message text but exposed it only as an agent tool. One route was added, `GET /api/experimental/history/search`, so the sidebar search and the command palette find words inside conversations. No second index is kept.
+
+### D15. Approval cards show the change itself
+
+An edit's permission request already carries the proposed patch. The card shows it (up to 24 lines) with the counts, so approving is a decision about the change and not about a file name.
+
+### D16. Added by the user during the build: a maintainer agent
+
+The user asked for an agent they can talk to in plain language to add a model (it finds the exact repository and variant and either queues it or says what to enter) and to make small changes to Bunker's own code. Planned as a `maintainer` agent on top of the Code agent and the model library, after small-model mode: model lookups through the hub's catalogue and search routes, self-edits confined to the Bunker source folder with the usual approval card and undo, and a rebuild step it must run and pass before it reports success.
+

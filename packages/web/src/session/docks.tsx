@@ -22,6 +22,34 @@ const actions: Record<string, string> = {
   browser: "use the browser",
 }
 
+type ProposedChange = { file: string; additions: number; deletions: number; lines: { sign: "+" | "-" | " "; text: string }[]; more: number }
+
+const previewLines = 24
+
+/** The change an edit or write is asking to make, read from the unified patch the tool attaches to its request. */
+function proposed(request: PermissionRequest): ProposedChange[] {
+  const files = request.metadata?.files
+  if (!Array.isArray(files)) return []
+  return files.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return []
+    const { file, patch, additions, deletions } = item
+    if (typeof file !== "string" || typeof patch !== "string") return []
+    const body = patch
+      .split("\n")
+      .filter((line) => /^[+\- ]/.test(line) && !line.startsWith("+++") && !line.startsWith("---"))
+      .map((line) => ({ sign: line[0] as "+" | "-" | " ", text: line.slice(1) }))
+    return [
+      {
+        file,
+        additions: typeof additions === "number" ? additions : 0,
+        deletions: typeof deletions === "number" ? deletions : 0,
+        lines: body.slice(0, previewLines),
+        more: Math.max(0, body.length - previewLines),
+      },
+    ]
+  })
+}
+
 function PermissionCard(props: { request: PermissionRequest }) {
   const data = useData()
   const [busy, setBusy] = createSignal(false)
@@ -48,7 +76,32 @@ function PermissionCard(props: { request: PermissionRequest }) {
       <Show when={props.request.message}>
         <p class="bk-dock-text">{props.request.message}</p>
       </Show>
-      <Show when={props.request.resources.length > 0}>
+      <For each={proposed(props.request)}>
+        {(change) => (
+          <figure class="bk-dock-diff">
+            <figcaption>
+              <span class="bk-truncate">{change.file}</span>
+              <span class="bk-plus">+{change.additions}</span>
+              <span class="bk-minus">−{change.deletions}</span>
+            </figcaption>
+            <pre>
+              <For each={change.lines}>
+                {(line) => (
+                  <span data-sign={line.sign}>
+                    {line.sign}
+                    {line.text}
+                    {"\n"}
+                  </span>
+                )}
+              </For>
+              <Show when={change.more > 0}>
+                <span data-sign="more">{`… ${change.more} more lines\n`}</span>
+              </Show>
+            </pre>
+          </figure>
+        )}
+      </For>
+      <Show when={props.request.resources.length > 0 && proposed(props.request).length === 0}>
         <ul class="bk-dock-resources">
           <For each={props.request.resources.slice(0, 6)}>{(resource) => <li>{resource}</li>}</For>
           <Show when={props.request.resources.length > 6}>
