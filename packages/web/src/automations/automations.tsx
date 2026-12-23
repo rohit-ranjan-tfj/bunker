@@ -64,7 +64,7 @@ const kindLabel = (item: Automation) =>
 export function AutomationsPane(props: { onToggleSidebar: () => void }) {
   const hub = useHub()
   const api = hub.api.automations
-  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const home = () => hub.status.userHome
   const [info, setInfo] = createSignal<AutomationsInfo>()
   const [problem, setProblem] = createSignal<string>()
   const [now, setNow] = createSignal(Date.now())

@@ -150,7 +150,7 @@ export function KnowledgePane(props: { onToggleSidebar: () => void }) {
   const passages = createMemo(() => sources().reduce((sum, source) => sum + source.chunks, 0))
   const suggested = createMemo(() => (info()?.memories ?? []).filter((item) => item.status === "suggested"))
   const kept = createMemo(() => (info()?.memories ?? []).filter((item) => item.status === "kept"))
-  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const home = () => hub.status.userHome
 
   const stateOf = (source: KnowledgeSource) => {
     const progress = info()?.progress

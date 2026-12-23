@@ -1,6 +1,6 @@
 // The Models pane: what is on disk, what is in memory, and how each model is set up to run.
 
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { createMemo, createSignal, For, onMount, Show } from "solid-js"
 import type { Benchmark, ModelSettings, Preset } from "@/hub/client"
 import { needNowBytes, useHub, type LocalModel } from "@/hub/store"
 import { bytes, describeError, memory, speed, tokens } from "@/lib/format"
@@ -42,6 +42,8 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
   const reserve = () => hub.status.reserveBytes
   const spare = () => Math.max(0, disk().freeBytes - reserve())
   const [tab, setTab] = createSignal<"installed" | "discover">("installed")
+  // A model folder copied into the data folder by hand shows up when this pane opens.
+  onMount(() => void hub.api.post("/models/rescan").catch(() => undefined))
   // Rows are listed by id, so a row and its open Tune panel stay put when the list is read again.
   const installedIds = createMemo(() => hub.models().map((model) => model.id), [] as string[], {
     equals: (before, after) => before.length === after.length && before.every((id, index) => id === after[index]),

@@ -247,6 +247,8 @@ export type EnginesInfo = {
 export type Status = {
   readonly version: string
   readonly home: string
+  /** The user's own home folder, which paths are shortened against when shown. */
+  readonly userHome: string
   /** Folders sessions run in: Chat's own folder, Work's default, and Bunker's own source for Maintain. */
   readonly folders: { readonly chat: string; readonly work: string; readonly source: string }
   readonly system: SystemFacts

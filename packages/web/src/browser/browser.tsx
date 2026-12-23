@@ -486,8 +486,11 @@ export function BrowserPane(props: { onToggleSidebar: () => void }) {
                     <div class="bk-empty-icon">
                       <Icon name="browser" size={22} />
                     </div>
-                    <h2>{session() ? "Loading the page" : "No tab open"}</h2>
-                    <Show when={!session()}>
+                    <h2>{session() ? "Loading the page" : hub.offline() ? "The browser is off" : "No tab open"}</h2>
+                    <Show when={!session() && hub.offline()}>
+                      <p>The offline lock is on. Turn it off in Settings to use the browser.</p>
+                    </Show>
+                    <Show when={!session() && !hub.offline()}>
                       <p>
                         Type an address above, or give the browser a task. It is a separate browser with its own
                         sign-ins, not your everyday one.

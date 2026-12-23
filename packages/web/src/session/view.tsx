@@ -127,7 +127,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
   // Chat has its own folder and Maintain works in Bunker's source; the other panes let the user choose.
   const fixedFolder = () =>
     pane() === "chat" ? hub.status.folders.chat : pane() === "maintain" ? hub.status.folders.source : undefined
-  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const home = () => hub.status.userHome
   const loading = createMemo(() => {
     const state = hub.engines()?.loading
     return state && state.id === choice.current()?.id ? state : undefined

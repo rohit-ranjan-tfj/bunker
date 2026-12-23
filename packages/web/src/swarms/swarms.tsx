@@ -94,7 +94,7 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
   const [run, setRun] = createStore<{ current?: SwarmRun }>({})
   const [expanded, setExpanded] = createSignal<string>()
   const [now, setNow] = createSignal(Date.now())
-  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const home = () => hub.status.userHome
 
   const guard = <Result,>(work: Promise<Result>) => {
     setProblem(undefined)

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { machine, type ModelFacts } from "@bunker/governor/fit"
 import { recommend } from "@bunker/governor/recommend"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import type { Benchmark, BenchmarksInfo, LocalModel } from "../src/api"
@@ -139,7 +139,7 @@ describe("a hub with the scripted engine", () => {
       )
       return { status: response.status, body: (await response.json()) as T }
     }
-    return { hub, call }
+    return { hub, call, dir }
   }
 
   test("small-model mode follows the model's size unless the user says otherwise", async () => {
@@ -147,6 +147,26 @@ describe("a hub with the scripted engine", () => {
     const models = (await call<LocalModel[]>("GET", "/models")).body
     expect(models.find((model) => model.id === "fake/fake-small")?.small).toBe(true)
     expect(models.find((model) => model.id === "fake/fake-large")?.small).toBe(false)
+  })
+
+  test("a model folder copied in by hand is found when the list is read again", async () => {
+    const { hub, call, dir } = await start()
+    const before = (await call<LocalModel[]>("GET", "/models")).body.length
+    const folder = path.join(dir, "models", "mlx", "mlx-community", "Hand-Copied-4B-MLX-4bit")
+    await mkdir(folder, { recursive: true })
+    await writeFile(path.join(folder, "config.json"), JSON.stringify({ model_type: "qwen3", num_hidden_layers: 2 }))
+    await writeFile(path.join(folder, "model.safetensors"), "weights")
+    expect((await call<LocalModel[]>("GET", "/models")).body.length).toBe(before)
+    const seen: string[] = []
+    const stop = hub.events.subscribe((event) => seen.push(event.type))
+    const found = (await call<LocalModel[]>("POST", "/models/rescan")).body
+    expect(found.map((model) => model.id)).toContain("mlx/mlx-community/Hand-Copied-4B-MLX-4bit")
+    expect(seen).toContain("models.updated")
+    // Nothing new: nothing is announced.
+    seen.length = 0
+    await call<LocalModel[]>("POST", "/models/rescan")
+    stop()
+    expect(seen).toEqual([])
   })
 
   test("a bad setting is refused with the reason", async () => {

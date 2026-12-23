@@ -57,7 +57,7 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
     setProblem(undefined)
     void work.catch((cause: unknown) => setProblem(describeError(cause)))
   }
-  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const home = () => hub.status.userHome
   const system = () => hub.status.system
   const real = () => hub.chatModels().filter((model) => model.engine !== "fake")
 

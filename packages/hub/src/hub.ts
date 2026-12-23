@@ -131,6 +131,7 @@ export async function createHub(options: HubOptions = {}) {
     return {
       version,
       home: home.root,
+      userHome: os.homedir(),
       folders: { chat: home.chat, work: home.work, source },
       system,
       sample: reading,
@@ -396,6 +397,14 @@ export async function createHub(options: HubOptions = {}) {
   })
 
   router.get("/models", () => models.list())
+  // A model folder copied in or taken out by hand is noticed here; the Models pane asks when it opens.
+  router.post("/models/rescan", async () => {
+    const ids = async () => (await models.list()).map((model) => model.id).join("\n")
+    const before = await ids()
+    models.invalidate()
+    if ((await ids()) !== before) await modelsChanged()
+    return models.list()
+  })
   router.put("/models/settings", async ({ body }) => {
     const { id, ...patch } = await body<{ id?: string } & Record<string, unknown>>()
     if (!id) invalid("Give the id of the model.")

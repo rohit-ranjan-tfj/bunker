@@ -36,7 +36,7 @@ export function VoiceSection() {
     if (event.type === "personal.updated" || event.type === "models.updated") void load()
   })
 
-  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const home = () => hub.status.userHome
   const job = () => info()?.job
   const busy = () => {
     const stage = job()?.stage

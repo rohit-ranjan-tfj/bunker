@@ -27,7 +27,7 @@ export function FolderPicker(props: { current: string; onPick: (folder: string) 
       }),
   )
   const [recent] = createResource(() => hub.api.get<string[]>("/files/recent").catch(() => []))
-  const home = () => listing()?.home ?? hub.status.home.replace(/\/Bunker$/, "")
+  const home = () => listing()?.home ?? hub.status.userHome
   // The trail from the home folder down to here, each step a place to jump back to.
   const trail = () => {
     const current = listing()?.path ?? path()
