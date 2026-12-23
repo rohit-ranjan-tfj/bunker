@@ -54,8 +54,11 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
     sessionID?: string
     onNavigateToSession?: NavigateToSessionFn
     onSessionHref?: SessionHrefFn
+    /** The name to show for a model, where the host knows a friendlier one than its id. */
+    modelName?: (providerID: string, modelID: string) => string | undefined
   }) => {
     return {
+      modelName: (providerID: string, modelID: string) => props.modelName?.(providerID, modelID),
       get store() {
         return props.data
       },

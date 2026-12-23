@@ -709,6 +709,31 @@
     margin-left: -6px;
   }
 
+  .bk-composer-tools .bk-chip {
+    white-space: nowrap;
+  }
+
+  /* Too narrow for every control: the row scrolls sideways and nothing wraps or squashes. */
+  @container main (max-width: 560px) {
+    .bk-composer-tools {
+      overflow-x: auto;
+      scrollbar-width: none;
+      mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+    }
+
+    .bk-composer-tools::-webkit-scrollbar {
+      display: none;
+    }
+
+    .bk-composer-tools .bk-chip {
+      flex: none;
+    }
+
+    .bk-composer-tools .bk-chip .bk-truncate {
+      max-width: 120px;
+    }
+  }
+
   .bk-composer-note {
     padding-top: 6px;
     color: var(--v2-text-text-faint);
@@ -1146,6 +1171,28 @@
   .bk-select:focus-visible {
     outline: 2px solid var(--bk-accent);
     outline-offset: 2px;
+  }
+
+  .bk-tabs button {
+    white-space: nowrap;
+  }
+
+  @container main (max-width: 560px) {
+    .bk-setting {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .bk-setting > .bk-switch,
+    .bk-setting > .bk-setting-value,
+    .bk-setting > .bk-tabs {
+      align-self: flex-start;
+    }
+
+    .bk-setting > .bk-select {
+      max-width: none;
+    }
   }
 
   .bk-keys {

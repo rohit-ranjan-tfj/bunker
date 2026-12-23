@@ -384,7 +384,15 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
         {(id) => (
           <div class="bk-transcript" ref={scroller}>
             <div class="bk-transcript-inner">
-              <TranscriptProvider data={data.view} directory={directory()} sessionID={id}>
+              <TranscriptProvider
+                data={data.view}
+                directory={directory()}
+                sessionID={id}
+                modelName={(_, modelID) => {
+                  const model = hub.model(modelID)
+                  return model ? [model.name, model.quant].filter(Boolean).join(" ") : undefined
+                }}
+              >
                 <For each={turns()}>
                   {(message) => (
                     <SessionTurn sessionID={id} messageID={message.id} status={status()} showReasoningSummaries />
