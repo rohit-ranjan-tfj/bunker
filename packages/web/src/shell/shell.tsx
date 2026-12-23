@@ -1,11 +1,13 @@
 // The frame: a narrow rail of panes, a sidebar for the open pane, and the pane itself.
 
 import { TooltipV2 } from "@bunker/kit/v2/tooltip-v2"
-import { createEffect, createSignal, For, Match, on, Show, Switch } from "solid-js"
+import { createEffect, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js"
 import { LibraryPane } from "@/library/library"
 import { SessionView } from "@/session/view"
+import { SettingsPane } from "@/settings/settings"
 import { Icon } from "./icons"
 import { Meter } from "./meter"
+import { Palette } from "./palette"
 import { paneInfo, panes } from "./panes"
 import { isSessionPane, navigate, route, type PaneID } from "./route"
 import { Sidebar } from "./sidebar"
@@ -29,6 +31,26 @@ export function Shell() {
     setCollapsed((value) => !value)
   }
 
+  const [palette, setPalette] = createSignal(false)
+  function onKey(event: KeyboardEvent) {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+    const key = event.key.toLowerCase()
+    if (key === "k" && !event.shiftKey) {
+      event.preventDefault()
+      return setPalette((value) => !value)
+    }
+    if (key === "b" && !event.shiftKey) {
+      event.preventDefault()
+      return toggleSidebar()
+    }
+    if (key === "o" && event.shiftKey && isSessionPane(route().pane)) {
+      event.preventDefault()
+      navigate({ pane: route().pane })
+    }
+  }
+  addEventListener("keydown", onKey)
+  onCleanup(() => removeEventListener("keydown", onKey))
+
   const group = (name: string) => panes.filter((pane) => pane.group === name)
 
   return (
@@ -37,6 +59,12 @@ export function Shell() {
         <button type="button" class="bk-rail-brand" aria-label="Bunker" onClick={() => navigate({ pane: "chat" })}>
           <span class="bk-mark" aria-hidden="true" />
         </button>
+        <TooltipV2 value="Search and commands" placement="right" gutter={8}>
+          <button type="button" class="bk-rail-item" aria-label="Search and commands" onClick={() => setPalette(true)}>
+            <Icon name="search" size={18} />
+          </button>
+        </TooltipV2>
+        <div class="bk-rail-divider" />
         <For each={["talk", "make", "manage"]}>
           {(name, index) => (
             <>
@@ -77,8 +105,12 @@ export function Shell() {
           <Match when={route().pane === "library"}>
             <LibraryPane onToggleSidebar={toggleSidebar} />
           </Match>
+          <Match when={route().pane === "settings"}>
+            <SettingsPane onToggleSidebar={toggleSidebar} />
+          </Match>
         </Switch>
       </main>
+      <Palette open={palette()} onClose={() => setPalette(false)} />
     </div>
   )
 }

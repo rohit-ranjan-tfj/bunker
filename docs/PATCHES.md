@@ -8,6 +8,8 @@ Bunker lives in new packages. This file lists every upstream file that was chang
 | `packages/cli/src/server-process.ts` | mounts the hub (`Bunker.mount`) next to the web UI handler; the config file defaults to the hub's generated file | Bunker's API lives in the same server, behind the same sign-in |
 | `packages/cli/package.json` | adds the `@bunker/hub` dependency | same |
 | `packages/core/src/snapshot.ts` | snapshots no longer need a Git repository: a plain folder is its own worktree with no ignore rules | review and undo of an agent's changes in any folder, for people who do not use Git |
+| `packages/protocol/src/groups/history.ts` (new), `packages/protocol/src/api.ts` | one route, `GET /api/experimental/history/search` | the core keeps a full-text index of every conversation but offered it only to agents as a tool; the app's history search and command palette need it over HTTP |
+| `packages/server/src/handlers/history.ts` (new), `packages/server/src/handlers.ts`, `packages/server/src/routes.ts` | handler for that route, and `SessionSearch.node` added to the server's services | same |
 | `packages/core/src/session/model-request.ts` | two request headers, `x-bunker-request-kind` and `x-bunker-agent` | lets the local gateway cap and tune helper requests (titles, summaries) |
 
 ## Code imported from the same repository at tag `v1.18.35`

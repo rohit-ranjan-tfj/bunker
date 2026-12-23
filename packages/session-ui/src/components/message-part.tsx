@@ -361,7 +361,9 @@ function relativizeProjectPath(path: string, directory?: string) {
 
 function getDirectory(path: string | undefined) {
   const data = useData()
-  return relativizeProjectPath(_getDirectory(path), data.directory)
+  // A file directly in the working folder has no directory worth showing, so no lone slash.
+  const directory = relativizeProjectPath(_getDirectory(path), data.directory)
+  return directory === "/" ? "" : directory
 }
 
 import type { IconProps } from "@bunker/kit/icon"

@@ -1,0 +1,195 @@
+// Settings: how Bunker looks, what it may reach, which model answers by default, and facts about this Mac.
+
+import { useTheme } from "@bunker/kit/theme/context"
+import { createSignal, For, Show } from "solid-js"
+import { useHub } from "@/hub/store"
+import { bytes, describeError, memory, tildePath } from "@/lib/format"
+import { Icon } from "@/shell/icons"
+import { shortcuts } from "@/shell/palette"
+
+const schemes = [
+  { id: "system", label: "Match the Mac" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+] as const
+
+export function SettingsPane(props: { onToggleSidebar: () => void }) {
+  const hub = useHub()
+  const theme = useTheme()
+  const [problem, setProblem] = createSignal<string>()
+  const guard = (work: Promise<unknown>) => {
+    setProblem(undefined)
+    void work.catch((cause: unknown) => setProblem(describeError(cause)))
+  }
+  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const system = () => hub.status.system
+  const real = () => hub.chatModels().filter((model) => model.engine !== "fake")
+
+  return (
+    <>
+      <header class="bk-header">
+        <button type="button" class="bk-icon-button" aria-label="Toggle sidebar" onClick={props.onToggleSidebar}>
+          <Icon name="sidebar" />
+        </button>
+        <h1 class="bk-header-title">Settings</h1>
+      </header>
+      <div class="bk-page">
+        <div class="bk-page-inner bk-settings">
+          <Show when={problem()}>
+            <div class="bk-error" role="alert">
+              <span>{problem()}</span>
+            </div>
+          </Show>
+
+          <section class="bk-setting-group" aria-labelledby="set-look">
+            <h2 id="set-look">Appearance</h2>
+            <div class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Colours</span>
+                <span class="bk-setting-help">Light, dark, or whatever the Mac is using.</span>
+              </div>
+              <div class="bk-tabs" role="radiogroup" aria-label="Colours">
+                <For each={schemes}>
+                  {(scheme) => (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={theme.colorScheme() === scheme.id}
+                      aria-selected={theme.colorScheme() === scheme.id}
+                      onClick={() => theme.setColorScheme(scheme.id)}
+                    >
+                      {scheme.label}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </div>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Theme</span>
+                <span class="bk-setting-help">The palette for the whole app, code and diffs included.</span>
+              </div>
+              <select class="bk-select" value={theme.themeId()} onChange={(event) => theme.setTheme(event.currentTarget.value)}>
+                <For each={theme.ids()}>{(id) => <option value={id}>{id === "oc-2" ? "Bunker" : theme.name(id)}</option>}</For>
+              </select>
+            </label>
+          </section>
+
+          <section class="bk-setting-group" aria-labelledby="set-privacy">
+            <h2 id="set-privacy">Privacy</h2>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Offline lock</span>
+                <span class="bk-setting-help">
+                  Blocks everything that would leave this Mac: model search and downloads, and the browser pane. Chat,
+                  Work, Code and Images keep working.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                class="bk-switch"
+                role="switch"
+                checked={hub.offline()}
+                onChange={(event) => guard(hub.setOffline(event.currentTarget.checked))}
+              />
+            </label>
+            <div class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Where your data lives</span>
+                <span class="bk-setting-help">
+                  Conversations, models, pictures and logs are files in this folder. Nothing is sent anywhere unless a
+                  tool you approve does it.
+                </span>
+              </div>
+              <code class="bk-setting-value">{tildePath(hub.status.home, home())}</code>
+            </div>
+          </section>
+
+          <section class="bk-setting-group" aria-labelledby="set-models">
+            <h2 id="set-models">Models</h2>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Default model</span>
+                <span class="bk-setting-help">
+                  What a new conversation starts with. Automatic picks the best one that fits in memory right now.
+                </span>
+              </div>
+              <select
+                class="bk-select"
+                value={hub.settings().defaultModel ?? ""}
+                onChange={(event) => guard(hub.updateEngines({ defaultModel: event.currentTarget.value || undefined }))}
+              >
+                <option value="">Automatic</option>
+                <For each={real()}>
+                  {(model) => (
+                    <option value={model.id}>
+                      {model.name} {model.quant ?? ""}
+                    </option>
+                  )}
+                </For>
+              </select>
+            </label>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Free memory when idle</span>
+                <span class="bk-setting-help">
+                  The loaded model is put away after this long without a request, so other apps get the memory back.
+                </span>
+              </div>
+              <select
+                class="bk-select"
+                value={String(hub.settings().idleUnloadMinutes)}
+                onChange={(event) => guard(hub.updateEngines({ idleUnloadMinutes: Number(event.currentTarget.value) }))}
+              >
+                <For each={[2, 5, 10, 15, 30, 60]}>{(minutes) => <option value={String(minutes)}>After {minutes} minutes</option>}</For>
+                <option value="0">Never</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="bk-setting-group" aria-labelledby="set-keys">
+            <h2 id="set-keys">Keyboard</h2>
+            <dl class="bk-keys">
+              <For each={shortcuts}>
+                {(shortcut) => (
+                  <div>
+                    <dt>{shortcut.label}</dt>
+                    <dd>
+                      <For each={shortcut.keys}>{(key) => <kbd>{key}</kbd>}</For>
+                    </dd>
+                  </div>
+                )}
+              </For>
+            </dl>
+          </section>
+
+          <section class="bk-setting-group" aria-labelledby="set-mac">
+            <h2 id="set-mac">This Mac</h2>
+            <section class="bk-stats">
+              <div class="bk-stat">
+                <span class="bk-stat-label">Chip</span>
+                <span class="bk-stat-value">{system().chip.replace(/^Apple /, "")}</span>
+                <span class="bk-stat-note">
+                  {system().performanceCores} fast and {system().efficiencyCores} efficient cores
+                </span>
+              </div>
+              <div class="bk-stat">
+                <span class="bk-stat-label">Memory</span>
+                <span class="bk-stat-value">{memory(system().memoryBytes, 0)}</span>
+                <span class="bk-stat-note">{memory(hub.status.modelBudgetBytes)} usable by one model</span>
+              </div>
+              <div class="bk-stat">
+                <span class="bk-stat-label">Disk free</span>
+                <span class="bk-stat-value">{bytes(hub.disk().freeBytes)}</span>
+                <span class="bk-stat-note">{bytes(hub.status.reserveBytes, 0)} is always kept free</span>
+              </div>
+            </section>
+            <p class="bk-faint">
+              Bunker {hub.status.version} on {system().os}. Built on OpenCode, with omlx, llama.cpp and mflux as engines.
+            </p>
+          </section>
+        </div>
+      </div>
+    </>
+  )
+}

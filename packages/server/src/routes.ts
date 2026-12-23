@@ -39,6 +39,7 @@ import { LocationActivity } from "@opencode/core/location-activity"
 import { Identity } from "@opencode/core/machine/identity"
 import { Machines } from "@opencode/core/machine/machines"
 import { SessionSearchBuild } from "@opencode/core/session/search-build"
+import { SessionSearch } from "@opencode/core/session/search"
 import { ModelsDev } from "@opencode/core/models-dev"
 import { SessionRestart } from "@opencode/core/session/execution/restart"
 import { Automation } from "@opencode/core/automation"
@@ -120,6 +121,8 @@ const applicationServiceNodes = [
   // Started with the server, so its leader election and polling resume jobs even before anyone calls the video API.
   VideoGeneration.node,
   SessionSearchBuild.node,
+  // Bunker: read by the history search route.
+  SessionSearch.node,
   Workspace.node,
   // Where the machine file routes find a workspace's files.
   Environments.node,

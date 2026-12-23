@@ -2,10 +2,11 @@
 
 import type { SessionInfo } from "@opencode/client"
 import { MenuV2 } from "@bunker/kit/v2/menu-v2"
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js"
 import { dayGroup, describeError, folderName } from "@/lib/format"
 import { useClient } from "@/server/client"
 import { useData } from "@/server/data"
+import { excerpt, searchHistory } from "@/server/history"
 import { exportSession } from "@/session/export"
 import { Icon } from "./icons"
 import { newLabel, paneInfo, sessionPane } from "./panes"
@@ -48,12 +49,33 @@ function History(props: { pane: SessionPane }) {
       .filter((session) => !session.time.archived && sessionPane(session) === props.pane)
       .toSorted((a, b) => b.time.updated - a.time.updated),
   )
+  // Titles filter as you type; the words inside conversations are searched a moment after you stop.
+  const [settled, setSettled] = createSignal("")
+  createEffect(
+    on(query, (value) => {
+      const timer = setTimeout(() => setSettled(value.trim()), 220)
+      onCleanup(() => clearTimeout(timer))
+    }),
+  )
+  const [found] = createResource(
+    () => (settled().length >= 2 ? settled() : undefined),
+    (text) => searchHistory(client, text, 20).catch(() => []),
+  )
+  const excerpts = createMemo(
+    () => new Map((query().trim() ? (found.latest ?? []) : []).flatMap((result) => {
+      const text = excerpt(result)
+      return text ? [[result.sessionID, text] as const] : []
+    })),
+  )
   const matching = createMemo(() => {
     const needle = query().trim().toLowerCase()
     if (!needle) return sessions()
+    const inside = excerpts()
     return sessions().filter(
       (session) =>
-        (session.title ?? "").toLowerCase().includes(needle) || session.location.directory.toLowerCase().includes(needle),
+        (session.title ?? "").toLowerCase().includes(needle) ||
+        session.location.directory.toLowerCase().includes(needle) ||
+        inside.has(session.id),
     )
   })
   const groups = createMemo(() => {
@@ -152,8 +174,15 @@ function History(props: { pane: SessionPane }) {
                           onDblClick={() => setRenaming(session.id)}
                         >
                           <span class="bk-row-title bk-truncate">{session.title?.trim() || "Untitled"}</span>
-                          <Show when={props.pane !== "chat"}>
-                            <span class="bk-row-sub bk-truncate">{folderName(session.location.directory)}</span>
+                          <Show
+                            when={excerpts().get(session.id)}
+                            fallback={
+                              <Show when={props.pane !== "chat"}>
+                                <span class="bk-row-sub bk-truncate">{folderName(session.location.directory)}</span>
+                              </Show>
+                            }
+                          >
+                            {(text) => <span class="bk-row-sub bk-row-excerpt">{text()}</span>}
                           </Show>
                         </button>
                       }
