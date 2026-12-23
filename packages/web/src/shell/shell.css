@@ -1,0 +1,391 @@
+/* Bunker shell: the frame around every pane. Colours come from the kit's theme variables, so both colour schemes
+   and custom themes apply without extra rules here. */
+
+@layer components {
+  .bk-shell {
+    --bk-rail: 248px;
+    --bk-radius: 10px;
+    --bk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    display: grid;
+    grid-template-columns: var(--bk-rail) minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    color: var(--v2-text-text-base);
+    background: var(--v2-background-bg-deep);
+    font-family: var(--font-family-sans);
+  }
+
+  .bk-rail {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 10px 8px 8px;
+    gap: 2px;
+    border-right: 1px solid var(--v2-border-border-muted);
+  }
+
+  .bk-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .bk-brand-mark,
+  .bk-splash-mark {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background:
+      linear-gradient(var(--v2-background-bg-deep), var(--v2-background-bg-deep)) center 68% / 5px 6px no-repeat,
+      radial-gradient(circle at 50% 100%, transparent 6px, var(--v2-text-text-base) 6.5px, var(--v2-text-text-base) 8.5px, transparent 9px)
+        center 20% / 18px 12px no-repeat,
+      linear-gradient(var(--v2-text-text-base), var(--v2-text-text-base)) center 92% / 16px 2px no-repeat;
+  }
+
+  .bk-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .bk-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 7px;
+    color: var(--v2-text-text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    transition:
+      background-color 120ms var(--bk-ease),
+      color 120ms var(--bk-ease);
+  }
+
+  .bk-nav-item:hover {
+    background: var(--v2-background-bg-layer-02);
+    color: var(--v2-text-text-base);
+  }
+
+  .bk-nav-item[aria-current="page"] {
+    background: var(--v2-background-bg-layer-02);
+    color: var(--v2-text-text-base);
+  }
+
+  .bk-nav-item:focus-visible,
+  .bk-row:focus-visible,
+  .bk-button:focus-visible,
+  .bk-composer textarea:focus-visible {
+    outline: 2px solid var(--v2-border-border-focus);
+    outline-offset: 1px;
+  }
+
+  .bk-section {
+    padding: 14px 8px 4px;
+    color: var(--v2-text-text-faint);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .bk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-height: 0;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .bk-row {
+    display: block;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 7px;
+    color: var(--v2-text-text-muted);
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bk-row:hover,
+  .bk-row[aria-current="page"] {
+    background: var(--v2-background-bg-layer-02);
+    color: var(--v2-text-text-base);
+  }
+
+  .bk-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: 6px 6px 6px 0;
+    border: 1px solid var(--v2-border-border-muted);
+    border-radius: var(--bk-radius);
+    background: var(--v2-background-bg-base);
+    overflow: hidden;
+  }
+
+  .bk-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    color: var(--v2-text-text-faint);
+    font-size: 11px;
+  }
+
+  .bk-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--v2-grey-500);
+  }
+
+  .bk-dot[data-status="connected"] {
+    background: var(--v2-green-600, #2fa84f);
+  }
+
+  .bk-dot[data-status="reconnecting"],
+  .bk-dot[data-status="connecting"] {
+    background: var(--v2-yellow-600, #d9a400);
+  }
+
+  .bk-transcript {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 24px 20px 12px;
+  }
+
+  .bk-transcript-inner {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .bk-empty {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px;
+    color: var(--v2-text-text-muted);
+    text-align: center;
+  }
+
+  .bk-empty h2 {
+    color: var(--v2-text-text-base);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .bk-empty p {
+    max-width: 420px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .bk-composer {
+    padding: 8px 20px 16px;
+  }
+
+  .bk-composer-box {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 8px 8px 8px 14px;
+    border: 1px solid var(--v2-border-border-base);
+    border-radius: 14px;
+    background: var(--v2-background-bg-base);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+    transition: border-color 120ms var(--bk-ease);
+  }
+
+  .bk-composer-box:focus-within {
+    border-color: var(--v2-border-border-strong);
+  }
+
+  .bk-composer textarea {
+    flex: 1;
+    min-height: 24px;
+    max-height: 240px;
+    padding: 4px 0;
+    resize: none;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--v2-text-text-base);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .bk-composer textarea::placeholder {
+    color: var(--v2-text-text-faint);
+  }
+
+  .bk-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: var(--v2-background-bg-inverse);
+    color: var(--v2-text-text-inverse);
+    font-size: 13px;
+    font-weight: 500;
+    transition: opacity 120ms var(--bk-ease);
+  }
+
+  .bk-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .bk-button[data-variant="quiet"] {
+    background: var(--v2-background-bg-layer-02);
+    color: var(--v2-text-text-base);
+  }
+
+  .bk-splash,
+  .bk-signin,
+  .bk-fatal {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    color: var(--v2-text-text-muted);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .bk-splash-mark {
+    width: 28px;
+    height: 28px;
+    background-size:
+      7px 9px,
+      28px 18px,
+      24px 3px;
+  }
+
+  .bk-signin h1,
+  .bk-fatal h1 {
+    color: var(--v2-text-text-base);
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .bk-signin p {
+    max-width: 340px;
+    line-height: 1.5;
+  }
+
+  .bk-signin input {
+    width: 280px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--v2-border-border-base);
+    border-radius: 8px;
+    background: var(--v2-background-bg-base);
+    color: var(--v2-text-text-base);
+    font-size: 13px;
+  }
+
+  .bk-signin button,
+  .bk-fatal button {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 8px;
+    background: var(--v2-background-bg-inverse);
+    color: var(--v2-text-text-inverse);
+    font-weight: 500;
+  }
+
+  .bk-signin button:disabled {
+    opacity: 0.4;
+  }
+
+  .bk-signin-error {
+    color: var(--v2-red-700);
+  }
+
+  .bk-fatal pre {
+    max-width: 720px;
+    max-height: 50vh;
+    overflow: auto;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--v2-background-bg-layer-02);
+    font-family: var(--font-family-mono);
+    font-size: 12px;
+    text-align: left;
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 760px) {
+    .bk-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .bk-rail {
+      display: none;
+    }
+
+    .bk-main {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bk-shell * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+@layer components {
+  .bk-pending {
+    align-self: flex-end;
+    max-width: 80%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--v2-background-bg-layer-02);
+    color: var(--v2-text-text-muted);
+    font-size: 14px;
+    white-space: pre-wrap;
+  }
+
+  .bk-error {
+    max-width: 760px;
+    margin: 0 auto 4px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--v2-red-100);
+    color: var(--v2-red-900);
+    font-size: 13px;
+  }
+}
