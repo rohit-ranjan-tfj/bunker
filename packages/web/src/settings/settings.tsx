@@ -2,6 +2,7 @@
 
 import { useTheme } from "@bunker/kit/theme/context"
 import { createSignal, For, Show } from "solid-js"
+import type { WebAccess } from "@/hub/client"
 import { useHub } from "@/hub/store"
 import { bytes, describeError, memory, tildePath } from "@/lib/format"
 import { Icon } from "@/shell/icons"
@@ -12,6 +13,20 @@ const schemes = [
   { id: "light", label: "Light" },
   { id: "dark", label: "Dark" },
 ] as const
+
+const webChoices: readonly { id: WebAccess; label: string }[] = [
+  { id: "off", label: "Off" },
+  { id: "ask", label: "Ask every time" },
+  { id: "search", label: "Search freely, ask before opening pages" },
+  { id: "allow", label: "Search and open pages freely" },
+]
+
+const webHelp: Record<WebAccess, string> = {
+  off: "Agents have no web search and cannot open web pages.",
+  ask: "An agent asks you before each web search and before opening each page.",
+  search: "An agent may search the web on its own, and asks before opening a page from a site for the first time.",
+  allow: "An agent may search the web and open pages without asking.",
+}
 
 export function SettingsPane(props: { onToggleSidebar: () => void }) {
   const hub = useHub()
@@ -69,8 +84,14 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
                 <span class="bk-setting-name">Theme</span>
                 <span class="bk-setting-help">The palette for the whole app, code and diffs included.</span>
               </div>
-              <select class="bk-select" value={theme.themeId()} onChange={(event) => theme.setTheme(event.currentTarget.value)}>
-                <For each={theme.ids()}>{(id) => <option value={id}>{id === "oc-2" ? "Bunker" : theme.name(id)}</option>}</For>
+              <select
+                class="bk-select"
+                value={theme.themeId()}
+                onChange={(event) => theme.setTheme(event.currentTarget.value)}
+              >
+                <For each={theme.ids()}>
+                  {(id) => <option value={id}>{id === "oc-2" ? "Bunker" : theme.name(id)}</option>}
+                </For>
               </select>
             </label>
           </section>
@@ -81,8 +102,8 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
               <div>
                 <span class="bk-setting-name">Offline lock</span>
                 <span class="bk-setting-help">
-                  Blocks everything that would leave this Mac: model search and downloads, and the browser pane. Chat,
-                  Work, Code and Images keep working.
+                  Blocks everything that would leave this Mac: model search and downloads, web search and pages for
+                  agents, and the browser pane. Chat, Work, Code and Images keep working.
                 </span>
               </div>
               <input
@@ -92,6 +113,46 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
                 checked={hub.offline()}
                 onChange={(event) => guard(hub.setOffline(event.currentTarget.checked))}
               />
+            </label>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Internet for agents</span>
+                <span class="bk-setting-help">
+                  {hub.offline() ? "Off while the offline lock is on. " : ""}
+                  {webHelp[hub.privacy().web]}
+                </span>
+              </div>
+              <select
+                class="bk-select"
+                disabled={hub.offline()}
+                value={hub.privacy().web}
+                onChange={(event) => {
+                  const choice = webChoices.find((item) => item.id === event.currentTarget.value)
+                  if (choice) guard(hub.setPrivacy({ web: choice.id }))
+                }}
+              >
+                <For each={webChoices}>{(choice) => <option value={choice.id}>{choice.label}</option>}</For>
+              </select>
+            </label>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Search with</span>
+                <span class="bk-setting-help">
+                  {hub.privacy().services.find((service) => service.id === hub.privacy().search)?.summary ??
+                    "The service that answers an agent's web searches."}{" "}
+                  It receives the search words and nothing else.
+                </span>
+              </div>
+              <select
+                class="bk-select"
+                disabled={hub.offline() || hub.privacy().web === "off"}
+                value={hub.privacy().search}
+                onChange={(event) => guard(hub.setPrivacy({ search: event.currentTarget.value }))}
+              >
+                <For each={hub.privacy().services}>
+                  {(service) => <option value={service.id}>{service.name}</option>}
+                </For>
+              </select>
             </label>
             <div class="bk-setting">
               <div>
@@ -141,7 +202,9 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
                 value={String(hub.settings().idleUnloadMinutes)}
                 onChange={(event) => guard(hub.updateEngines({ idleUnloadMinutes: Number(event.currentTarget.value) }))}
               >
-                <For each={[2, 5, 10, 15, 30, 60]}>{(minutes) => <option value={String(minutes)}>After {minutes} minutes</option>}</For>
+                <For each={[2, 5, 10, 15, 30, 60]}>
+                  {(minutes) => <option value={String(minutes)}>After {minutes} minutes</option>}
+                </For>
                 <option value="0">Never</option>
               </select>
             </label>
@@ -185,7 +248,8 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
               </div>
             </section>
             <p class="bk-faint">
-              Bunker {hub.status.version} on {system().os}. Built on OpenCode, with omlx, llama.cpp and mflux as engines.
+              Bunker {hub.status.version} on {system().os}. Built on OpenCode, with omlx, llama.cpp and mflux as
+              engines.
             </p>
           </section>
         </div>

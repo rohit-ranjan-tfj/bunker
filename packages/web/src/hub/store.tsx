@@ -15,10 +15,14 @@ import {
 import { useClient } from "@/server/client"
 import {
   createHubClient,
+  type BenchmarksInfo,
   type Download,
   type EngineSettings,
   type HubEvent,
   type LocalModel,
+  type Notice,
+  type Privacy,
+  type PrivacyInfo,
   type Status,
 } from "./client"
 
@@ -37,7 +41,14 @@ function create(status: Status) {
   const [usage, setUsage] = createSignal<Usage>()
   const [live, setLive] = createSignal(false)
   const [downloads, setDownloads] = createSignal<Download[]>([])
-  const [offline, setOffline] = createSignal(false)
+  const [privacy, setPrivacy] = createSignal<PrivacyInfo>({
+    offline: false,
+    web: "search",
+    search: "duckduckgo",
+    services: [],
+  })
+  const [benchmarks, setBenchmarks] = createSignal<BenchmarksInfo>({ results: [] })
+  const [notice, setNotice] = createSignal<Notice | undefined>(status.notice)
   const listeners = new Set<(event: HubEvent) => void>()
 
   function apply(event: HubEvent) {
@@ -45,11 +56,13 @@ function create(status: Status) {
       setSample(event.sample)
       setDisk(event.disk)
     }
+    if (event.type === "system.notice") setNotice(event.notice)
     if (event.type === "engines.updated") setEngines(event.state)
     // Titles and other helper requests are a few tokens long; their speed says nothing about the model.
     if (event.type === "engines.usage" && event.usage.kind !== "title" && event.usage.completionTokens >= 16)
       setUsage(event.usage)
     if (event.type === "models.updated") void refetchModels()
+    if (event.type === "benchmarks.updated") setBenchmarks(event.info)
     if (event.type === "downloads.updated")
       setDownloads((current) =>
         current.some((item) => item.id === event.download.id)
@@ -66,7 +79,8 @@ function create(status: Status) {
     setSettings(info.settings)
     setUsage(info.recent.findLast((item) => item.kind !== "title" && item.completionTokens >= 16))
     setDownloads(await api.library.downloads.list())
-    setOffline((await api.privacy.get()).offline)
+    setPrivacy(await api.privacy.get())
+    setBenchmarks(await api.benchmarks.info())
   }
 
   // One event stream for the app's lifetime; after a drop, state is read again so nothing is missed.
@@ -108,14 +122,29 @@ function create(status: Status) {
     settings,
     usage,
     downloads,
+    /** Measurements of models on this Mac: the one running now, and the latest result for each model. */
+    benchmarks,
+    async measure(id: string) {
+      setBenchmarks(await api.benchmarks.start(id))
+    },
+    async stopMeasuring() {
+      setBenchmarks(await api.benchmarks.stop())
+    },
     /** Downloads that are still moving or waiting. */
     activeDownloads: createMemo(() =>
       downloads().filter((item) => ["queued", "downloading", "verifying", "paused"].includes(item.status)),
     ),
     /** True when the offline lock is on: no search, no downloads, no browser. */
-    offline,
+    offline: createMemo(() => privacy().offline),
     async setOffline(value: boolean) {
-      setOffline((await api.privacy.set({ offline: value })).offline)
+      setPrivacy(await api.privacy.set({ offline: value }))
+    },
+    /** Something about the machine the user should know right now, such as a model unloaded for lack of memory. */
+    notice,
+    /** What may leave this Mac: the offline lock, what agents may do on the web, and the search service. */
+    privacy,
+    async setPrivacy(patch: Partial<Privacy>) {
+      setPrivacy(await api.privacy.set(patch))
     },
     /** Memory that is free for a model right now: what other apps leave, plus what the loaded model holds. */
     freeNowBytes: createMemo(() => {

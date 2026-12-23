@@ -95,6 +95,7 @@ export function folderName(path: string) {
 
 export function describeError(cause: unknown) {
   if (cause instanceof Error) return cause.message
-  if (cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string") return cause.message
+  if (cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string")
+    return cause.message
   return "The request failed."
 }

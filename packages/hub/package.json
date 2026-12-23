@@ -14,9 +14,13 @@
     "typecheck:tsc": "tsc --noEmit"
   },
   "dependencies": {
+    "@bunker/browser": "workspace:*",
     "@bunker/engines": "workspace:*",
     "@bunker/governor": "workspace:*",
+    "@bunker/images": "workspace:*",
     "@bunker/library": "workspace:*",
+    "@bunker/smallmodel": "workspace:*",
+    "@bunker/swarm": "workspace:*",
     "@opencode/server": "workspace:*",
     "effect": "catalog:"
   },

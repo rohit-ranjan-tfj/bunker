@@ -50,10 +50,7 @@ function Gate() {
         )}
       </Match>
       <Match when={true}>
-        <SignIn
-          reason={reason()}
-          onSignedIn={(authorization) => mutate({ status: "ready", authorization })}
-        />
+        <SignIn reason={reason()} onSignedIn={(authorization) => mutate({ status: "ready", authorization })} />
       </Match>
     </Switch>
   )
@@ -133,7 +130,8 @@ function SignIn(props: { reason?: string; onSignedIn: (authorization: string) =>
 }
 
 function Fatal(props: { error: unknown }) {
-  const message = () => (props.error instanceof Error ? (props.error.stack ?? props.error.message) : String(props.error))
+  const message = () =>
+    props.error instanceof Error ? (props.error.stack ?? props.error.message) : String(props.error)
   return (
     <div class="bk-fatal" role="alert">
       <h1>Bunker hit an error</h1>

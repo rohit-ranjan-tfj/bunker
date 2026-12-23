@@ -78,7 +78,11 @@ export function Discover(props: { guard: Guard }) {
               onInput={(event) => setText(event.currentTarget.value)}
             />
           </label>
-          <select aria-label="Format" value={format()} onChange={(event) => setFormat(event.currentTarget.value as "all")}>
+          <select
+            aria-label="Format"
+            value={format()}
+            onChange={(event) => setFormat(event.currentTarget.value as "all")}
+          >
             <option value="all">MLX and GGUF</option>
             <option value="mlx">MLX only</option>
             <option value="gguf">GGUF only</option>
@@ -147,7 +151,13 @@ function CatalogCard(props: { entry: CatalogEntry; open: boolean; onToggle: () =
         </div>
       </div>
       <div class="bk-card-actions">
-        <button type="button" class="bk-button" data-variant="quiet" aria-expanded={props.open} onClick={props.onToggle}>
+        <button
+          type="button"
+          class="bk-button"
+          data-variant="quiet"
+          aria-expanded={props.open}
+          onClick={props.onToggle}
+        >
           {props.entry.installed ? "Details" : "Get"}
           <Icon name="chevron" size={12} classList={{ "bk-flip": props.open }} />
         </button>
@@ -179,7 +189,13 @@ function ResultCard(props: { result: SearchResult; open: boolean; onToggle: () =
           </Show>
         </div>
         <div class="bk-card-facts">
-          <span title={props.result.known ? "A model author or conversion group Bunker recognises" : "Bunker does not know this publisher"}>
+          <span
+            title={
+              props.result.known
+                ? "A model author or conversion group Bunker recognises"
+                : "Bunker does not know this publisher"
+            }
+          >
             <Show when={props.result.known} fallback={<Icon name="warning" size={12} />}>
               <Icon name="check" size={12} />
             </Show>{" "}
@@ -190,7 +206,13 @@ function ResultCard(props: { result: SearchResult; open: boolean; onToggle: () =
         </div>
       </div>
       <div class="bk-card-actions">
-        <button type="button" class="bk-button" data-variant="quiet" aria-expanded={props.open} onClick={props.onToggle}>
+        <button
+          type="button"
+          class="bk-button"
+          data-variant="quiet"
+          aria-expanded={props.open}
+          onClick={props.onToggle}
+        >
           Sizes
           <Icon name="chevron" size={12} classList={{ "bk-flip": props.open }} />
         </button>
@@ -260,15 +282,25 @@ function RepoDetail(props: { repo: string; prefer?: string; guard: Guard }) {
                 </Show>
                 <Show when={repo.gated}>
                   <span class="bk-warn">
-                    <Icon name="warning" size={12} /> Needs a licence accepted on Hugging Face, so Bunker cannot fetch it.
+                    <Icon name="warning" size={12} /> Needs a licence accepted on Hugging Face, so Bunker cannot fetch
+                    it.
                   </span>
                 </Show>
               </div>
-              <Show when={repo.variants.length > 0} fallback={<p class="bk-faint">No MLX or GGUF files in this repository.</p>}>
+              <Show
+                when={repo.variants.length > 0}
+                fallback={<p class="bk-faint">No MLX or GGUF files in this repository.</p>}
+              >
                 <ul class="bk-variants">
                   <For each={shown()}>
                     {(variant) => (
-                      <VariantRow repo={repo} variant={variant} best={variant.id === best()} guard={props.guard} onStarted={refetch} />
+                      <VariantRow
+                        repo={repo}
+                        variant={variant}
+                        best={variant.id === best()}
+                        guard={props.guard}
+                        onStarted={refetch}
+                      />
                     )}
                   </For>
                 </ul>
@@ -286,7 +318,13 @@ function RepoDetail(props: { repo: string; prefer?: string; guard: Guard }) {
   )
 }
 
-function VariantRow(props: { repo: RemoteRepo; variant: RemoteVariant; best: boolean; guard: Guard; onStarted: () => void }) {
+function VariantRow(props: {
+  repo: RemoteRepo
+  variant: RemoteVariant
+  best: boolean
+  guard: Guard
+  onStarted: () => void
+}) {
   const hub = useHub()
   const [busy, setBusy] = createSignal(false)
   const variant = () => props.variant
@@ -342,7 +380,10 @@ function VariantRow(props: { repo: RemoteRepo; variant: RemoteVariant; best: boo
             )}
           </Match>
           <Match when={noRoom()}>
-            <span class="bk-faint" title={`Needs ${bytes(variant().bytes)}; ${bytes(Math.max(0, spare()))} can be used`}>
+            <span
+              class="bk-faint"
+              title={`Needs ${bytes(variant().bytes)}; ${bytes(Math.max(0, spare()))} can be used`}
+            >
               Not enough disk
             </span>
           </Match>

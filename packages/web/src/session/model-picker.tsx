@@ -27,7 +27,11 @@ export function ModelPicker(props: { current?: LocalModel; onPick: (model: Local
   return (
     <MenuV2 gutter={6} placement="top-start">
       <MenuV2.Trigger class="bk-chip" disabled={props.disabled} aria-label="Model">
-        <span class="bk-dot" data-status={hub.loaded()?.id === props.current?.id && props.current ? "connected" : "idle"} aria-hidden="true" />
+        <span
+          class="bk-dot"
+          data-status={hub.loaded()?.id === props.current?.id && props.current ? "connected" : "idle"}
+          aria-hidden="true"
+        />
         <span class="bk-truncate">{props.current?.name ?? "No model"}</span>
         <Show when={props.current?.quant}>{(quant) => <span class="bk-chip-sub">{quant()}</span>}</Show>
         <Icon name="chevron" size={12} />

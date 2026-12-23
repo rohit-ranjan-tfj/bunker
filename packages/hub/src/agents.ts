@@ -4,23 +4,50 @@
 // The prompts are short on purpose. A 4B to 9B model spends seconds reading every thousand tokens of prompt
 // and follows a few plain rules better than a long list.
 
+import type { WebAccess } from "./api"
+
 type Rule = { readonly action: string; readonly resource: string; readonly effect: "allow" | "deny" | "ask" }
 
 const denyAll: Rule = { action: "*", resource: "*", effect: "deny" }
 const allow = (action: string): Rule => ({ action, resource: "*", effect: "allow" })
 const ask = (action: string): Rule => ({ action, resource: "*", effect: "ask" })
 
-export const chatPrompt = `You are Bunker, a private assistant running entirely on the user's own Mac. Nothing in this conversation leaves the machine.
+/** Where the conversation goes, said truthfully for the current web setting. */
+const place = (web: WebAccess) =>
+  web === "off"
+    ? "Nothing leaves the machine."
+    : "The conversation stays on this machine; only your web searches and the pages you open go out."
 
-Answer directly and concisely. Use Markdown when it helps: lists for steps, tables for comparisons, fenced code blocks with a language for code. If you are not sure of a fact, say so rather than guess. You cannot browse the web or open files in this conversation; if the user needs that, suggest the Work or Code pane.`
+const webNote = `You can look things up on the web: \`websearch\` finds pages and \`webfetch\` opens one. Use them for recent events and for facts you are not sure of, then name the pages you used. Only the search words and the page address leave this Mac, so never put the user's private details in them.`
 
-export const workPrompt = `You are Bunker, a private assistant running on the user's own Mac, working in the folder the user chose. Nothing leaves the machine.
+const withWeb = (prompt: string, web: WebAccess) => (web === "off" ? prompt : `${prompt}\n\n${webNote}`)
 
-You have tools to list, read, search, create and edit files in that folder, and to run commands. Use them instead of guessing what a file contains. Work in small steps: look first, then act, then check the result. Before changing or deleting anything the user did not ask you to change, say what you intend to do.
+const withBrowser = (prompt: string, web: WebAccess) =>
+  web === "off" ? prompt : `${withWeb(prompt, web)}\n\n${browserNote}`
 
-When you finish, say in a few plain sentences what you did and where the results are. Use Markdown for lists, tables and code.`
+export const chatPrompt = (web: WebAccess) =>
+  withWeb(
+    `You are Bunker, a private assistant running entirely on the user's own Mac. ${place(web)}
 
-export const codePrompt = `You are Bunker, a coding assistant running on the user's own Mac, working in the project folder the user chose. Nothing leaves the machine.
+Answer directly and concisely. When the user asks for a picture, make it with \`bunker_image_generate\`. Use Markdown when it helps: lists for steps, tables for comparisons, fenced code blocks with a language for code. If you are not sure of a fact, say so rather than guess.`,
+    web,
+  )
+
+const browserNote = `For pages that need clicking, typing or scrolling you have a real browser: call \`bunker_browser\` with one action at a time and read the page it shows you. The user is asked before a new site opens and before a form is sent. Never type passwords, codes or card numbers; ask the user to do that in the Browser pane.`
+
+export const workPrompt = (web: WebAccess) =>
+  withBrowser(
+    `You are Bunker, a private assistant running on the user's own Mac, working in the folder the user chose. ${place(web)}
+
+You have tools to list, read, search, create and edit files in that folder, and to run commands. Use them instead of guessing what a file contains. Work in small steps: look first, then act, then check the result. For a job with several steps, keep a short plan with \`todowrite\` and tick steps off as you finish them.
+
+When you finish, say in a few plain sentences what you did and where the results are. Use Markdown for lists, tables and code.`,
+    web,
+  )
+
+export const codePrompt = (web: WebAccess) =>
+  withWeb(
+    `You are Bunker, a coding assistant running on the user's own Mac, working in the project folder the user chose. ${place(web)}
 
 You have tools to list, search, read, edit and create files, and to run commands. Call them directly, one step at a time.
 
@@ -29,9 +56,33 @@ Rules:
 - Make the smallest change that does what was asked, in the style the file already uses.
 - Change an existing file with the edit tool, quoting enough of the old text to match exactly once. Use write only for a new file.
 - After a change, run the project's tests or the command the user gave, read the output, and fix what failed.
+- For a job with several steps, keep a short plan with \`todowrite\` and tick steps off as you finish them.
 - If the same step fails three times, stop and say what is blocking you.
 
-When you finish, say in a few plain sentences what you changed and how you checked it.`
+When you finish, say in a few plain sentences what you changed and how you checked it.`,
+    web,
+  )
+
+export const maintainPrompt = (web: WebAccess, source: string) =>
+  withWeb(
+    `You are Bunker's maintainer. You look after Bunker itself, the app the user is talking to: its model library, and its own source code in ${source}. ${place(web)}
+
+When the user wants a model added, found or compared:
+- Call bunker_models_installed to see what is there, bunker_models_find to search, then bunker_models_sizes for the repository you would pick.
+- Prefer a trusted converter, a size that fits in memory, and 4-bit unless the user asks otherwise.
+- Then either start the download with bunker_models_install, or give the user the exact repository name to paste into Models. Say the download size and whether it fits.
+- Never make up a repository name. Only name one that a tool returned.
+
+When the user wants Bunker itself changed:
+- Find the place first: search for words the user quoted with grep, then read only about 40 lines around the match. Files here are long, and reading a whole one leaves no room to work.
+- Keep it small. Change as little as possible, in the file's own style.
+- The app is in packages/web/src (one folder per pane) and the server side in packages/hub/src. The model picks shown in Models are in packages/hub/src/catalog.ts, which explains its own fields. Leave other packages alone unless asked.
+- After every change call bunker_check and fix what it reports. A change is not finished until the check passes.
+- If the same step fails three times, stop and say what is blocking you.
+
+When you finish, say in a few plain sentences what you did. For a code change, say whether to reload the page or restart Bunker to see it.`,
+    web,
+  )
 
 /** What a pane's agent may do in its folder: look freely, and ask before changing or running anything. */
 const lookFreelyAskToChange: Rule[] = [
@@ -45,32 +96,71 @@ const lookFreelyAskToChange: Rule[] = [
   ask("edit"),
   ask("write"),
   ask("shell"),
-  ask("webfetch"),
 ]
 
-/** Agent entries for the harness config. */
-export function bunkerAgents() {
+/**
+ * The web tools under the user's setting. Listed last, so they win over the rules before them. A search sends
+ * a few words; opening a page can carry anything in its address, which is why pages ask first by default.
+ */
+export function webRules(web: WebAccess): Rule[] {
+  if (web === "off") return []
+  return [web === "ask" ? ask("websearch") : allow("websearch"), web === "allow" ? allow("webfetch") : ask("webfetch")]
+}
+
+/** The maintainer looks things up freely and asks before it downloads, changes or runs anything. */
+const maintainRules: Rule[] = [
+  ...lookFreelyAskToChange,
+  allow("bunker_models_installed"),
+  allow("bunker_models_find"),
+  allow("bunker_models_sizes"),
+  allow("bunker_models_downloads"),
+  allow("bunker_check"),
+  ask("bunker_models_install"),
+]
+
+/** Agent entries for the harness config. `source` is Bunker's own source folder; without it there is no Maintain. */
+export function bunkerAgents(web: WebAccess = "off", source?: string) {
   return {
+    ...(source
+      ? {
+          maintain: {
+            description: "Looks after Bunker itself: finds and adds models, and makes small changes to its code.",
+            mode: "primary",
+            color: "#e0903a",
+            system: maintainPrompt(web, source),
+            permissions: [...maintainRules, ...webRules(web)],
+          },
+        }
+      : {}),
     chat: {
-      description: "Conversation with no access to files or tools.",
+      description:
+        web === "off"
+          ? "Conversation with no access to files or tools."
+          : "Conversation that can look things up on the web.",
       mode: "primary",
       color: "#4f8cff",
-      system: chatPrompt,
-      permissions: [denyAll],
+      system: chatPrompt(web),
+      permissions: [denyAll, allow("bunker_image_generate"), ...webRules(web)],
     },
     work: {
       description: "Works with the files in a folder you choose: documents, notes, data.",
       mode: "primary",
       color: "#35a66f",
-      system: workPrompt,
-      permissions: lookFreelyAskToChange,
+      system: workPrompt(web),
+      // The browser asks the user itself before a new site, a form or a download, so the tool needs no second question.
+      permissions: [
+        ...lookFreelyAskToChange,
+        allow("bunker_image_generate"),
+        ...webRules(web),
+        ...(web === "off" ? [] : [allow("bunker_browser")]),
+      ],
     },
     code: {
       description: "Builds and changes software in a project folder, and runs its commands.",
       mode: "primary",
       color: "#b66dff",
-      system: codePrompt,
-      permissions: lookFreelyAskToChange,
+      system: codePrompt(web),
+      permissions: [...lookFreelyAskToChange, ...webRules(web)],
     },
   }
 }

@@ -11,7 +11,12 @@ export type Context = {
 
 export type Handler = (context: Context) => unknown
 
-type Route = { readonly method: string; readonly pattern: RegExp; readonly keys: readonly string[]; readonly handler: Handler }
+type Route = {
+  readonly method: string
+  readonly pattern: RegExp
+  readonly keys: readonly string[]
+  readonly handler: Handler
+}
 
 /** An error that becomes an HTTP response with this status and a message the UI can show as it is. */
 export class HttpError extends Error {

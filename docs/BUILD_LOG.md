@@ -5,11 +5,13 @@ Status of the unattended build. One section per milestone; skipped or cut items 
 Approved plan: `~/.claude/plans/joyful-fluttering-pike-of-7da2a36c-adb2-4dfa-996f-b9e3bfd5f583.md`
 
 ## Machine
+
 MacBook Air M5, 16 GB memory, macOS 26.6.2. Started on battery at 78%. Free disk at start: 63 GB.
 
 ## Milestone 0: fork, toolchain, measurements (started 2026-12-23 20:20)
 
 Done
+
 - Cloned `anomalyco/opencode` (blobless) into `bunker/`; branch `bunker` created from tag `v2.6.7`.
 - Read-only checkout of `v1.18.35` at `../ref-v1` as the web app seed.
 - Homebrew: `bun` 1.5.0, `node`, `llama.cpp`, `python@3.11` installed. The repo pins bun 1.4.4; 1.5.0 installs and runs it.
@@ -30,6 +32,7 @@ Done
 ## Milestone 1: shell, library, Chat, Work, Code, history (started 2026-12-23 21:25)
 
 Done
+
 - New shell: pane rail, per-pane history (search, pin, rename, export, delete), memory meter, start screens, composer with model picker and thinking switch, permission and question docks, Models pane with tuning (context, parallel requests, cache precision, thinking) and a live memory estimate.
 - Model library: curated catalogue, Hugging Face search, every variant with size and fit, download queue with pause, resume and cancel that survives a restart, delete with confirmation. A 3.4 GB download and a 2.7 GB delete were done from the app.
 - Work on Qwen3.5 4B: search, two reads, an approved file write and a summary in 60 s.
@@ -40,6 +43,32 @@ Done
 - Tests at this point: engines 33, governor 20, library 67, hub 6 (file routes, including refusal of paths and links that leave the home folder).
 - 22:42. Milestone 1 is functionally complete about 1 h 20 min after it started, well inside its box.
 
+## Milestone 2: governor, speed controls, small-model mode, built-in tools, maintainer (started 2026-12-23 22:42)
+
+Done
+
+- Small-model mode at the gateway, with a nine-task coding check and a three-round off/on comparison (D17).
+- Presets per model (Balanced, Quick, Long documents, Team), a thinking limit, and a Measure button that records load time and tokens per second on this Mac.
+- Memory guard (D23).
+- Built-in tools and the "Internet for agents" setting; keyless web search (D18). A plan card above the message box.
+- Bunker's own tool server (D19) and the Maintain pane (D20).
+- 00:05. Checked on the real 4B model: web search and page fetch, the maintainer (find a model; a one-word code change with its check), and Measure (47 tokens/s alone, 79 in total with two at once, 4,269-token prompt read at 1,223 tokens/s).
+
+## Milestones 3 to 5: Images, Swarms, Browser (started 2026-12-23 23:20)
+
+Done so far
+
+- Images: `@bunker/images` (mflux worker, job queue, gallery), hub routes, the pane (prompt, sizes, steps, seed, references, progress, gallery, large view), and an `image_generate` tool for agents. FLUX 3 Image Klein q4 (5.33 GB) downloading; no real picture made yet.
+- Swarms: hub routes, live board, run list, resume. A real four-voter run on the 4B: 12 s.
+- Browser: hub routes, live view with take-over, site rules, questions on every pane, task runner, and the `bunker_browser` tool. The Work agent on the 4B opened a page through it after the "Open example.org?" question was answered in the app: 36 s.
+
+Not done yet
+
+- A real picture and a real edit, with time and memory measured.
+- A browser task driven by MolmoWeb 2, and one by the text driver; take-over tried by hand.
+- Map-and-reduce over a real folder; explore-then-implement (needs agent sessions).
+
 Open
+
 - Commits use a local placeholder identity (`Bunker build <bunker@localhost>`) because this Mac has no git identity set. Change it with `git config user.name` and `git config user.email` in `bunker/` if you want your own on later commits.
 - Measurements so far were taken with other apps holding about 9 GB of the 16 GB. The final pass should repeat them with those apps closed.

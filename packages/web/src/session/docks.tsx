@@ -2,7 +2,7 @@
 // Both sit above the composer so they cannot be missed and never cover the transcript.
 
 import type { FormInfo, PermissionRequest } from "@opencode/client"
-import { createEffect, createSignal, For, Match, on, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Match, on, Show, Switch } from "solid-js"
 import { createStore } from "solid-js/store"
 import { describeError } from "@/lib/format"
 import { useData } from "@/server/data"
@@ -22,7 +22,13 @@ const actions: Record<string, string> = {
   browser: "use the browser",
 }
 
-type ProposedChange = { file: string; additions: number; deletions: number; lines: { sign: "+" | "-" | " "; text: string }[]; more: number }
+type ProposedChange = {
+  file: string
+  additions: number
+  deletions: number
+  lines: { sign: "+" | "-" | " "; text: string }[]
+  more: number
+}
 
 const previewLines = 24
 
@@ -182,7 +188,9 @@ function FormCard(props: { form: FormInfo }) {
       aria-label={props.form.title}
       onSubmit={(event) => {
         event.preventDefault()
-        settle(data.session.form.reply({ sessionID: props.form.sessionID, formID: props.form.id, answer: { ...answer } }))
+        settle(
+          data.session.form.reply({ sessionID: props.form.sessionID, formID: props.form.id, answer: { ...answer } }),
+        )
       }}
     >
       <div class="bk-dock-head">
@@ -322,6 +330,70 @@ function FormCard(props: { form: FormInfo }) {
   )
 }
 
+type Step = { content: string; status: string }
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+
+const stepsOf = (value: unknown): Step[] | undefined =>
+  Array.isArray(value)
+    ? value.flatMap((item): Step[] =>
+        isRecord(item) && typeof item.content === "string" && typeof item.status === "string"
+          ? [{ content: item.content, status: item.status }]
+          : [],
+      )
+    : undefined
+
+const finished = (step: Step) => step.status === "completed" || step.status === "cancelled"
+
+/**
+ * The plan the agent keeps for a job with several steps, from its latest call to the plan tool. It stays above
+ * the composer while there is work left on it, so the user can see where a long job stands.
+ */
+function PlanCard(props: { sessionID: string }) {
+  const data = useData()
+  const steps = createMemo(() => {
+    const latest = (data.view.message[props.sessionID] ?? [])
+      .flatMap((message) => data.view.part[message.id] ?? [])
+      .findLast((part) => part.type === "tool" && part.tool === "todowrite")
+    if (!latest || latest.type !== "tool") return []
+    const state: unknown = latest.state
+    if (!isRecord(state)) return []
+    return (
+      stepsOf(isRecord(state.metadata) ? state.metadata.todos : undefined) ??
+      stepsOf(isRecord(state.input) ? state.input.todos : undefined) ??
+      []
+    )
+  })
+  const done = () => steps().filter(finished).length
+  const working = () => data.view.session_status[props.sessionID]?.type === "busy"
+  return (
+    <Show when={steps().length > 0 && (working() || done() < steps().length)}>
+      <details class="bk-dock bk-plan" open>
+        <summary class="bk-dock-head">
+          <Icon name="list" size={15} />
+          <strong>Plan</strong>
+          <span class="bk-plan-count">
+            {done()} of {steps().length} done
+          </span>
+        </summary>
+        <ol class="bk-plan-steps">
+          <For each={steps()}>
+            {(step) => (
+              <li class="bk-plan-step" data-status={step.status}>
+                <span class="bk-plan-mark" aria-hidden="true" />
+                <span>{step.content}</span>
+                <span class="bk-visually-hidden">
+                  {step.status === "in_progress" ? "(in progress)" : `(${step.status})`}
+                </span>
+              </li>
+            )}
+          </For>
+        </ol>
+      </details>
+    </Show>
+  )
+}
+
 /** Everything the session is blocked on, oldest first. */
 export function Docks(props: { sessionID: string }) {
   const data = useData()
@@ -336,7 +408,10 @@ export function Docks(props: { sessionID: string }) {
   )
   return (
     <div class="bk-docks">
-      <For each={data.session.permission.list(props.sessionID) ?? []}>{(request) => <PermissionCard request={request} />}</For>
+      <PlanCard sessionID={props.sessionID} />
+      <For each={data.session.permission.list(props.sessionID) ?? []}>
+        {(request) => <PermissionCard request={request} />}
+      </For>
       <For each={data.session.form.list(props.sessionID) ?? []}>{(form) => <FormCard form={form} />}</For>
     </div>
   )

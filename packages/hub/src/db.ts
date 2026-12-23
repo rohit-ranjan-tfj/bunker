@@ -34,7 +34,9 @@ export function createDb(folder: string) {
   const putSetting = sqlite.query(
     "insert into settings (key, value, updated) values (?, ?, ?) on conflict (key) do update set value = excluded.value, updated = excluded.updated",
   )
-  const getRecord = sqlite.query<{ value: string }, [string, string]>("select value from records where kind = ? and id = ?")
+  const getRecord = sqlite.query<{ value: string }, [string, string]>(
+    "select value from records where kind = ? and id = ?",
+  )
   const listRecords = sqlite.query<{ value: string }, [string]>(
     "select value from records where kind = ? order by updated desc",
   )

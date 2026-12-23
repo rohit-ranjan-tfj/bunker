@@ -12,7 +12,12 @@ import { HttpError, invalid, type createRouter } from "./router"
 /** Folders that hold other apps' data or system state; an agent has no business working in them. */
 const skipped = new Set(["Library", "Applications", "Public", "node_modules"])
 
-export function createFiles(options: { home: Home; db: Db; router: ReturnType<typeof createRouter>; userHome?: string }) {
+export function createFiles(options: {
+  home: Home
+  db: Db
+  router: ReturnType<typeof createRouter>
+  userHome?: string
+}) {
   const userHome = options.userHome ?? os.homedir()
   const recent = options.db.setting<string[]>("recent-folders", [])
 
@@ -44,7 +49,10 @@ export function createFiles(options: { home: Home; db: Db; router: ReturnType<ty
       parent: folder === root ? undefined : path.dirname(folder),
       home: root,
       folders: entries
-        .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !(folder === root && skipped.has(entry.name)))
+        .filter(
+          (entry) =>
+            entry.isDirectory() && !entry.name.startsWith(".") && !(folder === root && skipped.has(entry.name)),
+        )
         .map((entry) => ({ name: entry.name, path: path.join(folder, entry.name) }))
         .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
       files: entries.filter((entry) => entry.isFile() && !entry.name.startsWith(".")).length,
@@ -111,7 +119,8 @@ export function createFiles(options: { home: Home; db: Db; router: ReturnType<ty
   router.get("/files/read", ({ url }) => read(url.searchParams.get("path") ?? ""))
   router.get("/files/raw", async ({ url }) => {
     const file = await inside(url.searchParams.get("path") ?? "")
-    const mime = images[path.extname(file).toLowerCase()] ?? (file.toLowerCase().endsWith(".pdf") ? "application/pdf" : undefined)
+    const mime =
+      images[path.extname(file).toLowerCase()] ?? (file.toLowerCase().endsWith(".pdf") ? "application/pdf" : undefined)
     // Only formats a browser shows as a picture or document; nothing here is ever run as a page.
     if (!mime) throw new HttpError(415, "Only images and PDFs can be shown this way.", "unsupported")
     return new Response(Bun.file(file), {

@@ -2,6 +2,8 @@
 
 import { TooltipV2 } from "@bunker/kit/v2/tooltip-v2"
 import { createEffect, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js"
+import { useHub } from "@/hub/store"
+import { ImagesPane } from "@/images/images"
 import { LibraryPane } from "@/library/library"
 import { SessionView } from "@/session/view"
 import { SettingsPane } from "@/settings/settings"
@@ -11,9 +13,12 @@ import { Palette } from "./palette"
 import { paneInfo, panes } from "./panes"
 import { isSessionPane, navigate, route, type PaneID } from "./route"
 import { Sidebar } from "./sidebar"
+import { BrowserPane, BrowserQuestions } from "@/browser/browser"
+import { SwarmsPane } from "@/swarms/swarms"
 import { Soon } from "./soon"
 
 export function Shell() {
+  const hub = useHub()
   // On a phone-width window the sidebar is a drawer; this is whether it is open.
   const [drawer, setDrawer] = createSignal(false)
   const [collapsed, setCollapsed] = createSignal(localStorage.getItem("bunker.sidebar") === "collapsed")
@@ -95,12 +100,36 @@ export function Shell() {
         <Sidebar />
         <Meter />
       </aside>
-      <button type="button" class="bk-scrim" aria-label="Close sidebar" tabIndex={-1} onClick={() => setDrawer(false)} />
+      <button
+        type="button"
+        class="bk-scrim"
+        aria-label="Close sidebar"
+        tabIndex={-1}
+        onClick={() => setDrawer(false)}
+      />
 
       <main class="bk-main">
+        <Show when={hub.notice()}>
+          {(notice) => (
+            <div class="bk-notice" data-level={notice().level} role="status">
+              <Icon name={notice().level === "warn" ? "bolt" : "brain"} size={15} />
+              <span>{notice().message}</span>
+            </div>
+          )}
+        </Show>
+        <BrowserQuestions />
         <Switch fallback={<Soon pane={route().pane} onToggleSidebar={toggleSidebar} />}>
           <Match when={isSessionPane(route().pane)}>
             <SessionView onToggleSidebar={toggleSidebar} />
+          </Match>
+          <Match when={route().pane === "browser"}>
+            <BrowserPane onToggleSidebar={toggleSidebar} />
+          </Match>
+          <Match when={route().pane === "swarms"}>
+            <SwarmsPane onToggleSidebar={toggleSidebar} />
+          </Match>
+          <Match when={route().pane === "images"}>
+            <ImagesPane onToggleSidebar={toggleSidebar} />
           </Match>
           <Match when={route().pane === "library"}>
             <LibraryPane onToggleSidebar={toggleSidebar} />

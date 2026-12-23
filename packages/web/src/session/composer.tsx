@@ -374,7 +374,9 @@ export function Composer(props: {
         </div>
       </div>
       <Show
-        when={note() ?? (blind() ? "This model cannot look at pictures. Pick one marked Vision to use them." : undefined)}
+        when={
+          note() ?? (blind() ? "This model cannot look at pictures. Pick one marked Vision to use them." : undefined)
+        }
         fallback={<p class="bk-composer-note">Runs on this Mac. Small models make mistakes; check what matters.</p>}
       >
         {(message) => (

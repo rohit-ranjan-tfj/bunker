@@ -1,11 +1,31 @@
 // The shapes Bunker's own API sends and receives. The web app imports these as types only.
 
+import type { ApprovalRequest as BrowserApprovalRequest, UserInput as BrowserInput } from "@bunker/browser"
+import type {
+  AgentState as SwarmAgent,
+  Field as SwarmField,
+  Run as SwarmRun,
+  SwarmEvent,
+  TemplateInfo,
+} from "@bunker/swarm"
+import type {
+  ImageModel,
+  ImageRecord,
+  ImagesEvent,
+  ImagesState,
+  Job as ImageJob,
+  Limits as ImageLimits,
+  Preset as ImagePreset,
+} from "@bunker/images"
 import type { Usage } from "@bunker/engines/gateway"
 import type { SupervisorState } from "@bunker/engines/supervisor"
 import type { Plan, RunShape } from "@bunker/governor/fit"
 import type { DiskUsage, SystemFacts, SystemSample } from "@bunker/governor/system"
 import type { Download } from "@bunker/library/downloads"
 
+export type { BrowserApprovalRequest, BrowserInput }
+export type { SwarmAgent, SwarmEvent, SwarmField, SwarmRun }
+export type { ImageJob, ImageLimits, ImageModel, ImagePreset, ImageRecord, ImagesEvent, ImagesState }
 export type { DiskUsage, Download, Plan, RunShape, SupervisorState, SystemFacts, SystemSample, Usage }
 
 export type ModelRole = "chat" | "embedding" | "image" | "speech-to-text" | "text-to-speech" | "other"
@@ -20,6 +40,10 @@ export type ModelSettings = {
   readonly thinking?: Thinking
   readonly temperature?: number
   readonly maxOutputTokens?: number
+  /** Small-model mode: shorter requests, repaired tool calls, hints and loop stops. Automatic goes by size. */
+  readonly smallModel?: "auto" | "on" | "off"
+  /** Tokens of thinking allowed before a reply is restarted without it. 0 means no limit. */
+  readonly thinkingBudget?: number
 }
 
 export type ModelSpeed = {
@@ -28,6 +52,60 @@ export type ModelSpeed = {
   readonly firstTokenMs?: number
   readonly at: number
 }
+
+/** One ready-made way to load a model, as a set of settings and what it costs in memory. */
+export type Preset = {
+  readonly id: "balanced" | "quick" | "documents" | "team"
+  readonly title: string
+  readonly summary: string
+  /** The settings it applies. A missing key goes back to the recommendation. */
+  readonly settings: Pick<ModelSettings, "contextTokens" | "slots" | "cacheBits" | "thinking">
+  readonly shape: RunShape
+  readonly plan: Plan
+  /** True when the model's current settings are this preset. */
+  readonly active: boolean
+}
+
+/** What one measurement of a model on this Mac found. */
+export type Benchmark = {
+  readonly id: string
+  readonly at: number
+  /** The settings it was measured with. */
+  readonly shape: RunShape
+  readonly quant?: string
+  readonly levels: readonly {
+    /** Requests running at the same time. */
+    readonly concurrency: number
+    readonly firstTokenMs: number
+    /** Speed of each request. */
+    readonly tokensPerSecond: number
+    /** Speed of all requests together. */
+    readonly totalTokensPerSecond: number
+    readonly failures: number
+    readonly peakUsedBytes: number
+    readonly peakSwapBytes: number
+  }[]
+  /** How fast it reads a long, new document. */
+  readonly longPrompt?: {
+    readonly promptTokens: number
+    readonly firstTokenMs: number
+    readonly promptTokensPerSecond: number
+  }
+  /** Whether the Mac was slowing itself down from heat when the run ended. */
+  readonly thermal: "nominal" | "throttled" | "unknown"
+  readonly speedLimit: number
+  readonly problem?: string
+}
+
+export type BenchmarkProgress = {
+  readonly id: string
+  readonly step: number
+  readonly steps: number
+  readonly label: string
+  readonly since: number
+}
+
+export type BenchmarksInfo = { readonly running?: BenchmarkProgress; readonly results: readonly Benchmark[] }
 
 /** A model on this Mac's disk. */
 export type LocalModel = {
@@ -51,12 +129,18 @@ export type LocalModel = {
   readonly tools: boolean
   readonly reasoning: boolean
   readonly contextMax?: number
+  /** Parameter count: from the model's own files, or estimated from the size of its weights. */
+  readonly params?: number
+  /** Whether small-model mode applies, after the user's setting. */
+  readonly small: boolean
   readonly settings: ModelSettings
   /** The shape it loads with: the user's settings over the recommendation. */
   readonly shape: RunShape
   readonly recommended: RunShape
   readonly plan: Plan
   readonly speed?: ModelSpeed
+  /** Ready-made settings for this model on this Mac. Empty for models that are not chat models. */
+  readonly presets: readonly Preset[]
 }
 
 /** The folders inside one folder of the user's home, for choosing where an agent works. */
@@ -158,8 +242,8 @@ export type EnginesInfo = {
 export type Status = {
   readonly version: string
   readonly home: string
-  /** Folders sessions run in: Chat's own folder, and Work's default. */
-  readonly folders: { readonly chat: string; readonly work: string }
+  /** Folders sessions run in: Chat's own folder, Work's default, and Bunker's own source for Maintain. */
+  readonly folders: { readonly chat: string; readonly work: string; readonly source: string }
   readonly system: SystemFacts
   readonly sample: SystemSample
   readonly disk: DiskUsage
@@ -167,14 +251,137 @@ export type Status = {
   readonly reserveBytes: number
   /** Memory a model may use on this machine. */
   readonly modelBudgetBytes: number
+  readonly notice?: Notice
 }
+
+export type BrowserSettings = {
+  /** `ask`: a new site needs a yes. `allow-listed`: only sites on the allow list. `open`: any public site. */
+  readonly mode: "ask" | "allow-listed" | "open"
+  readonly allow: readonly string[]
+  readonly block: readonly string[]
+  /** How tasks drive the page: MolmoWeb from screenshots, a chat model from the page's text, or whichever is installed. */
+  readonly driver: "auto" | "snapshot" | "molmoweb"
+}
+
+export type BrowserSessionInfo = {
+  readonly id: string
+  readonly url: string
+  readonly title: string
+  readonly controller: "user" | "agent"
+  /** "Tab" for one the user opened, "Agent" for the one agents share, "Task" for one a task opened. */
+  readonly label: string
+  /** The task running in it now. */
+  readonly task?: string
+}
+
+/** A question the browser is waiting on: a new site, a form about to be sent, or a download. */
+export type BrowserApproval = { readonly id: string; readonly request: BrowserApprovalRequest; readonly asked: number }
+
+export type BrowserTaskStep = {
+  readonly index: number
+  readonly thought: string
+  /** The action in a few words, e.g. `click e12`. Missing when the model's reply held no usable action. */
+  readonly action?: string
+  readonly ok: boolean
+  readonly message: string
+  readonly url: string
+}
+
+export type BrowserTask = {
+  readonly id: string
+  readonly session: string
+  readonly goal: string
+  readonly driver: "snapshot" | "molmoweb"
+  readonly model: string
+  readonly status: "running" | "done" | "stopped" | "failed" | "needs-user"
+  readonly answer?: string
+  readonly steps: readonly BrowserTaskStep[]
+  readonly started: number
+  readonly ended?: number
+}
+
+export type BrowserInfo = {
+  /** False when Chromium is not in Bunker's tools folder. */
+  readonly installed: boolean
+  readonly running: boolean
+  readonly offline: boolean
+  readonly settings: BrowserSettings
+  readonly sessions: readonly BrowserSessionInfo[]
+  readonly approvals: readonly BrowserApproval[]
+  /** Newest first. */
+  readonly tasks: readonly BrowserTask[]
+  /** The model each way of driving would use, when one is installed. */
+  readonly drivers: {
+    readonly snapshot?: { readonly id: string; readonly name: string }
+    readonly molmoweb?: { readonly id: string; readonly name: string }
+  }
+}
+
+/** One run in the Swarms list: enough to draw its row without its agents' outputs. */
+export type SwarmRunSummary = {
+  readonly id: string
+  readonly template: string
+  readonly title: string
+  readonly model: string
+  readonly status: SwarmRun["status"]
+  readonly createdAt: number
+  readonly updatedAt: number
+  readonly finishedAt?: number
+  readonly tokens: { readonly prompt: number; readonly completion: number }
+  /** Agents the run has started so far, and how many of them finished. */
+  readonly agents: number
+  readonly finished: number
+  readonly error?: string
+}
+
+export type SwarmTemplate = Pick<TemplateInfo, "name" | "title" | "description" | "fields" | "needsSessions">
+
+export type SwarmsInfo = {
+  readonly templates: readonly SwarmTemplate[]
+  /** Newest first. */
+  readonly runs: readonly SwarmRunSummary[]
+  /** Ids of the runs executing now. A run marked running that is not among them was cut off by a restart. */
+  readonly active: readonly string[]
+}
+
+/** Everything the Images pane needs to draw itself. */
+export type ImagesInfo = {
+  /** False until the image engine (mflux) is installed in the tools folder. */
+  readonly ready: boolean
+  readonly state: ImagesState
+  readonly models: readonly ImageModel[]
+  readonly presets: readonly ImagePreset[]
+  readonly limits: ImageLimits
+  /** Waiting, running and recently finished jobs, oldest first. */
+  readonly jobs: readonly ImageJob[]
+}
+
+/** Something about the machine the user should know right now. Shown until it no longer applies. */
+export type Notice = { readonly level: "info" | "warn"; readonly message: string; readonly at: number }
+
+/**
+ * What agents may do on the web: nothing; ask each time; search freely but ask before opening a page; or both
+ * freely. The offline lock overrides all of them.
+ */
+export type WebAccess = "off" | "ask" | "search" | "allow"
+export type Privacy = { readonly offline: boolean; readonly web: WebAccess; readonly search: string }
+export type SearchService = { readonly id: string; readonly name: string; readonly summary: string }
+export type PrivacyInfo = Privacy & { readonly services: readonly SearchService[] }
 
 export type HubEvent =
   | { readonly type: "hub.connected" }
   | { readonly type: "system.sample"; readonly sample: SystemSample; readonly disk: DiskUsage }
+  | { readonly type: "system.notice"; readonly notice?: Notice }
+  | { readonly type: "images.updated"; readonly event: ImagesEvent }
+  | { readonly type: "swarms.updated"; readonly event: SwarmEvent }
+  /** Tabs, questions or tasks changed; the app reads `/browser` again. */
+  | { readonly type: "browser.updated" }
+  /** A newer picture of a tab's live view is ready. */
+  | { readonly type: "browser.frame"; readonly session: string; readonly at: number }
   | { readonly type: "engines.updated"; readonly state: SupervisorState }
   | { readonly type: "engines.usage"; readonly usage: Usage }
   | { readonly type: "models.updated" }
+  | { readonly type: "benchmarks.updated"; readonly info: BenchmarksInfo }
   | { readonly type: "downloads.updated"; readonly download: Download }
   | { readonly type: "downloads.removed"; readonly id: string }
 

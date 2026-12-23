@@ -5,34 +5,41 @@ Choices made during the unattended build, newest last. Each entry says what was 
 ## 2026-12-23
 
 ### D1. Web app seed is tag `v1.18.35`, not `v1.18.30`
+
 The plan named `v1.18.30` as the last release with the DOM web app. The repository has five later v1 tags; `v1.18.35` (2026-10-06) is the last and still contains `packages/app`, `packages/session-ui` and `packages/ui`. A read-only checkout sits beside the fork at `../ref-v1`.
 
 ### D2. Data folder is `~/Bunker`
+
 Created without a permission prompt. Layout: `models/mlx`, `models/gguf`, `models/image`, `db`, `files`, `logs`.
 
 ### D3. Starter models (sizes read from the Hugging Face API today)
-| Role | Repository | Size | Licence |
-|---|---|---|---|
-| Fast chat | `mlx-community/Qwen3.5-4B-MLX-4bit` | 3.06 GB | Apache-2.0 |
-| Main chat | `mlx-community/Qwen3.5-9B-MLX-4bit` | 5.98 GB | Apache-2.0 |
-| Browser | `bartowski/allenai_molmoweb2_4B-GGUF` (Q4_K_M + mmproj) | 2.74 + 0.67 GB | Apache-2.0 |
-| Images | `mflux-community/flux-3-image-klein-mflux-q4` | 5.33 GB | "other" (FLUX terms) |
-| Images, fallback | `mflux-community/flux2-klein-4b-mflux-q4` | 4.62 GB | Apache-2.0 |
-| Embeddings | `mlx-community/embeddinggemma-2-4bit` | 1.13 GB | Apache-2.0 |
-| Speech to text | `mlx-community/parakeet-tdt-0.6b-v3` | 2.51 GB | CC-BY-4.0 |
+
+| Role             | Repository                                              | Size           | Licence              |
+| ---------------- | ------------------------------------------------------- | -------------- | -------------------- |
+| Fast chat        | `mlx-community/Qwen3.5-4B-MLX-4bit`                     | 3.06 GB        | Apache-2.0           |
+| Main chat        | `mlx-community/Qwen3.5-9B-MLX-4bit`                     | 5.98 GB        | Apache-2.0           |
+| Browser          | `bartowski/allenai_molmoweb2_4B-GGUF` (Q4_K_M + mmproj) | 2.74 + 0.67 GB | Apache-2.0           |
+| Images           | `mflux-community/flux-3-image-klein-mflux-q4`           | 5.33 GB        | "other" (FLUX terms) |
+| Images, fallback | `mflux-community/flux2-klein-4b-mflux-q4`               | 4.62 GB        | Apache-2.0           |
+| Embeddings       | `mlx-community/embeddinggemma-2-4bit`                   | 1.13 GB        | Apache-2.0           |
+| Speech to text   | `mlx-community/parakeet-tdt-0.6b-v3`                    | 2.51 GB        | CC-BY-4.0            |
 
 ### D4. Agent commands will run under `sandbox-exec`
+
 Tested on macOS 26.6.2 with a profile that denies file writes outside one folder and denies all network except loopback. Results: write inside the folder succeeded; write to the home folder failed with "Operation not permitted"; outbound HTTPS failed while the same request unsandboxed returned 200; a loopback request returned 200. The fallback (approvals only) is not needed.
 
 Checked and not chosen (for D3):
+
 - Qwen3.8-Flash-Next is not a small model (its 4-bit files exceed 100 GB).
 - No small Qwen4 exists yet; Qwen4 ships only as 35B-A3B (32 GB at MLX 4-bit), which is over the size planned for the SSD-tier test. The SSD-tier pick is left to that phase.
 - `lmstudio-community` builds are popular but that organisation was not in the approved list, so `mlx-community` builds of the same size are used.
 
 ### D5. omlx is installed from its tagged source, without its custom kernels
+
 The Homebrew formula asks a yes/no question during install (which would cancel an unattended run), builds several Rust extensions, and its kernel option needs full Xcode, which this Mac does not have. omlx 0.8.9 is installed instead from the `v0.8.9` source into a private Python 3.11 environment at `~/Bunker/tools/omlx`. Without the kernels omlx says Qwen3.5 uses slower generic paths. The speed measurements in D8 decide whether that matters. To get the kernels later: install Xcode, then rebuild omlx with them.
 
 ### D6. Web app architecture
+
 - `packages/web` (`@bunker/web`) is the app. Its only data layer is the v2 Solid client (`@opencode/client/solid`: `createClientConnection` and `createData`).
 - `packages/kit` (`@bunker/kit`) is the v1 `ui` package and `packages/session-ui` (`@bunker/session-ui`) is the v1 `session-ui` package, both from `v1.18.35`, renamed, with translations other than English, stories and publish scripts removed.
 - `packages/compat` (`@bunker/compat`) holds the v1 message types those views read. `packages/web/src/data/transcript.ts` converts v2 messages to that shape. Views move to v2 shapes over time and `compat` is then deleted.
@@ -42,20 +49,24 @@ The Homebrew formula asks a yes/no question during install (which would cancel a
 - Sign-in: the launcher opens the app with a one-time pairing code in the URL fragment; the app trades it for a token kept in the browser's local storage. A password form is the fallback.
 
 ### D7. Base decision: stay on the v2 core (the 6-hour time box passed in under 1 hour)
+
 Measured at 21:05 on 2026-12-23, in the built-in browser against the server run from source:
+
 - the built app loaded from the server, paired with a one-time code, and showed "connected" with no console errors;
 - a new session was created and prompted from the app; reasoning and the answer streamed in and rendered through the v1 session views;
 - markdown (list, table, highlighted code, link) rendered;
 - a tool call ran on the server, showed in the transcript, and its result went back to the model;
 - the session title appeared in the sidebar from the event stream.
-The fallback (fork v1 whole) is not needed.
+  The fallback (fork v1 whole) is not needed.
 
 Seen during that test: with the `codemode_agents` flag on, the server runs model tool calls through its script runner ("Code Mode") and tells the model to write scripts next time. Writing scripts is hard for 4B to 9B models, so small-model mode will give agents direct tools.
 
 ### D8. Tests use a scripted fake engine
+
 `packages/engines/src/fake/server.ts` speaks the OpenAI chat API and replies from commands in the prompt (`!say`, `!think`, `!tool`, `!long`, `!slow`, `!error`, `!stall`). UI and harness tests run against it, so they need no model in memory and give the same output each time. Real models are used only for speed measurements and the end-to-end pass.
 
 ### D9. One gateway, one supervisor, two engines
+
 - The agent harness sees a single provider, `bunker`, at one loopback address: the **gateway** (`packages/engines/src/gateway.ts`). It speaks the OpenAI API, checks a key and the Host header, and measures every reply (tokens, time to first token, tokens per second).
 - Behind it the **supervisor** (`supervisor.ts`) keeps one heavy model in memory, loads on first request, queues requests beyond the model's parallel limit, unloads after an idle period, and lets non-model jobs (images) claim the memory.
 - **Drivers**: `omlx.ts` for MLX folders (one long-running omlx server, loaded and unloaded through its admin API) and `llamacpp.ts` for GGUF files (one `llama-server` process per loaded model).
@@ -65,20 +76,22 @@ Seen during that test: with the `codemode_agents` flag on, the server runs model
 - A model that fails to load answers the harness with a 4xx, so the session shows the reason instead of retrying.
 
 ### D10. Engine choice, by measurement: omlx first, llama.cpp for GGUF
+
 Same model (Qwen3.5 4B, 4-bit), same shape (4 parallel requests, 8,192 tokens of context each), 200-token replies, through supervisor and gateway. The Mac was in use during both runs (about 9 GB held by other apps, 3.6 to 4.0 GB of swap), so absolute numbers on an idle Mac should be higher.
 
-| | llama.cpp 1.2.0, Q4_K_M GGUF | omlx 0.8.9, MLX 4-bit |
-|---|---|---|
-| Load | 10.6 s | 19.0 s (includes starting omlx) |
-| 1 request | 33.8 tok/s, first token 0.48 s | 45.7 tok/s, first token 0.65 s |
-| 2 at once | 25.8 tok/s each, 46.7 total | 39.3 tok/s each, 72.2 total |
-| 4 at once | 22.7 tok/s each, 83.6 total | 34.1 tok/s each, 122 total |
-| Reading a 4,270-token prompt | 673 tok/s | 1,109 tok/s |
-| Failures | 0 | 0 |
+|                              | llama.cpp 1.2.0, Q4_K_M GGUF   | omlx 0.8.9, MLX 4-bit           |
+| ---------------------------- | ------------------------------ | ------------------------------- |
+| Load                         | 10.6 s                         | 19.0 s (includes starting omlx) |
+| 1 request                    | 33.8 tok/s, first token 0.48 s | 45.7 tok/s, first token 0.65 s  |
+| 2 at once                    | 25.8 tok/s each, 46.7 total    | 39.3 tok/s each, 72.2 total     |
+| 4 at once                    | 22.7 tok/s each, 83.6 total    | 34.1 tok/s each, 122 total      |
+| Reading a 4,270-token prompt | 673 tok/s                      | 1,109 tok/s                     |
+| Failures                     | 0                              | 0                               |
 
 omlx is 35% faster alone and 46% faster across four parallel requests, and reads prompts 65% faster. MLX-format models are the default; GGUF stays for models that have no MLX build. Raw output: `~/Bunker/logs/bench/`.
 
 ### D11. Chats run in their own empty folder; helper requests are capped
+
 - The harness loads project instructions from the folder a session runs in. Run from the repository it sent a 5,900-token prompt (this repo's `AGENTS.md`) with every chat message: first token after 11.6 s. Chat sessions now run in `~/Bunker/files/chat`, which holds no project files: 690 tokens, first token after 1.8 s, 38 tok/s (Qwen3.5 4B GGUF).
 - The harness sends title requests with no output limit, and a thinking model wrote 3,000 tokens for one title. The harness now labels each request with its kind (`x-bunker-request-kind`), and the gateway turns thinking off and caps titles at 40 tokens: a title takes 1.8 s.
 - Tool calls go straight to the model's tool-calling (`-codemode_agents`), not through the script runner (see D7).
@@ -105,3 +118,57 @@ An edit's permission request already carries the proposed patch. The card shows 
 
 The user asked for an agent they can talk to in plain language to add a model (it finds the exact repository and variant and either queues it or says what to enter) and to make small changes to Bunker's own code. Planned as a `maintainer` agent on top of the Code agent and the model library, after small-model mode: model lookups through the hub's catalogue and search routes, self-edits confined to the Bunker source folder with the usual approval card and undo, and a rebuild step it must run and pass before it reports success.
 
+### D17. Small-model mode is on by default for small models, and it keeps the model's earlier thinking
+
+Small-model mode sits in the gateway between the harness and the engine: a slimmer prompt, repair of malformed tool calls, short hints after a failed tool call, a stop for loops, and a cap on thinking. Measured on Qwen3.5 4B (MLX 4-bit), six coding tasks, three rounds each way, interleaved:
+
+|     | passed   | seconds per round        | tokens read per round        | tool calls per round |
+| --- | -------- | ------------------------ | ---------------------------- | -------------------- |
+| off | 17 of 18 | 414, 438, 306 (mean 386) | 369k, 284k, 285k (mean 313k) | 60, 59, 66           |
+| on  | 18 of 18 | 303, 485, 376 (mean 388) | 166k, 246k, 196k (mean 203k) | 48, 62, 56           |
+
+Same time, one failure fewer, and about a third fewer tokens read, which is what matters in a 16k context. It stays on (`auto`) for models up to about 10B and can be switched per model in Models.
+
+One part was measured to hurt and is off: removing the model's earlier thinking from the history. With it removed, the 4B announced its plan and stopped without calling a tool; replaying the same conversation with the thinking kept gave a normal tool call. The option remains for models that do not need it.
+
+Round-to-round spread is large (303 to 485 s for the same setting), so differences under about 20% on this set mean nothing.
+
+### D18. Built-in tools every agent gets, and what reaches the internet
+
+Added by the user during the build: "the basic tools as well like internet search and the main ones inbuilt into codex".
+
+- Chat: web search, page fetch, make a picture. Work and Code: those plus read, list, find, search, edit, write, shell, a task plan the agent keeps (`todowrite`, shown as a card above the message box) and questions to the user. Work also gets the browser (D21).
+- Web search uses a new provider that needs no key or account: it reads DuckDuckGo's plain HTML results page with a generic browser name. Exa and Tavily remain as choices in Settings.
+- One setting, "Internet for agents": off, ask every time, search freely and ask before opening a page (default), or search and open freely. A search sends a few words; a page address can carry anything, hence the default. The offline lock overrides it and removes the tools from every agent.
+- Local models edit with `edit` and `write`. The harness's `patch` tool is offered only to models trained on its format, and that rule is kept.
+- Measured: Qwen3.5 4B answered "newest stable Python" by searching, asking to open python.org, opening it, and naming the page, in 23 s.
+
+### D19. Bunker's own tools reach agents over a local MCP server
+
+The hub runs a small MCP server on a loopback port with a key, and lists it in the generated harness config. Agents see its tools as `bunker_<name>`; each agent's permissions decide which. This keeps Bunker's tools out of the upstream packages. Tools so far: `models_installed`, `models_find`, `models_sizes`, `models_install`, `models_downloads`, `check`, `image_generate`, `browser`. The model tools call the same routes as the Models pane, so the offline lock and the disk reserve apply.
+
+### D20. The maintainer agent, and what it needed to work on a small model
+
+The Maintain pane talks to a `maintain` agent that works in Bunker's own source folder. It may look freely, asks before editing, running a command or starting a download, and must run `bunker_check` after a change (types and tests of the packages that changed, then a rebuild of the app).
+
+On Qwen3.5 4B it found the right Gemma 4 repository and its size in 44 s. Its first code change failed: the repository's 20 KB contributor guide, loaded into every session, plus upstream's own project config filled the 16k context and the session summarised itself twelve times without doing anything. The guide is now a 1.2 KB Bunker guide (the long one is in `docs/upstream/`), upstream's `.opencode/` folder is removed, and the prompt says to search first and read 40 lines. The same request then took 82 s: search, read, edit after approval, check passed.
+
+A compaction that cannot make room still repeats; that loop should be stopped in the gateway. Open.
+
+### D21. Browser: its own Chromium, rules checked on every request, two ways to drive
+
+`@bunker/browser` runs Playwright's Chromium with its own profile in `~/Bunker/state/browser-profile`, never the user's browser. Every request is checked before it leaves: nothing while offline; no local files; no addresses on this Mac or the home network unless listed; then the mode (ask per new site, allow list only, or any public site). Submitting a form and downloading a file always ask. The agent cannot type into password, one-time-code or card fields; the user takes over in the live view for those.
+
+Two drivers share one loop: MolmoWeb 2 reads screenshots and answers with coordinates; any chat model reads the page as text with element refs. Agents in Work use the second through one `bunker_browser` tool (open, look, click, type, press, scroll, read, back) on a tab of their own. Questions from the browser appear on every pane, since the agent that is waiting may be in Work.
+
+Known gaps, from the package's own review: redirected sub-resources inside cross-site frames, workers, and DNS rebinding are not covered by the address check.
+
+### D22. Swarms run on the loaded model's parallel slots
+
+`@bunker/swarm` templates (vote, map and reduce, draft-critique-revise, research; explore-then-implement needs agent sessions and is not wired yet) call the gateway directly, as many at once as the model has slots. Replies are asked for as JSON with a schema and checked either way. Runs are stored as files and can be resumed after a restart. Measured: four voters on Qwen3.5 4B with two slots, 12 s including the load.
+
+Under present memory (other apps hold about 9 GB) the 4B runs two at once. The "Team" preset in Models trades context for more slots.
+
+### D23. A guard for memory pressure
+
+The sampler that feeds the memory meter also acts: after two critical readings in a row an idle model is unloaded; a busy one is left alone and the user is told once. The notice shows on every pane and clears when pressure is normal again.

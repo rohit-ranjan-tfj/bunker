@@ -59,7 +59,10 @@ function DownloadRow(props: { download: Download; guard: (work: Promise<unknown>
           <Show when={item().variant !== "default"}>
             <span class="bk-chip-sub">{item().variant}</span>
           </Show>
-          <span class="bk-badge" data-tone={item().status === "done" ? "accent" : item().status === "failed" ? "danger" : undefined}>
+          <span
+            class="bk-badge"
+            data-tone={item().status === "done" ? "accent" : item().status === "failed" ? "danger" : undefined}
+          >
             <Show when={moving()}>
               <span class="bk-spinner" aria-hidden="true" />
             </Show>
@@ -84,12 +87,22 @@ function DownloadRow(props: { download: Download; guard: (work: Promise<unknown>
       </div>
       <div class="bk-card-actions">
         <Show when={item().status === "downloading" || item().status === "queued"}>
-          <button type="button" class="bk-button" data-variant="quiet" onClick={() => void props.guard(api.pause(item().id))}>
+          <button
+            type="button"
+            class="bk-button"
+            data-variant="quiet"
+            onClick={() => void props.guard(api.pause(item().id))}
+          >
             Pause
           </button>
         </Show>
         <Show when={item().status === "paused" || item().status === "failed"}>
-          <button type="button" class="bk-button" data-variant="quiet" onClick={() => void props.guard(api.resume(item().id))}>
+          <button
+            type="button"
+            class="bk-button"
+            data-variant="quiet"
+            onClick={() => void props.guard(api.resume(item().id))}
+          >
             <Icon name="play" size={14} /> {item().status === "failed" ? "Try again" : "Resume"}
           </button>
         </Show>
@@ -107,7 +120,12 @@ function DownloadRow(props: { download: Download; guard: (work: Promise<unknown>
             </button>
           }
         >
-          <button type="button" class="bk-button" data-variant="quiet" onClick={() => void props.guard(api.clear(item().id))}>
+          <button
+            type="button"
+            class="bk-button"
+            data-variant="quiet"
+            onClick={() => void props.guard(api.clear(item().id))}
+          >
             Dismiss
           </button>
         </Show>

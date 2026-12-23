@@ -152,7 +152,13 @@ export function FolderPicker(props: { current: string; onPick: (folder: string) 
               }
             >
               {(folder) => (
-                <button type="button" class="bk-folder" role="option" aria-selected="false" onClick={() => setPath(folder.path)}>
+                <button
+                  type="button"
+                  class="bk-folder"
+                  role="option"
+                  aria-selected="false"
+                  onClick={() => setPath(folder.path)}
+                >
                   <Icon name="folder" size={15} />
                   <span class="bk-truncate">{folder.name}</span>
                   <Icon name="chevron" size={12} class="bk-turn" />

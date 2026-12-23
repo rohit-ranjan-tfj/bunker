@@ -1,32 +1,108 @@
 // Bunker's own API, served by the hub under /api/bunker in the same server as the harness API.
 
 import type {
+  Benchmark,
+  BenchmarksInfo,
   CatalogEntry,
   Download,
   EngineSettings,
   EnginesInfo,
   ErrorBody,
   HubEvent,
+  ImageJob,
+  ImageModel,
+  ImagePreset,
+  ImageRecord,
+  ImagesInfo,
+  ImagesState,
   LocalModel,
   ModelSettings,
+  Notice,
+  Preset,
   RemoteRepo,
   RemoteVariant,
   SearchResult,
+  BrowserApproval,
+  BrowserInfo,
+  BrowserInput,
+  BrowserSessionInfo,
+  BrowserSettings,
+  BrowserTask,
   Status,
+  Privacy,
+  PrivacyInfo,
+  SwarmAgent,
+  SwarmField,
+  SwarmRun,
+  SwarmRunSummary,
+  SwarmsInfo,
+  SwarmTemplate,
+  WebAccess,
 } from "@bunker/hub/api"
 
 export type {
+  Benchmark,
+  BenchmarksInfo,
   CatalogEntry,
   Download,
   EngineSettings,
   EnginesInfo,
   HubEvent,
+  ImageJob,
+  ImageModel,
+  ImagePreset,
+  ImageRecord,
+  ImagesInfo,
+  ImagesState,
   LocalModel,
   ModelSettings,
+  Notice,
+  Preset,
+  Privacy,
+  PrivacyInfo,
   RemoteRepo,
   RemoteVariant,
   SearchResult,
+  BrowserApproval,
+  BrowserInfo,
+  BrowserInput,
+  BrowserSessionInfo,
+  BrowserSettings,
+  BrowserTask,
   Status,
+  SwarmAgent,
+  SwarmField,
+  SwarmRun,
+  SwarmRunSummary,
+  SwarmsInfo,
+  SwarmTemplate,
+  WebAccess,
+}
+
+export type BrowserActionResult = { ok: boolean; message: string; urlChanged: boolean; code?: string }
+export type BrowserFrameMeta = { at: number; width: number; height: number }
+
+export type SwarmEstimate = {
+  agents: number
+  stages: number
+  waves: number
+  slots: number
+  contextTokens: number
+  model: { id: string; name: string }
+}
+export type SwarmDocument = { id: string; title?: string; text: string }
+export type SwarmDocuments = { folder: string; documents: SwarmDocument[]; skipped: number }
+
+/** What the app sends to ask for a picture. Anything left out takes the model's default. */
+export type ImageRequest = {
+  prompt: string
+  model?: string
+  width?: number
+  height?: number
+  steps?: number
+  seed?: number
+  guidance?: number
+  strength?: number
 }
 
 export class HubError extends Error {
@@ -67,6 +143,11 @@ export function createHubClient(fetcher: Fetcher) {
       update: (id: string, patch: ModelSettings) => call<LocalModel>("PUT", "/models/settings", { id, ...patch }),
       reset: (id: string) => call<LocalModel>("POST", "/models/settings/reset", { id }),
     },
+    benchmarks: {
+      info: () => call<BenchmarksInfo>("GET", "/benchmarks"),
+      start: (id: string) => call<BenchmarksInfo>("POST", "/benchmarks", { id }),
+      stop: () => call<BenchmarksInfo>("POST", "/benchmarks/stop"),
+    },
     engines: {
       info: () => call<EnginesInfo>("GET", "/engines"),
       load: (id: string) => call<EnginesInfo>("POST", "/engines/load", { id }),
@@ -81,7 +162,8 @@ export function createHubClient(fetcher: Fetcher) {
           `/library/search?${new URLSearchParams({ q: input.query, format: input.format, sort: input.sort })}`,
         ),
       repo: (id: string) => call<RemoteRepo>("GET", `/library/repo?${new URLSearchParams({ id })}`),
-      remove: (installedID: string) => call<{ freedBytes: number }>("DELETE", "/library/installed", { id: installedID }),
+      remove: (installedID: string) =>
+        call<{ freedBytes: number }>("DELETE", "/library/installed", { id: installedID }),
       downloads: {
         list: () => call<Download[]>("GET", "/library/downloads"),
         start: (input: { repo: string; variant?: string; companions?: string[] }) =>
@@ -92,9 +174,80 @@ export function createHubClient(fetcher: Fetcher) {
         clear: (id: string) => call<Download[]>("POST", "/library/downloads/clear", { id }),
       },
     },
+    images: {
+      info: () => call<ImagesInfo>("GET", "/images"),
+      gallery: () => call<ImageRecord[]>("GET", "/images/gallery"),
+      generate: (input: ImageRequest) => call<ImageJob>("POST", "/images/generate", input),
+      edit: (input: ImageRequest & { from?: string; references?: string[] }) =>
+        call<ImageJob>("POST", "/images/edit", input),
+      upscale: (from: string) => call<ImageJob>("POST", "/images/upscale", { from }),
+      cancel: (id: string) => call<ImageJob>("POST", "/images/jobs/cancel", { id }),
+      remove: (id: string) => call<{ ok: boolean }>("DELETE", "/images/gallery", { id }),
+      release: () => call<ImagesState>("POST", "/images/release"),
+      /** Sends one picture from the user to use as a reference; answers with where it was put. */
+      async reference(file: Blob) {
+        const response = await fetcher(`${prefix}/images/reference`, {
+          method: "POST",
+          body: file,
+          headers: { "content-type": file.type },
+        })
+        const parsed: unknown = await response.json().catch(() => undefined)
+        if (response.ok) return parsed as { path: string; bytes: number }
+        const error = (parsed as ErrorBody | undefined)?.error
+        throw new HubError(response.status, error?.message ?? "The picture could not be sent.", error?.code)
+      },
+      /** A picture's bytes, small for the grid or whole. The caller owns the object URL it makes from them. */
+      async picture(id: string, size: "thumb" | "file") {
+        const response = await fetcher(`${prefix}/images/${size}?${new URLSearchParams({ id })}`)
+        if (!response.ok) throw new HubError(response.status, "The picture could not be read.")
+        return response.blob()
+      },
+    },
+    browser: {
+      info: () => call<BrowserInfo>("GET", "/browser"),
+      settings: (patch: Partial<BrowserSettings>) => call<BrowserInfo>("PUT", "/browser/settings", patch),
+      open: (url?: string) => call<BrowserSessionInfo>("POST", "/browser/sessions", { url }),
+      close: (id: string) => call<{ ok: boolean }>("DELETE", "/browser/sessions", { id }),
+      go: (id: string, url: string) => call<BrowserActionResult>("POST", "/browser/navigate", { id, url }),
+      move: (id: string, to: "back" | "forward" | "reload") =>
+        call<BrowserActionResult>("POST", "/browser/navigate", { id, to }),
+      control: (id: string, owner: "user" | "agent") =>
+        call<{ ok: boolean }>("POST", "/browser/control", { id, owner }),
+      input: (id: string, input: BrowserInput) => call<{ ok: boolean }>("POST", "/browser/input", { id, input }),
+      start: (input: { goal: string; session?: string; url?: string; driver?: string }) =>
+        call<BrowserTask>("POST", "/browser/tasks", input),
+      stop: (id: string) => call<{ ok: boolean }>("POST", "/browser/tasks/stop", { id }),
+      answer: (id: string, approved: boolean, remember = false) =>
+        call<{ ok: boolean }>("POST", "/browser/approvals", { id, approved, remember }),
+      /** The newest picture of a tab, or nothing when there is none newer than `after`. */
+      async frame(id: string, after: number) {
+        const response = await fetcher(`${prefix}/browser/frame?${new URLSearchParams({ id, after: String(after) })}`)
+        if (response.status === 204) return undefined
+        if (!response.ok) throw new HubError(response.status, "The page could not be shown.")
+        const meta = JSON.parse(response.headers.get("x-bunker-frame") ?? "{}") as Partial<BrowserFrameMeta>
+        return {
+          blob: await response.blob(),
+          at: meta.at ?? Date.now(),
+          width: meta.width ?? 1280,
+          height: meta.height ?? 720,
+        }
+      },
+    },
+    swarms: {
+      info: () => call<SwarmsInfo>("GET", "/swarms"),
+      run: (id: string) => call<SwarmRun>("GET", `/swarms/run?${new URLSearchParams({ id })}`),
+      start: (input: { template: string; input: unknown; model?: string; title?: string }) =>
+        call<SwarmRun>("POST", "/swarms", input),
+      estimate: (input: { template: string; input: unknown; model?: string }) =>
+        call<SwarmEstimate>("POST", "/swarms/estimate", input),
+      documents: (path: string) => call<SwarmDocuments>("POST", "/swarms/documents", { path }),
+      cancel: (id: string) => call<SwarmRun>("POST", "/swarms/cancel", { id }),
+      resume: (id: string) => call<SwarmRun>("POST", "/swarms/resume", { id }),
+      remove: (id: string) => call<{ ok: boolean }>("DELETE", "/swarms", { id }),
+    },
     privacy: {
-      get: () => call<{ offline: boolean }>("GET", "/settings/privacy"),
-      set: (patch: { offline: boolean }) => call<{ offline: boolean }>("PUT", "/settings/privacy", patch),
+      get: () => call<PrivacyInfo>("GET", "/settings/privacy"),
+      set: (patch: Partial<Privacy>) => call<PrivacyInfo>("PUT", "/settings/privacy", patch),
     },
     /**
      * Reads the hub's event stream until it ends or `signal` aborts. Resolves either way; the caller decides

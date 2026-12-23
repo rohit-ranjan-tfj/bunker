@@ -6,11 +6,13 @@ import { startGateway, type Usage } from "@bunker/engines/gateway"
 import { createLlamaCpp } from "@bunker/engines/llamacpp"
 import { createOmlx, omlxBinary } from "@bunker/engines/omlx"
 import { createSupervisor } from "@bunker/engines/supervisor"
+import { OFF, ON, prepare as prepareRequest, type Mode, type PolicyNote } from "@bunker/smallmodel"
 import { existsSync } from "node:fs"
 import { chmod, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { bunkerAgents } from "./agents"
-import type { EngineSettings, EnginesInfo, HubEvent, LocalModel } from "./api"
+import { serverName, type ToolServer } from "./tools/server"
+import type { EngineSettings, EnginesInfo, HubEvent, LocalModel, WebAccess } from "./api"
 import type { Db } from "./db"
 import type { Home } from "./home"
 import type { Models } from "./models"
@@ -27,6 +29,13 @@ export type EnginesOptions = {
   readonly models: Models
   readonly emit: (event: HubEvent) => void
   readonly router: ReturnType<typeof createRouter>
+  /** What agents may do on the web right now, and which search service they use. Off when not given. */
+  readonly web?: () => WebAccess
+  readonly search?: () => string
+  /** Bunker's own tools, served to the harness as a tool server. */
+  readonly tools?: ToolServer
+  /** Bunker's own source folder, for the Maintain agent. */
+  readonly source?: string
   /** Memory a model may use on this machine, from the governor. */
   readonly budgetBytes: number
   /** Add the scripted fake engine and its models. For tests and for trying the app without weights. */
@@ -34,7 +43,10 @@ export type EnginesOptions = {
 }
 
 /** Engines present on this machine, by the model format each runs. */
-export function availableEngines(home: Home, fake = false): Partial<Record<LocalModel["format"], LocalModel["engine"]>> {
+export function availableEngines(
+  home: Home,
+  fake = false,
+): Partial<Record<LocalModel["format"], LocalModel["engine"]>> {
   return {
     ...(existsSync(omlxBinary(home.root)) ? { mlx: "omlx" as const } : {}),
     ...(Bun.which("llama-server") ? { gguf: "llamacpp" as const } : {}),
@@ -63,13 +75,35 @@ export function createEngines(options: EnginesOptions) {
     onChange: (state) => options.emit({ type: "engines.updated", state }),
   })
 
-  const thinking = new Map<string, boolean | undefined>()
-  async function thinkingFor(id: string) {
-    if (thinking.has(id)) return thinking.get(id)
-    const choice = (await options.models.get(id))?.settings.thinking
-    const value = choice === "on" ? true : choice === "off" ? false : undefined
-    thinking.set(id, value)
-    return value
+  // What the gateway needs to know about each model on every request, read once and kept until models change.
+  type Known = { readonly thinking: boolean | undefined; readonly mode: Mode }
+  const known = new Map<string, Known>()
+  async function learn(id: string) {
+    const model = await options.models.get(id)
+    const choice = model?.settings.thinking
+    const base = model?.small ? ON : OFF
+    known.set(id, {
+      thinking: choice === "on" ? true : choice === "off" ? false : undefined,
+      mode: { ...base, thinkingBudgetTokens: model?.settings.thinkingBudget ?? base.thinkingBudgetTokens },
+    })
+  }
+
+  /** The thinking switch and the output caps for one request. */
+  function shape(body: Record<string, unknown>, model: string, context: { kind?: string; agent?: string }) {
+    const existing = body.chat_template_kwargs
+    const kwargs = existing && typeof existing === "object" ? (existing as Record<string, unknown>) : {}
+    // Helper requests write a few words. Thinking first only makes the user wait, and a title with no
+    // token limit can run for minutes on a small model.
+    if (context.kind === "title")
+      return { ...body, max_tokens: 40, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
+    if (context.kind === "compaction" || context.agent === "summary")
+      return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
+    if ("enable_thinking" in kwargs) return body
+    // The per-model switch decides. Left on automatic, Chat answers at once and the agents that plan and
+    // use tools keep the model's own default, which is to think first.
+    const choice = known.get(model)?.thinking ?? (context.agent === "chat" ? false : undefined)
+    if (choice === undefined) return body
+    return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: choice } }
   }
 
   const gateway = startGateway({
@@ -78,27 +112,38 @@ export function createEngines(options: EnginesOptions) {
       (await options.models.list())
         .filter((model) => model.engine !== "none" && model.engine !== "mflux")
         .map((model) => ({ id: model.id, name: model.name, context: model.shape.contextTokens })),
-    prepare(body, model, context) {
+    plan(body, model, context) {
       // BUNKER_DUMP_REQUESTS=1 keeps every request body under logs/requests, to see what the harness sends.
       if (process.env.BUNKER_DUMP_REQUESTS === "1")
         void Bun.write(
           path.join(options.home.logs, "requests", `${Date.now()}-${context.kind ?? "direct"}.json`),
           JSON.stringify(body, null, 1),
         )
-      const existing = body.chat_template_kwargs
-      const kwargs = existing && typeof existing === "object" ? (existing as Record<string, unknown>) : {}
-      // Helper requests write a few words. Thinking first only makes the user wait, and a title with no
-      // token limit can run for minutes on a small model.
-      if (context.kind === "title")
-        return { ...body, max_tokens: 40, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
-      if (context.kind === "compaction" || context.agent === "summary")
-        return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
-      if ("enable_thinking" in kwargs) return body
-      // The per-model switch decides. Left on automatic, Chat answers at once and the agents that plan and
-      // use tools keep the model's own default, which is to think first.
-      const choice = thinking.get(model) ?? (context.agent === "chat" ? false : undefined)
-      if (choice === undefined) return body
-      return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: choice } }
+      const prepared = prepareRequest(shape(body, model, context), known.get(model)?.mode ?? OFF)
+      if (process.env.BUNKER_DUMP_REQUESTS === "1")
+        void Bun.write(
+          path.join(options.home.logs, "requests", `${Date.now()}-${context.kind ?? "direct"}-sent.json`),
+          JSON.stringify(prepared.body, null, 1),
+        )
+      const notes: PolicyNote[] = []
+      return {
+        body: prepared.body,
+        policy: prepared.policy((note) => notes.push(note)),
+        notes() {
+          const count = (type: PolicyNote["type"]) => notes.filter((note) => note.type === type).length
+          const summary = {
+            savedChars: prepared.before - prepared.after,
+            hints: prepared.hints,
+            repeats: prepared.repeats >= 3 ? prepared.repeats : 0,
+            stopped: prepared.stopped,
+            repaired: count("repaired") + count("text-call"),
+            thinkingCut: count("thinking-cut") > 0,
+          }
+          // Only what happened is worth keeping.
+          const kept = Object.entries(summary).filter(([, value]) => value !== 0 && value !== false)
+          return kept.length > 0 ? Object.fromEntries(kept) : undefined
+        },
+      }
     },
     onUsage(usage) {
       recent.push(usage)
@@ -115,14 +160,37 @@ export function createEngines(options: EnginesOptions) {
     },
   })
 
+  /**
+   * The model a new conversation starts with: the user's choice, else the largest general model that fits in
+   * memory. Models trained for one job (operating a browser) and the scripted test models are never the default.
+   */
+  function choose(models: readonly LocalModel[]) {
+    const general = models.filter((model) => model.purpose === undefined)
+    const real = general.filter((model) => model.engine !== "fake")
+    return (
+      models.find((model) => model.id === settings.get().defaultModel) ??
+      real.toSorted((a, b) => b.bytes - a.bytes).find((model) => model.plan.fit === "fits") ??
+      real[0] ??
+      general[0] ??
+      models[0]
+    )
+  }
+
+  async function defaultModel() {
+    const models = (await options.models.list()).filter(
+      (model) => model.role === "chat" && model.engine !== "none" && model.engine !== "mflux",
+    )
+    return choose(models)?.id
+  }
+
   /** The part of the harness config Bunker owns: the local provider, its models, and helper-agent tuning. */
   async function harnessConfig() {
     const models = (await options.models.list()).filter(
       (model) => model.role === "chat" && model.engine !== "none" && model.engine !== "mflux",
     )
-    await Promise.all(models.map((model) => thinkingFor(model.id)))
-    const preferred = settings.get().defaultModel
-    const first = models.find((model) => model.id === preferred) ?? models.toSorted((a, b) => b.bytes - a.bytes).find((model) => model.plan.fit === "fits") ?? models[0]
+    await Promise.all(models.map((model) => learn(model.id)))
+    const first = choose(models)
+    const web = options.web?.() ?? "off"
     return {
       $schema: "https://opencode.ai/config.json",
       update: "disable",
@@ -154,7 +222,12 @@ export function createEngines(options: EnginesOptions) {
       },
       ...(first ? { model: `${providerID}/${first.id}` } : {}),
       default_agent: "chat",
-      agents: bunkerAgents(),
+      agents: bunkerAgents(web, options.source),
+      ...(options.tools ? { mcp: { servers: { [serverName]: options.tools.config() } } } : {}),
+      // The plan tool (todowrite) is opt-in upstream. Every Bunker agent that works in a folder uses it.
+      experimental: { todo: true },
+      // With the web switched off the harness offers no search tool at all.
+      websearch: web === "off" ? false : { provider: options.search?.() ?? "duckduckgo" },
     }
   }
 
@@ -162,7 +235,7 @@ export function createEngines(options: EnginesOptions) {
 
   /** Writes the config file the harness watches. The gateway key in it is only good on this machine. */
   async function writeConfig() {
-    thinking.clear()
+    known.clear()
     const next = JSON.stringify(await harnessConfig(), null, 2)
     // The harness reloads on every change to the file, so leave it alone when nothing in it changed.
     if ((await readFile(configPath, "utf8").catch(() => "")) === next) return
@@ -180,7 +253,8 @@ export function createEngines(options: EnginesOptions) {
   router.get("/engines", info)
   router.put("/engines/settings", async ({ body }) => {
     const patch = await body<Partial<EngineSettings>>()
-    if (patch.idleUnloadMinutes !== undefined && !(patch.idleUnloadMinutes >= 0)) invalid("idleUnloadMinutes must be 0 or more.")
+    if (patch.idleUnloadMinutes !== undefined && !(patch.idleUnloadMinutes >= 0))
+      invalid("idleUnloadMinutes must be 0 or more.")
     settings.set({ ...settings.get(), ...patch })
     if ("defaultModel" in patch) await writeConfig()
     return info()
@@ -205,6 +279,7 @@ export function createEngines(options: EnginesOptions) {
     gateway,
     configPath,
     writeConfig,
+    defaultModel,
     info,
     fakeModels(): LocalModel[] {
       if (!fake) return []
@@ -224,6 +299,7 @@ export function createEngines(options: EnginesOptions) {
         tools: true,
         reasoning: true,
         contextMax: 32768,
+        small: name === "fake-small",
         settings: {},
         shape,
         recommended: shape,
@@ -233,6 +309,7 @@ export function createEngines(options: EnginesOptions) {
           headroomBytes: 0,
           fit: "fits",
         },
+        presets: [],
       }))
     },
     async close() {

@@ -37,14 +37,20 @@ const starters: Record<SessionPane, readonly string[]> = {
     "List the TODO and FIXME comments by file",
     "Suggest three small cleanups, do not change anything yet",
   ],
+  maintain: [
+    "Which models are installed, and is there a newer Qwen that fits this Mac?",
+    "Find a small model that is good at coding and tell me its exact name",
+    "Add the model you just found to Bunker's own picks",
+    "Change the Chat start screen heading to say hello",
+  ],
 }
 
 const headings: Record<SessionPane, string> = {
   chat: "What is on your mind?",
   work: "What should get done?",
   code: "What are we building?",
+  maintain: "What should change in Bunker?",
 }
-
 
 export function SessionView(props: { onToggleSidebar: () => void }) {
   const client = useClient()
@@ -68,7 +74,10 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
   const saved = localStorage.getItem("bunker.workbench")
   const [bench, setBench] = createSignal<{ open: boolean; tab: WorkbenchTab }>(
     saved
-      ? { ...(JSON.parse(saved) as { open: boolean; tab: WorkbenchTab }), ...(window.innerWidth < 1240 ? { open: false } : {}) }
+      ? {
+          ...(JSON.parse(saved) as { open: boolean; tab: WorkbenchTab }),
+          ...(window.innerWidth < 1240 ? { open: false } : {}),
+        }
       : { open: false, tab: "changes" },
   )
   const [changed, setChanged] = createSignal(0)
@@ -110,8 +119,10 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
     const id = sessionID()
     return id ? data.session.pending.list(id).flatMap((item) => (item.type === "user" ? [item] : [])) : []
   })
-  const directory = () =>
-    session()?.location.directory ?? (pane() === "chat" ? hub.status.folders.chat : (folder() ?? hub.status.folders.work))
+  const directory = () => session()?.location.directory ?? fixedFolder() ?? folder() ?? hub.status.folders.work
+  // Chat has its own folder and Maintain works in Bunker's source; the other panes let the user choose.
+  const fixedFolder = () =>
+    pane() === "chat" ? hub.status.folders.chat : pane() === "maintain" ? hub.status.folders.source : undefined
   const home = () => hub.status.home.replace(/\/Bunker$/, "")
   const loading = createMemo(() => {
     const state = hub.engines()?.loading
@@ -240,7 +251,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
               icon: "folder",
               run: () => updateBench({ open: true, tab: "files" }),
             } satisfies Command,
-            ...(pane() === "code"
+            ...(pane() === "code" || pane() === "maintain"
               ? [
                   {
                     name: "terminal",
@@ -262,7 +273,12 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
             } satisfies Command,
           ]
         : []),
-      { name: "models", description: "Download, tune or remove models", icon: "library", run: () => navigate({ pane: "library" }) },
+      {
+        name: "models",
+        description: "Download, tune or remove models",
+        icon: "library",
+        run: () => navigate({ pane: "library" }),
+      },
     ]
   })
 
@@ -293,7 +309,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
       </Show>
       <Show when={pane() !== "chat"}>
         <Show
-          when={!sessionID()}
+          when={!sessionID() && pane() !== "maintain"}
           fallback={
             <span class="bk-chip" data-static="" title={directory()}>
               <Icon name="folder" size={14} />
@@ -360,76 +376,76 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
 
       <div class="bk-body">
         <div class="bk-column">
-      <Show
-        when={sessionID()}
-        fallback={
-          <div class="bk-start">
-            <div class="bk-start-inner">
-              <h2>{headings[pane()]}</h2>
-              <p>{paneInfo(pane()).summary} Everything runs on this Mac.</p>
-              <div class="bk-starters">
-                <For each={starters[pane()]}>
-                  {(text) => (
-                    <button type="button" class="bk-starter" onClick={() => void send(text)}>
-                      {text}
-                    </button>
-                  )}
-                </For>
+          <Show
+            when={sessionID()}
+            fallback={
+              <div class="bk-start">
+                <div class="bk-start-inner">
+                  <h2>{headings[pane()]}</h2>
+                  <p>{paneInfo(pane()).summary} Everything runs on this Mac.</p>
+                  <div class="bk-starters">
+                    <For each={starters[pane()]}>
+                      {(text) => (
+                        <button type="button" class="bk-starter" onClick={() => void send(text)}>
+                          {text}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        }
-        keyed
-      >
-        {(id) => (
-          <div class="bk-transcript" ref={scroller}>
-            <div class="bk-transcript-inner">
-              <TranscriptProvider
-                data={data.view}
-                directory={directory()}
-                sessionID={id}
-                modelName={(_, modelID) => {
-                  const model = hub.model(modelID)
-                  return model ? [model.name, model.quant].filter(Boolean).join(" ") : undefined
-                }}
-              >
-                <For each={turns()}>
-                  {(message) => (
-                    <SessionTurn sessionID={id} messageID={message.id} status={status()} showReasoningSummaries />
-                  )}
-                </For>
-              </TranscriptProvider>
-              <For each={pending()}>{(item) => <div class="bk-pending">{item.payload.text}</div>}</For>
-            </div>
-          </div>
-        )}
-      </Show>
+            }
+            keyed
+          >
+            {(id) => (
+              <div class="bk-transcript" ref={scroller}>
+                <div class="bk-transcript-inner">
+                  <TranscriptProvider
+                    data={data.view}
+                    directory={directory()}
+                    sessionID={id}
+                    modelName={(_, modelID) => {
+                      const model = hub.model(modelID)
+                      return model ? [model.name, model.quant].filter(Boolean).join(" ") : undefined
+                    }}
+                  >
+                    <For each={turns()}>
+                      {(message) => (
+                        <SessionTurn sessionID={id} messageID={message.id} status={status()} showReasoningSummaries />
+                      )}
+                    </For>
+                  </TranscriptProvider>
+                  <For each={pending()}>{(item) => <div class="bk-pending">{item.payload.text}</div>}</For>
+                </div>
+              </div>
+            )}
+          </Show>
 
-      <div class="bk-bottom">
-        <Show when={error()}>
-          <div class="bk-error" role="alert">
-            <span>{error()}</span>
-            <button type="button" class="bk-icon-button" aria-label="Dismiss" onClick={() => setError(undefined)}>
-              <Icon name="close" size={14} />
-            </button>
+          <div class="bk-bottom">
+            <Show when={error()}>
+              <div class="bk-error" role="alert">
+                <span>{error()}</span>
+                <button type="button" class="bk-icon-button" aria-label="Dismiss" onClick={() => setError(undefined)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
+            </Show>
+            <Show when={sessionID()} keyed>
+              {(id) => <Docks sessionID={id} />}
+            </Show>
+            <Composer
+              busy={busy()}
+              autofocus
+              placeholder={sessionID() ? "Reply" : `Message Bunker`}
+              disabled={hub.chatModels().length === 0 ? "Install a model in Models to start" : undefined}
+              tools={tools()}
+              vision={choice.current()?.vision}
+              commands={commands()}
+              findFiles={pane() === "chat" ? undefined : findFiles}
+              onSend={send}
+              onStop={stop}
+            />
           </div>
-        </Show>
-        <Show when={sessionID()} keyed>
-          {(id) => <Docks sessionID={id} />}
-        </Show>
-        <Composer
-          busy={busy()}
-          autofocus
-          placeholder={sessionID() ? "Reply" : `Message Bunker`}
-          disabled={hub.chatModels().length === 0 ? "Install a model in Models to start" : undefined}
-          tools={tools()}
-          vision={choice.current()?.vision}
-          commands={commands()}
-          findFiles={pane() === "chat" ? undefined : findFiles}
-          onSend={send}
-          onStop={stop}
-        />
-      </div>
         </div>
         <Show when={benchOpen()}>
           <Workbench
@@ -440,7 +456,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
             busy={busy()}
             lastRequestID={turns().at(-1)?.id}
             tab={bench().tab}
-            terminal={pane() === "code"}
+            terminal={pane() === "code" || pane() === "maintain"}
             onTab={(tab) => updateBench({ tab })}
             onClose={() => updateBench({ open: false })}
             onCount={setChanged}

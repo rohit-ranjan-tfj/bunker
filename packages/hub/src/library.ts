@@ -11,6 +11,7 @@ import path from "node:path"
 import type { CatalogEntry, HubEvent, ModelFormat, RemoteRepo, RemoteVariant, SearchResult } from "./api"
 import type { Db } from "./db"
 import type { Home } from "./home"
+import { catalog } from "./catalog"
 import { HttpError, invalid, type createRouter } from "./router"
 
 /** Publishers whose uploads are shown without a caution: the conversion groups and the model authors. */
@@ -42,68 +43,6 @@ export const knownPublishers = new Set(
 
 const isKnown = (repo: string) => knownPublishers.has((repo.split("/")[0] ?? "").toLowerCase())
 
-/** A starting set that is known to run on a 16 GB Mac, one per job. Sizes are read live when a card opens. */
-const catalog: readonly Omit<CatalogEntry, "installed">[] = [
-  {
-    repo: "mlx-community/Qwen3.5-4B-MLX-4bit",
-    title: "Qwen3.5 4B",
-    role: "chat",
-    tier: "Fast",
-    why: "Quick everyday chat and the best size for swarms. Sees images.",
-    approxBytes: 3.06e9,
-  },
-  {
-    repo: "mlx-community/Qwen3.5-9B-MLX-4bit",
-    title: "Qwen3.5 9B",
-    role: "chat",
-    tier: "Balanced",
-    why: "Better reasoning and coding. The largest that stays fully in memory with room for context.",
-    approxBytes: 5.98e9,
-  },
-  {
-    repo: "unsloth/Qwen3.5-4B-GGUF",
-    title: "Qwen3.5 4B (GGUF)",
-    role: "chat",
-    tier: "Fast",
-    why: "The same model for the llama.cpp engine, to compare speed and quality.",
-    approxBytes: 2.74e9,
-    variant: "Q4_K_M",
-  },
-  {
-    repo: "bartowski/allenai_molmoweb2_4B-GGUF",
-    title: "MolmoWeb 2 4B",
-    role: "browser",
-    tier: "Browser",
-    why: "Reads screenshots and operates web pages. Used by the Browser pane.",
-    approxBytes: 3.2e9,
-    variant: "Q4_K_M",
-  },
-  {
-    repo: "mflux-community/flux-3-image-klein-mflux-q4",
-    title: "FLUX 3 Image Klein",
-    role: "image",
-    tier: "Images",
-    why: "Generates and edits pictures. Used by the Images pane.",
-    approxBytes: 5.33e9,
-  },
-  {
-    repo: "mlx-community/embeddinggemma-2-4bit",
-    title: "EmbeddingGemma 2",
-    role: "embedding",
-    tier: "Knowledge",
-    why: "Lets Bunker search your folders by meaning.",
-    approxBytes: 1.13e9,
-  },
-  {
-    repo: "mlx-community/parakeet-tdt-0.6b-v3",
-    title: "Parakeet 0.6B",
-    role: "speech-to-text",
-    tier: "Voice",
-    why: "Dictation and audio transcription.",
-    approxBytes: 2.5e9,
-  },
-]
-
 export type LibraryOptions = {
   readonly home: Home
   readonly db: Db
@@ -111,6 +50,8 @@ export type LibraryOptions = {
   readonly reserveBytes: number
   readonly emit: (event: HubEvent) => void
   readonly router: ReturnType<typeof createRouter>
+  /** True while the offline lock is on: every route here that would leave the machine refuses. */
+  readonly offline: () => boolean
   /** Called when the set of installed models changed. */
   readonly changed: () => Promise<void>
   /** Called before a model's files are deleted, so a loaded model can be unloaded first. */
@@ -121,7 +62,6 @@ export type LibraryOptions = {
 }
 
 export function createLibrary(options: LibraryOptions) {
-  const privacy = options.db.setting<{ offline: boolean }>("privacy", { offline: false })
   const store = createStore({ root: options.home.models })
   const hf = createHub({ endpoint: options.endpoint, fetch: options.fetch })
   const downloads = createDownloads({
@@ -139,7 +79,7 @@ export function createLibrary(options: LibraryOptions) {
   })
 
   function online() {
-    if (privacy.get().offline)
+    if (options.offline())
       throw new HttpError(403, "The offline lock is on. Turn it off in Settings to search or download.", "offline")
   }
 
@@ -304,24 +244,17 @@ export function createLibrary(options: LibraryOptions) {
     if (!id) invalid("Give the id of the installed model.")
     await options.beforeRemove(id)
     const freed = await store.remove(id).catch((cause: unknown) => {
-      if (cause instanceof StoreError) throw new HttpError(cause.reason === "missing" ? 404 : 400, cause.message, "store")
+      if (cause instanceof StoreError)
+        throw new HttpError(cause.reason === "missing" ? 404 : 400, cause.message, "store")
       throw cause
     })
     await options.changed()
     return freed
   })
 
-  router.get("/settings/privacy", () => privacy.get())
-  router.put("/settings/privacy", async ({ body }) => {
-    const patch = await body<{ offline?: boolean }>()
-    privacy.set({ ...privacy.get(), ...(typeof patch.offline === "boolean" ? { offline: patch.offline } : {}) })
-    return privacy.get()
-  })
-
   return {
     store,
     downloads,
-    offline: () => privacy.get().offline,
     async close() {
       unsubscribe()
       await downloads.close()

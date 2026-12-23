@@ -36,7 +36,10 @@ export function Terminal(props: { directory: string; visible: boolean }) {
     if (!term || !fit || !host || host.clientWidth === 0) return
     fit.fit()
     const id = ptyID
-    if (id) void client.api.pty.update({ ptyID: id, location: location(), size: { rows: term.rows, cols: term.cols } }).catch(() => undefined)
+    if (id)
+      void client.api.pty
+        .update({ ptyID: id, location: location(), size: { rows: term.rows, cols: term.cols } })
+        .catch(() => undefined)
   }
 
   async function start() {

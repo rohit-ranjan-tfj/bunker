@@ -4,7 +4,18 @@ import type { FileContent, FileEntry } from "@bunker/hub/api"
 import { File } from "@bunker/session-ui/file"
 import { SessionReview } from "@bunker/session-ui/session-review"
 import type { SessionInfo } from "@opencode/client"
-import { createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createResource,
+  createSignal,
+  For,
+  Match,
+  on,
+  onCleanup,
+  Show,
+  Switch,
+} from "solid-js"
 import { useHub } from "@/hub/store"
 import { bytes, describeError, tildePath } from "@/lib/format"
 import { useClient } from "@/server/client"
@@ -52,10 +63,10 @@ export function Workbench(props: {
   createEffect(() => props.onCount(list().length))
   const undone = () => props.session?.revert
   const totals = createMemo(() =>
-    list().reduce(
-      (sum, item) => ({ added: sum.added + item.additions, removed: sum.removed + item.deletions }),
-      { added: 0, removed: 0 },
-    ),
+    list().reduce((sum, item) => ({ added: sum.added + item.additions, removed: sum.removed + item.deletions }), {
+      added: 0,
+      removed: 0,
+    }),
   )
 
   function act(work: () => Promise<unknown>) {
@@ -91,7 +102,12 @@ export function Workbench(props: {
             Files
           </button>
           <Show when={props.terminal}>
-            <button type="button" role="tab" aria-selected={tab() === "terminal"} onClick={() => props.onTab("terminal")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab() === "terminal"}
+              onClick={() => props.onTab("terminal")}
+            >
               Terminal
             </button>
           </Show>
@@ -227,7 +243,11 @@ function Folder(props: { path: string; depth: number; stamp: string; onOpen: (pa
             }
           >
             <Show when={entry.kind === "folder"} fallback={<span class="bk-tree-gap" />}>
-              <Icon name="chevron" size={11} class={open()[entry.path] ? "bk-tree-chevron" : "bk-tree-chevron bk-turn"} />
+              <Icon
+                name="chevron"
+                size={11}
+                class={open()[entry.path] ? "bk-tree-chevron" : "bk-tree-chevron bk-turn"}
+              />
             </Show>
             <Icon name={entry.kind === "folder" ? "folder" : "file"} size={14} />
             <span class="bk-truncate">{entry.name}</span>
@@ -260,7 +280,9 @@ function Viewer(props: { path: string; directory: string; api: ReturnType<typeof
         if (value?.kind !== "image") return
         void client
           .fetch(`/api/bunker/files/raw?${new URLSearchParams({ path: value.path })}`)
-          .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("The picture could not be read."))))
+          .then((response) =>
+            response.ok ? response.blob() : Promise.reject(new Error("The picture could not be read.")),
+          )
           .then((blob) => setPicture(URL.createObjectURL(blob)))
           .catch(() => undefined)
       },

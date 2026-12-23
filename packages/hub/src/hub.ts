@@ -1,16 +1,27 @@
 // The hub is Bunker's side of the server process: the model library, the engines, the governor and Bunker's
 // settings, behind one HTTP handler. The server mounts it under `/api/bunker` (see mount.ts).
 
+import path from "node:path"
 import { budget, machine } from "@bunker/governor/fit"
-import { disk, facts, sample } from "@bunker/governor/system"
-import type { HubEvent, Status } from "./api"
+import { initial as initialGuard, step as guardStep, type GuardState } from "@bunker/governor/guard"
+import { disk, facts, sample, type SystemSample } from "@bunker/governor/system"
+import type { ErrorBody, HubEvent, Notice, Status } from "./api"
+import { createBenchmarks } from "./bench"
 import { createDb } from "./db"
 import { availableEngines, createEngines } from "./engines"
 import { createEvents } from "./events"
 import { createFiles } from "./files"
+import { createImagesRoutes } from "./images"
 import { createLibrary } from "./library"
+import { createPrivacy } from "./privacy"
+import { createBrowserRoutes } from "./browser"
+import { createComplete } from "./complete"
+import { createSwarms } from "./swarms"
+import { modelTools, type Ask } from "./tools/models"
+import { selfTools } from "./tools/self"
+import { createToolServer } from "./tools/server"
 import { resolveHome } from "./home"
-import { createModels } from "./models"
+import { checkSettings, createModels } from "./models"
 import { createRouter, invalid, notFound } from "./router"
 
 export const prefix = "/api/bunker"
@@ -27,6 +38,12 @@ export type HubOptions = {
   readonly fake?: boolean
   /** A different Hugging Face address and fetch, for tests. */
   readonly huggingFace?: { readonly endpoint?: string; readonly fetch?: typeof fetch }
+  /** Bunker's own source folder, when it is not the one this file is in. */
+  readonly source?: string
+  /** A different interpreter and worker for the image engine, for tests. */
+  readonly images?: { readonly python?: string; readonly worker?: string }
+  /** `headed` shows the browser's window, for debugging. */
+  readonly browser?: { readonly headed?: boolean }
 }
 
 export type Hub = Awaited<ReturnType<typeof createHub>>
@@ -40,11 +57,44 @@ export async function createHub(options: HubOptions = {}) {
   const target = machine(system.memoryBytes)
   const reserveBytes = options.reserveBytes ?? 20 * GiB
 
-  // Readings are only worth taking while a browser is watching.
+  const watch: { guard: GuardState; notice?: Notice } = { guard: initialGuard }
+  const notify = (notice?: Notice) => {
+    watch.notice = notice
+    events.emit({ type: "system.notice", notice })
+  }
+
+  /** Acts on one reading: an idle model goes when memory is critically short, a busy one gets a warning. */
+  async function guard(reading: SystemSample) {
+    const loaded = holder.engines?.supervisor.state().loaded
+    const next = guardStep(watch.guard, { pressure: reading.pressure, loaded })
+    watch.guard = next.state
+    if (next.action.type === "unload" && loaded) {
+      await holder.engines?.supervisor.unload()
+      const name = (await models.list()).find((model) => model.id === loaded.id)?.name ?? "The model"
+      return notify({
+        level: "info",
+        message: `${name} was unloaded because the Mac ran short of memory. It loads again with your next message.`,
+        at: Date.now(),
+      })
+    }
+    if (next.action.type === "warn")
+      return notify({
+        level: "warn",
+        message:
+          "The Mac is short of memory, so replies are slow. Closing other apps helps, and so does a smaller model or a shorter context in Models.",
+        at: Date.now(),
+      })
+    if (next.action.type === "clear") return notify(undefined)
+    // A note about something that already happened goes away by itself.
+    if (watch.notice?.level === "info" && Date.now() - watch.notice.at > 60_000) notify(undefined)
+  }
+
+  // Readings are worth taking while a browser is watching, or while a model sits in memory and needs guarding.
   const sampler = setInterval(async () => {
-    if (events.size() === 0) return
+    if (events.size() === 0 && !holder.engines?.supervisor.state().loaded) return
     const [reading, usage] = await Promise.all([sample(), disk(home.root)])
     events.emit({ type: "system.sample", sample: reading, disk: usage })
+    await guard(reading).catch(() => undefined)
   }, options.sampleEveryMs ?? 5_000)
 
   router.get("/status", async (): Promise<Status> => {
@@ -52,22 +102,48 @@ export async function createHub(options: HubOptions = {}) {
     return {
       version,
       home: home.root,
-      folders: { chat: home.chat, work: home.work },
+      folders: { chat: home.chat, work: home.work, source },
       system,
       sample: reading,
       disk: usage,
       reserveBytes,
       modelBudgetBytes: budget(target),
+      ...(watch.notice ? { notice: watch.notice } : {}),
     }
   })
 
   router.get("/events", () => events.stream())
 
   const fake = options.fake ?? process.env.BUNKER_FAKE_ENGINE === "1"
-  const holder: { engines?: ReturnType<typeof createEngines>; changed?: () => Promise<void> } = {}
+  const holder: {
+    engines?: ReturnType<typeof createEngines>
+    changed?: () => Promise<void>
+    forget?: (id: string) => void
+  } = {}
+  // Where Bunker's own source is: the folder the Maintain agent works in.
+  const source = options.source ?? path.resolve(import.meta.dir, "../../..")
+  // Bunker's own features, offered to agents as tools. Each tool goes through the same routes the app uses.
+  const tools = createToolServer({ version })
+  const ask: Ask = async <T>(method: string, route: string, body?: unknown) => {
+    const response = await router.fetch(
+      new Request(`http://bunker.internal${prefix}${route}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    )
+    const parsed: unknown = await response.json().catch(() => undefined)
+    if (response.ok) return parsed as T
+    const message = (parsed as Partial<ErrorBody> | undefined)?.error?.message
+    throw new Error(message ?? `The request failed (${response.status}).`)
+  }
+  modelTools(ask).forEach(tools.add)
+  selfTools({ root: source }).forEach(tools.add)
+  const privacy = createPrivacy({ db, router, changed: () => holder.engines?.writeConfig() ?? Promise.resolve() })
   const library = createLibrary({
     home,
     db,
+    offline: privacy.offline,
     machine: target,
     reserveBytes,
     emit: events.emit,
@@ -78,6 +154,7 @@ export async function createHub(options: HubOptions = {}) {
       if (!model) return
       if (holder.engines?.supervisor.state().loaded?.id === model.id) await holder.engines.supervisor.unload()
       models.settings.reset(model.id)
+      holder.forget?.(model.id)
     },
     endpoint: options.huggingFace?.endpoint,
     fetch: options.huggingFace?.fetch,
@@ -89,9 +166,56 @@ export async function createHub(options: HubOptions = {}) {
     engines: availableEngines(home, fake),
     extra: () => holder.engines?.fakeModels() ?? [],
   })
-  const engines = createEngines({ home, db, models, emit: events.emit, router, budgetBytes: budget(target), fake })
+  const engines = createEngines({
+    home,
+    db,
+    models,
+    emit: events.emit,
+    router,
+    budgetBytes: budget(target),
+    fake,
+    web: privacy.web,
+    search: privacy.search,
+    tools,
+    source,
+  })
   holder.engines = engines
-  createFiles({ home, db, router })
+  const files = createFiles({ home, db, router })
+  const swarms = createSwarms({
+    home,
+    router,
+    emit: events.emit,
+    gateway: engines.gateway,
+    models: () => models.list(),
+    defaultModel: engines.defaultModel,
+    loaded() {
+      const loaded = engines.supervisor.state().loaded
+      return loaded && { id: loaded.id, slots: loaded.shape.slots, contextTokens: loaded.shape.contextTokens }
+    },
+    inside: files.inside,
+  })
+  const browser = createBrowserRoutes({
+    home,
+    db,
+    router,
+    emit: events.emit,
+    offline: privacy.offline,
+    complete: createComplete({ gateway: engines.gateway }),
+    models: () => models.list(),
+    defaultModel: engines.defaultModel,
+    headed: options.browser?.headed,
+  })
+  tools.add(browser.tool)
+  const pictures = createImagesRoutes({
+    home,
+    router,
+    emit: events.emit,
+    store: library.store,
+    supervisor: engines.supervisor,
+    ...options.images,
+  })
+  tools.add(pictures.tool)
+  const benchmarks = createBenchmarks({ db, models, engines, emit: events.emit, router, sample })
 
   /** Call after anything about installed models or their settings changes. */
   async function modelsChanged() {
@@ -100,13 +224,16 @@ export async function createHub(options: HubOptions = {}) {
     events.emit({ type: "models.updated" })
   }
   holder.changed = modelsChanged
+  holder.forget = benchmarks.forget
 
   router.get("/models", () => models.list())
   router.put("/models/settings", async ({ body }) => {
     const { id, ...patch } = await body<{ id?: string } & Record<string, unknown>>()
     if (!id) invalid("Give the id of the model.")
     if (!(await models.get(id))) notFound("That model")
-    models.settings.set(id, patch)
+    const checked = checkSettings(patch)
+    if (checked.problem) invalid(checked.problem)
+    models.settings.set(id, checked.settings)
     await modelsChanged()
     return models.get(id)
   })
@@ -131,12 +258,19 @@ export async function createHub(options: HubOptions = {}) {
     models,
     engines,
     library,
+    benchmarks,
     modelsChanged,
     /** The harness config file Bunker generates; the server is pointed at it. */
     configPath: engines.configPath,
     fetch: router.fetch,
+    tools,
+    swarms,
     async close() {
       clearInterval(sampler)
+      await tools.close()
+      await browser.close()
+      await pictures.close()
+      benchmarks.close()
       await library.close()
       await engines.close()
       db.close()

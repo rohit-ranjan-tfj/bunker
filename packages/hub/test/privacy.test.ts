@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import { bunkerAgents, webRules } from "../src/agents"
+import type { PrivacyInfo } from "../src/api"
+import { createHub } from "../src/hub"
+
+type Rule = { action: string; resource: string; effect: string }
+type Config = {
+  websearch: false | { provider: string }
+  experimental: { todo: boolean }
+  agents: Record<string, { system: string; permissions: Rule[] }>
+}
+
+/** The effect of the last rule that names the action, which is the one the harness applies. */
+const effect = (rules: Rule[], action: string) =>
+  rules.findLast((rule) => rule.action === action || rule.action === "*")?.effect
+
+describe("web rules for agents", () => {
+  test("off gives no web tool to anyone", () => {
+    expect(webRules("off")).toEqual([])
+    const agents = bunkerAgents("off")
+    expect(effect(agents.chat.permissions, "websearch")).toBe("deny")
+    expect(effect(agents.code.permissions, "webfetch")).toBe("deny")
+    expect(agents.chat.system).toContain("Nothing leaves the machine.")
+    expect(agents.chat.system).not.toContain("websearch")
+  })
+
+  test("the default lets agents search and asks before a page is opened", () => {
+    const agents = bunkerAgents("search")
+    Object.values(agents).forEach((agent) => {
+      expect(effect(agent.permissions, "websearch")).toBe("allow")
+      expect(effect(agent.permissions, "webfetch")).toBe("ask")
+      expect(agent.system).toContain("websearch")
+      expect(agent.system).not.toContain("Nothing leaves the machine.")
+    })
+  })
+
+  test("the maintainer exists only when Bunker's source folder is known, and asks before it installs or changes", () => {
+    expect(Object.keys(bunkerAgents("search"))).not.toContain("maintain")
+    const maintain = bunkerAgents("search", "/src/bunker").maintain
+    expect(maintain?.system).toContain("/src/bunker")
+    const rules = maintain?.permissions ?? []
+    expect(effect(rules, "bunker_models_find")).toBe("allow")
+    expect(effect(rules, "bunker_check")).toBe("allow")
+    expect(effect(rules, "bunker_models_install")).toBe("ask")
+    expect(effect(rules, "edit")).toBe("ask")
+    expect(effect(rules, "shell")).toBe("ask")
+    // No other agent is offered the maintainer's tools.
+    expect(effect(bunkerAgents("search", "/src/bunker").code.permissions, "bunker_models_install")).toBe("deny")
+  })
+
+  test("ask asks for both, allow asks for neither", () => {
+    expect(webRules("ask").map((rule) => rule.effect)).toEqual(["ask", "ask"])
+    expect(webRules("allow").map((rule) => rule.effect)).toEqual(["allow", "allow"])
+  })
+
+  test("the web setting never loosens what an agent may do to files", () => {
+    const agents = bunkerAgents("allow")
+    expect(effect(agents.chat.permissions, "shell")).toBe("deny")
+    expect(effect(agents.chat.permissions, "read")).toBe("deny")
+    expect(effect(agents.work.permissions, "edit")).toBe("ask")
+    expect(effect(agents.code.permissions, "shell")).toBe("ask")
+    expect(effect(agents.code.permissions, "todowrite")).toBe("allow")
+  })
+})
+
+describe("privacy settings in a hub", () => {
+  const cleanup: (() => Promise<unknown>)[] = []
+  afterEach(async () => {
+    await Promise.all(cleanup.splice(0).map((stop) => stop()))
+  })
+
+  async function start() {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "bunker-privacy-"))
+    const hub = await createHub({ home: dir, fake: true, sampleEveryMs: 60_000 })
+    cleanup.push(async () => {
+      await hub.close()
+      await rm(dir, { recursive: true, force: true })
+    })
+    const call = async <T>(method: string, route: string, body?: unknown) => {
+      const response = await hub.fetch(
+        new Request(`http://bunker.test/api/bunker${route}`, {
+          method,
+          headers: { "content-type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }),
+      )
+      return { status: response.status, body: (await response.json()) as T }
+    }
+    const config = async () => JSON.parse(await readFile(hub.configPath, "utf8")) as Config
+    return { call, config }
+  }
+
+  test("starts online, searching with the service that needs no account", async () => {
+    const { call, config } = await start()
+    const info = (await call<PrivacyInfo>("GET", "/settings/privacy")).body
+    expect(info).toMatchObject({ offline: false, web: "search", search: "duckduckgo" })
+    expect(info.services.map((service) => service.id)).toContain("duckduckgo")
+    const written = await config()
+    expect(written.websearch).toEqual({ provider: "duckduckgo" })
+    expect(written.experimental.todo).toBe(true)
+    expect(effect(written.agents.chat.permissions, "websearch")).toBe("allow")
+  })
+
+  test("the offline lock takes the web tools away and keeps the web choice for later", async () => {
+    const { call, config } = await start()
+    expect((await call<PrivacyInfo>("PUT", "/settings/privacy", { offline: true })).body).toMatchObject({
+      offline: true,
+      web: "search",
+    })
+    const locked = await config()
+    expect(locked.websearch).toBe(false)
+    expect(effect(locked.agents.work.permissions, "websearch")).toBe("deny")
+    expect(effect(locked.agents.work.permissions, "webfetch")).toBe("deny")
+    expect(locked.agents.chat.system).toContain("Nothing leaves the machine.")
+
+    await call("PUT", "/settings/privacy", { offline: false })
+    expect(effect((await config()).agents.work.permissions, "websearch")).toBe("allow")
+  })
+
+  test("the web choice and the search service reach the harness config", async () => {
+    const { call, config } = await start()
+    await call("PUT", "/settings/privacy", { web: "ask", search: "exa" })
+    const written = await config()
+    expect(written.websearch).toEqual({ provider: "exa" })
+    expect(effect(written.agents.code.permissions, "websearch")).toBe("ask")
+  })
+
+  test("a value that is not a choice is refused and changes nothing", async () => {
+    const { call } = await start()
+    const bad = await call<{ error: { message: string } }>("PUT", "/settings/privacy", { web: "sometimes" })
+    expect(bad.status).toBe(400)
+    expect(bad.body.error.message).toContain("web must be one of")
+    expect((await call("PUT", "/settings/privacy", { search: "somewhere" })).status).toBe(400)
+    expect((await call("PUT", "/settings/privacy", { offline: "yes" })).status).toBe(400)
+    expect((await call<PrivacyInfo>("GET", "/settings/privacy")).body).toMatchObject({ offline: false, web: "search" })
+  })
+})

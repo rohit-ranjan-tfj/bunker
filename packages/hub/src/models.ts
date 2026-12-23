@@ -3,10 +3,11 @@
 
 import { inspectFolder, inspectGguf, type Inspected } from "@bunker/engines/inspect"
 import type { ModelRef } from "@bunker/engines/types"
-import { plan, type Machine, type ModelFacts, type RunShape } from "@bunker/governor/fit"
-import { recommend } from "@bunker/governor/recommend"
+import { maxSlots, plan, type Machine, type ModelFacts, type RunShape } from "@bunker/governor/fit"
+import { contextSteps, recommend } from "@bunker/governor/recommend"
+import { paramsFromBytes, SMALL_PARAMS } from "@bunker/smallmodel"
 import path from "node:path"
-import type { LocalModel, ModelFormat, ModelRole, ModelSettings, ModelSpeed } from "./api"
+import type { LocalModel, ModelFormat, ModelRole, ModelSettings, ModelSpeed, Preset } from "./api"
 import type { Db } from "./db"
 
 /** What the library's store reports for one install. */
@@ -42,6 +43,105 @@ export function displayName(repo: string, inspected?: Inspected) {
     .replace(/^molmoweb(\d)/i, "MolmoWeb $1")
     .trim()
   return cleaned || inspected?.name || leaf
+}
+
+/** Bits per weight from a quantization label such as `4bit`, `Q4_K_M` or `8bit`. Mixed schemes cost a little more. */
+export function bitsOf(quant?: string) {
+  const bits = Number(quant?.match(/(\d+)\s*bit/i)?.[1] ?? quant?.match(/q(\d+)/i)?.[1])
+  return Number.isFinite(bits) && bits > 0 ? bits + 0.5 : 4.5
+}
+
+const within = (value: unknown, low: number, high: number) =>
+  typeof value === "number" && Number.isFinite(value) && value >= low && value <= high
+
+/** The settings in `patch` that are valid, with `null` kept to mean "back to the recommendation". */
+export function checkSettings(patch: Record<string, unknown>): { settings: Record<string, unknown>; problem?: string } {
+  const rules: Record<keyof ModelSettings, (value: unknown) => boolean> = {
+    contextTokens: (value) => within(value, 1024, 1_048_576) && Number.isInteger(value),
+    slots: (value) => within(value, 1, 16) && Number.isInteger(value),
+    cacheBits: (value) => value === 16 || value === 8 || value === 4,
+    thinking: (value) => value === "auto" || value === "on" || value === "off",
+    temperature: (value) => within(value, 0, 2),
+    maxOutputTokens: (value) => within(value, 64, 65_536) && Number.isInteger(value),
+    smallModel: (value) => value === "auto" || value === "on" || value === "off",
+    thinkingBudget: (value) => within(value, 0, 100_000) && Number.isInteger(value),
+  }
+  const unknown = Object.keys(patch).find((key) => !(key in rules))
+  if (unknown) return { settings: {}, problem: `There is no setting called ${unknown}.` }
+  const bad = Object.entries(patch).find(([key, value]) => value !== null && !rules[key as keyof ModelSettings](value))
+  if (bad) return { settings: {}, problem: `${bad[0]} cannot be ${JSON.stringify(bad[1])}.` }
+  return { settings: patch }
+}
+
+/**
+ * Ready-made settings for one chat model on this machine. Each is worked out from the model's size, so "long
+ * documents" on a 4B model is a longer context than on a 9B one.
+ */
+export function presetsFor(
+  facts: ModelFacts,
+  target: Machine,
+  recommended: RunShape,
+  chosen: ModelSettings,
+  contextMax = Infinity,
+): Preset[] {
+  const small = Math.min(8192, contextMax)
+  // The longest context one request can have while the model still fits comfortably, at full then half precision.
+  const longest = ([16, 8] as const)
+    .flatMap((cacheBits) =>
+      contextSteps
+        .filter((size) => size <= contextMax)
+        .toReversed()
+        .map((contextTokens) => ({ contextTokens, slots: 1, cacheBits })),
+    )
+    .toSorted((a, b) => b.contextTokens - a.contextTokens || b.cacheBits - a.cacheBits)
+    .find((shape) => plan(facts, shape, target).fit === "fits") ?? {
+    contextTokens: small,
+    slots: 1,
+    cacheBits: 8 as const,
+  }
+  // As many requests at once as still fit comfortably, up to eight: more than that and each one crawls.
+  const ceiling = Math.max(2, Math.min(8, maxSlots(facts, small, recommended.cacheBits, target)))
+  const width =
+    Array.from({ length: ceiling - 1 }, (_, index) => ceiling - index).find(
+      (slots) => plan(facts, { contextTokens: small, slots, cacheBits: recommended.cacheBits }, target).fit === "fits",
+    ) ?? 2
+  const defined: { id: Preset["id"]; title: string; summary: string; settings: Preset["settings"]; shape: RunShape }[] =
+    [
+      {
+        id: "balanced",
+        title: "Balanced",
+        summary: "Bunker's own choice for this model on this Mac.",
+        settings: {},
+        shape: recommended,
+      },
+      {
+        id: "quick",
+        title: "Quick",
+        summary: "Short context, one request at a time, no thinking first. Fastest to load and to answer.",
+        settings: { contextTokens: small, slots: 1, thinking: "off" },
+        shape: { contextTokens: small, slots: 1, cacheBits: recommended.cacheBits },
+      },
+      {
+        id: "documents",
+        title: "Long documents",
+        summary: "The longest context that still fits comfortably, for one request at a time.",
+        settings: { contextTokens: longest.contextTokens, slots: 1, cacheBits: longest.cacheBits },
+        shape: longest,
+      },
+      {
+        id: "team",
+        title: "Team",
+        summary: `${width} requests at once with a short context each, for swarms.`,
+        settings: { contextTokens: small, slots: width, thinking: "off" },
+        shape: { contextTokens: small, slots: width, cacheBits: recommended.cacheBits },
+      },
+    ]
+  const keys = ["contextTokens", "slots", "cacheBits", "thinking"] as const
+  return defined.map((preset) => ({
+    ...preset,
+    plan: plan(facts, preset.shape, target),
+    active: keys.every((key) => (chosen[key] ?? undefined) === (preset.settings[key] ?? undefined)),
+  }))
 }
 
 export function modelID(installed: InstalledModel) {
@@ -85,7 +185,16 @@ export function createModels(options: ModelsOptions) {
     const role = roleOf(installed, inspected)
     const facts: ModelFacts = {
       id,
-      kind: role === "image" ? "image" : role === "embedding" ? "embedding" : role === "chat" ? (inspected.vision ? "vision" : "chat") : "audio",
+      kind:
+        role === "image"
+          ? "image"
+          : role === "embedding"
+            ? "embedding"
+            : role === "chat"
+              ? inspected.vision
+                ? "vision"
+                : "chat"
+              : "audio",
       weightsBytes: installed.bytes + extraBytes,
       params: inspected.params,
       layers: inspected.layers,
@@ -93,6 +202,9 @@ export function createModels(options: ModelsOptions) {
       headDim: inspected.headDim,
     }
     const chosen = settings.get(id) ?? {}
+    const params =
+      inspected.params ??
+      (role === "chat" ? Math.round(paramsFromBytes(installed.bytes, bitsOf(installed.quant))) : undefined)
     const recommended = recommend(facts, options.machine, { contextMax: inspected.contextMax }).shape
     const shape: RunShape = {
       contextTokens: Math.min(chosen.contextTokens ?? recommended.contextTokens, inspected.contextMax ?? Infinity),
@@ -105,7 +217,12 @@ export function createModels(options: ModelsOptions) {
       repo: installed.repo,
       name: displayName(installed.repo, inspected),
       format: installed.format,
-      engine: role === "chat" || role === "embedding" ? (options.engines[installed.format] ?? "none") : installed.format === "mflux" ? "mflux" : "none",
+      engine:
+        role === "chat" || role === "embedding"
+          ? (options.engines[installed.format] ?? "none")
+          : installed.format === "mflux"
+            ? "mflux"
+            : "none",
       role,
       purpose: role === "chat" && /molmoweb|ui-tars|fara-/i.test(installed.repo) ? ("browser" as const) : undefined,
       quant: installed.quant,
@@ -116,11 +233,16 @@ export function createModels(options: ModelsOptions) {
       tools: inspected.tools,
       reasoning: inspected.reasoning,
       contextMax: inspected.contextMax,
+      params,
+      small:
+        role === "chat" &&
+        (chosen.smallModel === "on" || (chosen.smallModel !== "off" && (params ?? Infinity) <= SMALL_PARAMS)),
       settings: chosen,
       shape,
       recommended,
       plan: plan(facts, shape, options.machine),
       speed: speeds.get(id),
+      presets: role === "chat" ? presetsFor(facts, options.machine, recommended, chosen, inspected.contextMax) : [],
     }
   }
 
@@ -164,7 +286,9 @@ export function createModels(options: ModelsOptions) {
       set(id: string, patch: ModelSettings) {
         const merged = { ...settings.get(id), ...patch }
         // An explicit null-like clears a field back to the recommendation.
-        const cleaned = Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined && value !== null))
+        const cleaned = Object.fromEntries(
+          Object.entries(merged).filter(([, value]) => value !== undefined && value !== null),
+        )
         settings.put(id, cleaned)
         cache.list = undefined
         return cleaned as ModelSettings

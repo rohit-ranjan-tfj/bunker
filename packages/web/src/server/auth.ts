@@ -65,7 +65,11 @@ export async function resolveAuth(baseUrl: string): Promise<AuthState> {
   }
   return {
     status: "missing",
-    reason: code ? "That link has expired or was already used." : candidates.length ? "The saved sign-in no longer works." : undefined,
+    reason: code
+      ? "That link has expired or was already used."
+      : candidates.length
+        ? "The saved sign-in no longer works."
+        : undefined,
   }
 }
 

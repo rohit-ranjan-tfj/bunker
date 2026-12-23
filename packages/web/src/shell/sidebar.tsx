@@ -2,7 +2,18 @@
 
 import type { SessionInfo } from "@opencode/client"
 import { MenuV2 } from "@bunker/kit/v2/menu-v2"
-import { createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createResource,
+  createSignal,
+  For,
+  Match,
+  on,
+  onCleanup,
+  Show,
+  Switch,
+} from "solid-js"
 import { dayGroup, describeError, folderName } from "@/lib/format"
 import { useClient } from "@/server/client"
 import { useData } from "@/server/data"
@@ -64,10 +75,13 @@ function History(props: { pane: SessionPane }) {
     (text) => searchHistory(client, text, 20).catch(() => []),
   )
   const excerpts = createMemo(
-    () => new Map((query().trim() ? (found.latest ?? []) : []).flatMap((result) => {
-      const text = excerpt(result)
-      return text ? [[result.sessionID, text] as const] : []
-    })),
+    () =>
+      new Map(
+        (query().trim() ? (found.latest ?? []) : []).flatMap((result) => {
+          const text = excerpt(result)
+          return text ? [[result.sessionID, text] as const] : []
+        }),
+      ),
   )
   const matching = createMemo(() => {
     const needle = query().trim().toLowerCase()
@@ -204,7 +218,12 @@ function History(props: { pane: SessionPane }) {
                     <Show when={doomed() === session.id}>
                       <div class="bk-row-confirm" role="alertdialog" aria-label="Delete this conversation?">
                         <span class="bk-truncate">Delete for good?</span>
-                        <button type="button" class="bk-button" data-variant="quiet" onClick={() => setDoomed(undefined)}>
+                        <button
+                          type="button"
+                          class="bk-button"
+                          data-variant="quiet"
+                          onClick={() => setDoomed(undefined)}
+                        >
                           Keep
                         </button>
                         <button
@@ -230,8 +249,12 @@ function History(props: { pane: SessionPane }) {
                       <MenuV2.Portal>
                         <MenuV2.Content>
                           <MenuV2.Item onSelect={() => setRenaming(session.id)}>Rename</MenuV2.Item>
-                          <MenuV2.Item onSelect={() => togglePin(session)}>{pinned(session) ? "Unpin" : "Pin"}</MenuV2.Item>
-                          <MenuV2.Item onSelect={() => guard(exportSession(client, session))}>Export as Markdown</MenuV2.Item>
+                          <MenuV2.Item onSelect={() => togglePin(session)}>
+                            {pinned(session) ? "Unpin" : "Pin"}
+                          </MenuV2.Item>
+                          <MenuV2.Item onSelect={() => guard(exportSession(client, session))}>
+                            Export as Markdown
+                          </MenuV2.Item>
                           <MenuV2.Separator />
                           <MenuV2.Item onSelect={() => setDoomed(session.id)}>Delete</MenuV2.Item>
                         </MenuV2.Content>

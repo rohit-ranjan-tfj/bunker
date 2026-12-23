@@ -79,7 +79,11 @@ export function toTranscript(sessionID: string, source: readonly SessionMessageI
       const parent = messages.findLast((item) => item.id === parentID)
       if (parent?.role === "user") {
         parent.agent = message.agent
-        parent.model = { providerID: message.model.providerID, modelID: message.model.id, variant: message.model.variant }
+        parent.model = {
+          providerID: message.model.providerID,
+          modelID: message.model.id,
+          variant: message.model.variant,
+        }
       }
       messages.push(assistantMessage(sessionID, parentID, message))
       parts[message.id] = assistantParts(sessionID, message)
@@ -295,7 +299,15 @@ function textPart(sessionID: string, messageID: string, ordinal: number, text: s
 }
 
 function toolPart(sessionID: string, messageID: string, tool: SessionMessageAssistantTool): ToolPart {
-  return { id: tool.id, sessionID, messageID, type: "tool", callID: tool.id, tool: tool.name, state: toolState(sessionID, messageID, tool) }
+  return {
+    id: tool.id,
+    sessionID,
+    messageID,
+    type: "tool",
+    callID: tool.id,
+    tool: tool.name,
+    state: toolState(sessionID, messageID, tool),
+  }
 }
 
 function toolState(sessionID: string, messageID: string, tool: SessionMessageAssistantTool): ToolPart["state"] {

@@ -12,6 +12,7 @@ export const paneIDs = [
   "browser",
   "automations",
   "inbox",
+  "maintain",
   "library",
   "settings",
 ] as const
@@ -21,7 +22,7 @@ export type PaneID = (typeof paneIDs)[number]
 export type Route = { readonly pane: PaneID; readonly id?: string }
 
 /** Panes whose items are sessions of the agent harness. */
-export const sessionPanes = ["chat", "work", "code"] as const
+export const sessionPanes = ["chat", "work", "code", "maintain"] as const
 export type SessionPane = (typeof sessionPanes)[number]
 
 export function isSessionPane(pane: PaneID): pane is SessionPane {

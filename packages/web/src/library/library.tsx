@@ -1,7 +1,7 @@
 // The Models pane: what is on disk, what is in memory, and how each model is set up to run.
 
 import { createMemo, createSignal, For, Show } from "solid-js"
-import type { ModelSettings } from "@/hub/client"
+import type { Benchmark, ModelSettings, Preset } from "@/hub/client"
 import { needNowBytes, useHub, type LocalModel } from "@/hub/store"
 import { bytes, describeError, memory, speed, tokens } from "@/lib/format"
 import { FitBadge } from "@/session/model-picker"
@@ -126,7 +126,8 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
                 <p class="bk-card-warn bk-gap">
                   <Icon name="warning" size={13} />
                   Other apps are using {memory(hub.sample().usedBytes - loadedBytes())} of this Mac's{" "}
-                  {memory(hub.status.system.memoryBytes, 0)} right now. Larger models will run slower until some are closed.
+                  {memory(hub.status.system.memoryBytes, 0)} right now. Larger models will run slower until some are
+                  closed.
                 </p>
               </Show>
               <div class="bk-cards">
@@ -174,6 +175,17 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
     void props.guard(work).finally(() => setPending(false))
   }
   const update = (patch: ModelSettings) => run(hub.updateModel(model().id, patch))
+  // A preset sets all four of its settings; the ones it leaves out go back to the recommendation.
+  const apply = (preset: Preset) =>
+    update({
+      contextTokens: null,
+      slots: null,
+      cacheBits: null,
+      thinking: null,
+      ...preset.settings,
+    } as unknown as ModelSettings)
+  const measuring = () => hub.benchmarks().running
+  const measured = () => hub.benchmarks().results.find((result) => result.id === model().id)
 
   return (
     <article class="bk-card" data-loaded={loaded() ? "" : undefined}>
@@ -199,9 +211,7 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
           <span>{bytes(model().bytes)} on disk</span>
           <Show when={runnable()}>
             <span>{tokens(model().shape.contextTokens)} context</span>
-            <span>
-              {model().shape.slots} at once
-            </span>
+            <span>{model().shape.slots} at once</span>
             <FitBadge model={model()} />
           </Show>
           <Show when={crowded()}>
@@ -245,7 +255,13 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
               </button>
             }
           >
-            <button type="button" class="bk-button" data-variant="quiet" disabled={pending()} onClick={() => run(hub.api.engines.unload())}>
+            <button
+              type="button"
+              class="bk-button"
+              data-variant="quiet"
+              disabled={pending()}
+              onClick={() => run(hub.api.engines.unload())}
+            >
               <Icon name="eject" size={14} /> Unload
             </button>
           </Show>
@@ -320,6 +336,29 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
             </div>
           </div>
 
+          <Show when={model().presets.length > 0}>
+            <div class="bk-presets" role="group" aria-label="Ready-made settings">
+              <For each={model().presets}>
+                {(preset) => (
+                  <button
+                    type="button"
+                    class="bk-preset"
+                    aria-pressed={preset.active}
+                    disabled={pending()}
+                    title={preset.summary}
+                    onClick={() => apply(preset)}
+                  >
+                    <strong>{preset.title}</strong>
+                    <span>
+                      {tokens(preset.shape.contextTokens)} · {preset.shape.slots} at once
+                    </span>
+                    <span class="bk-faint">{memory(preset.plan.estimate.totalBytes)}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+
           <div class="bk-tune-grid">
             <label class="bk-field">
               <span>Context length</span>
@@ -372,6 +411,52 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
               </label>
             </Show>
           </div>
+          <div class="bk-tune-grid">
+            <label class="bk-field">
+              <span>Small-model mode</span>
+              <select
+                value={model().settings.smallModel ?? "auto"}
+                disabled={pending()}
+                onChange={(event) => update({ smallModel: event.currentTarget.value as "auto" | "on" | "off" })}
+              >
+                <option value="auto">
+                  Automatic: {model().small || model().settings.smallModel === "off" ? "on" : "off"} for this model
+                </option>
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
+              <small class="bk-field-help">
+                Shorter instructions, repaired tool calls, hints after a failed step, and a stop to loops. Helps models
+                under about 14 billion parameters.
+              </small>
+            </label>
+            <Show when={model().reasoning}>
+              <label class="bk-field">
+                <span>Thinking limit</span>
+                <select
+                  value={String(model().settings.thinkingBudget ?? (model().small ? 2000 : 0))}
+                  disabled={pending()}
+                  onChange={(event) => update({ thinkingBudget: Number(event.currentTarget.value) })}
+                >
+                  <option value="500">About 500 tokens</option>
+                  <option value="2000">About 2,000 tokens</option>
+                  <option value="8000">About 8,000 tokens</option>
+                  <option value="0">No limit</option>
+                </select>
+                <small class="bk-field-help">Past this, Bunker stops the thinking and asks for the answer.</small>
+              </label>
+            </Show>
+          </div>
+
+          <Measure
+            model={model()}
+            result={measured()}
+            running={measuring()?.id === model().id ? measuring() : undefined}
+            busy={measuring() !== undefined}
+            onStart={() => void props.guard(hub.measure(model().id))}
+            onStop={() => void props.guard(hub.stopMeasuring())}
+          />
+
           <div class="bk-tune-foot">
             <span class="bk-faint">
               {loaded() ? "Changes apply the next time this model loads." : "Changes apply on the next message."}
@@ -391,5 +476,133 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
         </div>
       </Show>
     </article>
+  )
+}
+
+const clock = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
+
+/** Measures a model on this Mac and shows the latest result. */
+function Measure(props: {
+  model: LocalModel
+  result?: Benchmark
+  running?: { step: number; steps: number; label: string }
+  busy: boolean
+  onStart: () => void
+  onStop: () => void
+}) {
+  const stale = () => {
+    const result = props.result
+    if (!result) return false
+    const now = props.model.shape
+    return (
+      result.shape.contextTokens !== now.contextTokens ||
+      result.shape.slots !== now.slots ||
+      result.shape.cacheBits !== now.cacheBits
+    )
+  }
+  return (
+    <section class="bk-measure" aria-label="Speed on this Mac">
+      <div class="bk-measure-head">
+        <div>
+          <strong>Speed on this Mac</strong>
+          <Show when={props.result} fallback={<span class="bk-faint"> · not measured yet</span>}>
+            {(result) => (
+              <span class="bk-faint">
+                {" "}
+                · measured{" "}
+                {new Date(result().at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                {stale() ? ", with other settings" : ""}
+              </span>
+            )}
+          </Show>
+        </div>
+        <Show
+          when={props.running}
+          fallback={
+            <button type="button" class="bk-button" data-variant="quiet" disabled={props.busy} onClick={props.onStart}>
+              <Icon name="bolt" size={14} /> {props.result ? "Measure again" : "Measure"}
+            </button>
+          }
+        >
+          <button type="button" class="bk-button" data-variant="quiet" onClick={props.onStop}>
+            <Icon name="stop" size={14} /> Stop
+          </button>
+        </Show>
+      </div>
+      <Show when={props.running}>
+        {(running) => (
+          <div class="bk-measure-progress" role="status">
+            <div class="bk-progress">
+              <span style={{ width: `${(running().step / running().steps) * 100}%` }} />
+            </div>
+            <span class="bk-faint">
+              {running().label} ({running().step} of {running().steps}). Takes about a minute; other requests wait.
+            </span>
+          </div>
+        )}
+      </Show>
+      <Show when={!props.running && props.result}>
+        {(result) => (
+          <Show
+            when={!result().problem}
+            fallback={
+              <p class="bk-card-warn">
+                <Icon name="warning" size={13} /> The measurement failed: {result().problem}
+              </p>
+            }
+          >
+            <table class="bk-measure-table">
+              <thead>
+                <tr>
+                  <th scope="col">At once</th>
+                  <th scope="col">First word</th>
+                  <th scope="col">Each</th>
+                  <th scope="col">Together</th>
+                  <th scope="col">Memory used</th>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={result().levels}>
+                  {(level) => (
+                    <tr>
+                      <th scope="row">{level.concurrency}</th>
+                      <td>{clock(level.firstTokenMs)}</td>
+                      <td>{level.tokensPerSecond.toFixed(1)} tok/s</td>
+                      <td>{level.totalTokensPerSecond.toFixed(1)} tok/s</td>
+                      <td>
+                        {memory(level.peakUsedBytes)}
+                        <Show when={level.peakSwapBytes > 512 * 1024 * 1024}>
+                          <span
+                            class="bk-measure-swap"
+                            title="The Mac moved memory to disk during this step, which slows everything"
+                          >
+                            {" "}
+                            + {memory(level.peakSwapBytes)} swapped
+                          </span>
+                        </Show>
+                      </td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+            <p class="bk-faint bk-measure-note">
+              <Show when={result().longPrompt}>
+                {(long) => (
+                  <>
+                    Reads a new {tokens(long().promptTokens)}-token document in {clock(long().firstTokenMs)} (
+                    {Math.round(long().promptTokensPerSecond).toLocaleString()} tok/s).{" "}
+                  </>
+                )}
+              </Show>
+              <Show when={result().thermal === "throttled"}>
+                The Mac was hot and slowing itself down ({result().speedLimit}% speed); a cool Mac will be faster.{" "}
+              </Show>
+              Memory used is the whole Mac's, other apps included.
+            </p>
+          </Show>
+        )}
+      </Show>
+    </section>
   )
 }
