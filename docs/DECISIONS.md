@@ -211,3 +211,18 @@ So the schedule is Bunker's own (`packages/hub/src/automations.ts`, about 400 li
 Measured on this Mac: a reminder set in the pane fired within a second of its time; "Remind me in 2 minutes to check the oven" in Chat on the 4B set it in 10 s; a Work task scheduled a minute ahead ran on the 9B in 24 s; a scheduled map-and-reduce swarm on the 4B took 10 s.
 
 Not built: start at login. Reminders fire only while Bunker is running; one that was missed shows as late at the next start.
+
+### D26. Previews beside the conversation
+
+Pages, drawings, diagrams, formulas, documents and pictures a conversation makes open in a Preview tab beside it. They are found in two places: fenced blocks in a reply (`html`, `svg`, `mermaid`, `latex`, long `markdown`) and files the agent's tools wrote (`.html`, `.svg`, `.md`, and pictures from `bunker_image_generate`).
+
+A generated page has to run its scripts without being trusted. It cannot be drawn inside the app's page: the app's content rules forbid inline scripts, and a frame filled from text (`srcdoc`, `blob:`) inherits those rules. So the hub serves each preview at an address of its own (`packages/hub/src/preview.ts`) with its own rules in the response: `sandbox allow-scripts` (no origin, so no access to the app's storage or API, even if the address is opened in a tab), and `default-src 'none'` with `connect-src 'none'` (nothing is loaded from or sent to the network). The address carries a 192-bit random key and is the one hub route read without signing in, because a frame cannot send the sign-in header.
+
+- A page that asks for files from the internet says how many were held back, with a button to let that one page load them. The offline lock overrides the button.
+- Diagrams are drawn by Mermaid 13 in strict mode, formulas by KaTeX (already in the UI kit), documents by the same Markdown component as the chat.
+- Every new address gets a new frame. One frame sent to a second address a few milliseconds after the first stayed blank in Chromium.
+- The panel opens by itself only when something new appears while you are watching and the window is at least 1100 px wide; otherwise the header shows a Preview button with a count.
+
+Measured: the 9B wrote a tip calculator and a tea flowchart in one reply (27 tokens a second); both opened, and the calculator's buttons worked inside the frame. The 4B Work agent wrote `badge.svg` and `notes.md`; both opened from disk.
+
+Not built: a page that links to other local files (its own `style.css`) shows without them.

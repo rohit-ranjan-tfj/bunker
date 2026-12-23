@@ -5,6 +5,7 @@ import { authorizedRequest, unauthorizedResponse } from "@opencode/server/middle
 import { Effect, Option } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHub, prefix, type HubOptions } from "./hub"
+import { openPath } from "./preview"
 
 export const mount = Effect.fn("bunker.mount")(function* (options: HubOptions & { readonly password: string }) {
   const hub = yield* Effect.acquireRelease(
@@ -17,7 +18,9 @@ export const mount = Effect.fn("bunker.mount")(function* (options: HubOptions & 
       const request = yield* HttpServerRequest.HttpServerRequest
       const path = request.url.split(/[?#]/, 1)[0]
       if (path !== prefix && !path.startsWith(`${prefix}/`)) return yield* api
-      if (!(yield* authorizedRequest(request, auth))) return unauthorizedResponse(request)
+      // A preview is read by a frame, which cannot sign in: its address carries a long random key instead.
+      const open = request.method === "GET" && path.startsWith(`${prefix}${openPath}`)
+      if (!open && !(yield* authorizedRequest(request, auth))) return unauthorizedResponse(request)
       const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.option)
       if (Option.isNone(web)) return HttpServerResponse.empty({ status: 400 })
       const response = yield* Effect.promise(() => hub.fetch(web.value))

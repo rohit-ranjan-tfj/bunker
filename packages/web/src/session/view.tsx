@@ -11,6 +11,7 @@ import { useData } from "@/server/data"
 import { Icon } from "@/shell/icons"
 import { paneAgent, paneInfo } from "@/shell/panes"
 import { navigate, route, type SessionPane } from "@/shell/route"
+import { findArtifacts } from "./artifacts"
 import { Composer, type Attachment, type Command } from "./composer"
 import { Docks } from "./docks"
 import { FolderPicker } from "./folder-picker"
@@ -85,7 +86,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
     setBench((value) => ({ ...value, ...next }))
     localStorage.setItem("bunker.workbench", JSON.stringify(bench()))
   }
-  const benchOpen = () => pane() !== "chat" && bench().open
+  const benchOpen = () => bench().open && (pane() !== "chat" || artifacts().length > 0)
   function chooseFolder(next: string) {
     localStorage.setItem(folderKey(), next)
     setPicked((value) => ({ ...value, [pane()]: next }))
@@ -132,6 +133,27 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
     const usage = hub.usage()
     return usage && usage.sessionID === sessionID() && usage.kind === "primary" ? usage : undefined
   })
+
+  // What this conversation made that can be looked at: it opens beside the conversation as it appears.
+  const artifacts = createMemo(() => findArtifacts(messages(), data.view.part, directory()))
+  const [shown, setShown] = createSignal<string>()
+  const known = { session: undefined as string | undefined, ids: new Set<string>() }
+  createEffect(() => {
+    const id = sessionID()
+    const list = artifacts()
+    const fresh = list.filter((item) => !known.ids.has(item.id))
+    const sameSession = known.session === id
+    known.session = id
+    known.ids = new Set(list.map((item) => item.id))
+    // Only what appears while the reader is here opens by itself, and only where there is room beside the text.
+    if (!sameSession || fresh.length === 0 || !busy()) return
+    setShown(fresh.at(-1)?.id)
+    if (window.innerWidth >= 1100) updateBench({ open: true, tab: "preview" })
+  })
+  function showPreview() {
+    const open = benchOpen() && (pane() === "chat" || bench().tab === "preview")
+    updateBench(open ? { open: false } : { open: true, tab: "preview" })
+  }
 
   // Follow the newest output while the reader is already at the bottom.
   createEffect(() => {
@@ -357,6 +379,19 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
             </span>
           )}
         </Show>
+        <Show when={artifacts().length > 0}>
+          <button
+            type="button"
+            class="bk-chip"
+            data-quiet=""
+            aria-pressed={benchOpen() && (pane() === "chat" || bench().tab === "preview")}
+            title="Pages, drawings, diagrams and pictures made in this conversation"
+            onClick={showPreview}
+          >
+            <Icon name="eye" size={14} />
+            {artifacts().length === 1 ? "Preview" : `Previews · ${artifacts().length}`}
+          </button>
+        </Show>
         <Show when={pane() !== "chat"}>
           <button
             type="button"
@@ -457,6 +492,10 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
             lastRequestID={turns().at(-1)?.id}
             tab={bench().tab}
             terminal={pane() === "code" || pane() === "maintain"}
+            folder={pane() !== "chat"}
+            artifacts={artifacts()}
+            shown={shown()}
+            onShow={setShown}
             onTab={(tab) => updateBench({ tab })}
             onClose={() => updateBench({ open: false })}
             onCount={setChanged}

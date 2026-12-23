@@ -14,6 +14,7 @@ import { createEvents } from "./events"
 import { createFiles } from "./files"
 import { createImagesRoutes } from "./images"
 import { createLibrary } from "./library"
+import { createPreviews } from "./preview"
 import { createPrivacy } from "./privacy"
 import { createBrowserRoutes } from "./browser"
 import { createComplete } from "./complete"
@@ -228,6 +229,7 @@ export async function createHub(options: HubOptions = {}) {
     ...options.images,
   })
   tools.add(pictures.tool)
+  createPreviews({ router, prefix, offline: privacy.offline })
   const notifier = createNotifier({ db, router, send: options.notify })
   const inbox = createInbox({ db, router, emit: events.emit, notify: notifier.send })
   const automations = createAutomations({

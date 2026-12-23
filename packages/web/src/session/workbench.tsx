@@ -20,9 +20,11 @@ import { useHub } from "@/hub/store"
 import { bytes, describeError, tildePath } from "@/lib/format"
 import { useClient } from "@/server/client"
 import { Icon } from "@/shell/icons"
+import type { Artifact } from "./artifacts"
+import { Preview } from "./preview"
 import { Terminal } from "./terminal"
 
-export type WorkbenchTab = "changes" | "files" | "terminal"
+export type WorkbenchTab = "changes" | "files" | "terminal" | "preview"
 
 export function Workbench(props: {
   session?: SessionInfo
@@ -36,6 +38,12 @@ export function Workbench(props: {
   tab: WorkbenchTab
   /** Whether this pane offers a shell. */
   terminal: boolean
+  /** Whether this pane works in a folder. Chat does not: there the panel only shows previews. */
+  folder: boolean
+  /** What the conversation made that can be looked at. */
+  artifacts: readonly Artifact[]
+  shown?: string
+  onShow: (id: string) => void
   onTab: (tab: WorkbenchTab) => void
   onClose: () => void
   onCount: (count: number) => void
@@ -44,7 +52,12 @@ export function Workbench(props: {
   const [problem, setProblem] = createSignal<string>()
   const [working, setWorking] = createSignal(false)
   const [style, setStyle] = createSignal<"unified" | "split">("unified")
-  const tab = () => (props.tab === "terminal" && !props.terminal ? "changes" : props.tab)
+  const tab = (): WorkbenchTab => {
+    if (!props.folder) return "preview"
+    if (props.tab === "terminal" && !props.terminal) return "changes"
+    if (props.tab === "preview" && props.artifacts.length === 0) return "changes"
+    return props.tab
+  }
   // The shell starts the first time its tab is opened, then stays alive while the panel is open.
   const [shell, setShell] = createSignal(false)
   createEffect(() => {
@@ -89,18 +102,28 @@ export function Workbench(props: {
   }
 
   return (
-    <aside class="bk-workbench" aria-label="Changes and files">
+    <aside class="bk-workbench" aria-label={props.folder ? "Changes, files and previews" : "Previews"}>
       <header class="bk-workbench-head">
         <div class="bk-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab() === "changes"} onClick={() => props.onTab("changes")}>
-            Changes
-            <Show when={list().length > 0}>
-              <span class="bk-tab-count">{list().length}</span>
-            </Show>
-          </button>
-          <button type="button" role="tab" aria-selected={tab() === "files"} onClick={() => props.onTab("files")}>
-            Files
-          </button>
+          <Show when={props.folder}>
+            <button type="button" role="tab" aria-selected={tab() === "changes"} onClick={() => props.onTab("changes")}>
+              Changes
+              <Show when={list().length > 0}>
+                <span class="bk-tab-count">{list().length}</span>
+              </Show>
+            </button>
+            <button type="button" role="tab" aria-selected={tab() === "files"} onClick={() => props.onTab("files")}>
+              Files
+            </button>
+          </Show>
+          <Show when={props.artifacts.length > 0 || !props.folder}>
+            <button type="button" role="tab" aria-selected={tab() === "preview"} onClick={() => props.onTab("preview")}>
+              Preview
+              <Show when={props.artifacts.length > 1}>
+                <span class="bk-tab-count">{props.artifacts.length}</span>
+              </Show>
+            </button>
+          </Show>
           <Show when={props.terminal}>
             <button
               type="button"
@@ -129,6 +152,9 @@ export function Workbench(props: {
       </Show>
       <Show when={tab() === "files"}>
         <Files directory={props.directory} home={props.home} stamp={props.stamp} />
+      </Show>
+      <Show when={tab() === "preview"}>
+        <Preview artifacts={props.artifacts} selected={props.shown} onSelect={props.onShow} stamp={props.stamp} />
       </Show>
       <Show when={tab() === "changes"}>
         <Show when={undone()}>

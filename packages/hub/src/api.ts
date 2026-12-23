@@ -485,3 +485,22 @@ export type HubEvent =
   | { readonly type: "downloads.removed"; readonly id: string }
 
 export type ErrorBody = { readonly error: { readonly message: string; readonly code: string } }
+
+/** A page to look at in a frame of its own. */
+export type PreviewInput = {
+  readonly html: string
+  /** Whether its scripts may run. Default yes; a drawing needs none. */
+  readonly scripts?: boolean
+  /** Whether it may load files from the internet. Default no, and never while the offline lock is on. */
+  readonly net?: boolean
+  /** The key of an earlier preview to replace. */
+  readonly key?: string
+}
+
+export type PreviewTicket = {
+  readonly key: string
+  /** Where the frame reads it. */
+  readonly path: string
+  /** Whether it may in fact reach the internet. */
+  readonly net: boolean
+}
