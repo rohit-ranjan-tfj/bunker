@@ -76,8 +76,7 @@ export function variants(info: RepoInfo): Variant[] {
  * so the installed-model scan shares it with the repository listing.
  */
 export function ggufSets<File extends { readonly path: string }>(files: readonly File[]) {
-  // An importance matrix is calibration data saved in GGUF form; it is not a model and nothing loads it.
-  const gguf = files.filter((file) => GGUF.test(file.path) && !/imatrix\.gguf$/i.test(file.path))
+  const gguf = files.filter((file) => GGUF.test(file.path) && !helper(file.path))
   return {
     companions: gguf.filter((file) => projector(file.path)),
     sets: [
@@ -148,6 +147,15 @@ function ggufVariants(info: RepoInfo): Variant[] {
 
 function fileQuant(name: string) {
   return ([...name.matchAll(FILE_QUANT)].at(-1)?.[1] ?? GLUED_QUANT.exec(name)?.[0])?.toUpperCase()
+}
+
+/**
+ * GGUF files that are not models on their own. An importance matrix is calibration data. Prediction and draft
+ * heads (`MTP/mtp-…`, `dflash-…`) speed up a model that is already loaded and answer nothing by themselves.
+ */
+function helper(path: string) {
+  const name = path.slice(path.lastIndexOf("/") + 1)
+  return /imatrix\.gguf$/i.test(name) || /^(mtp|dflash)[-_.]/i.test(name) || /(^|\/)mtp\//i.test(path)
 }
 
 function projector(path: string) {

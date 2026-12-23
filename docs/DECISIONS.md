@@ -155,7 +155,7 @@ The Maintain pane talks to a `maintain` agent that works in Bunker's own source 
 
 On Qwen3.5 4B it found the right Gemma 4 repository and its size in 44 s. Its first code change failed: the repository's 20 KB contributor guide, loaded into every session, plus upstream's own project config filled the 16k context and the session summarised itself twelve times without doing anything. The guide is now a 1.2 KB Bunker guide (the long one is in `docs/upstream/`), upstream's `.opencode/` folder is removed, and the prompt says to search first and read 40 lines. The same request then took 82 s: search, read, edit after approval, check passed.
 
-A compaction that cannot make room still repeats; that loop should be stopped in the gateway. Open.
+A compaction that cannot make room used to repeat without end. The gateway now counts, per conversation, the summaries that come after one turn of real work or none; the third in a row is turned away with "This conversation no longer fits in the model's context, and summarising it did not make room", before any model is loaded. Tested on the counting and on the gateway's refusal. The loop itself was not reproduced again after the fix, so how the conversation looks when it is stopped has not been seen.
 
 ### D21. Browser: its own Chromium, rules checked on every request, two ways to drive
 

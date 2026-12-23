@@ -362,6 +362,45 @@ describe("gateway", () => {
     expect(supervisor.state().loaded?.active).toBe(0)
   })
 
+  test("a request the host turns away never loads a model, and says why", async () => {
+    const mlx = createFakeDriver({ kind: "mlx-fake" })
+    const supervisor = createSupervisor({ drivers: [mlx.driver], resolve: (id) => models[id], shape: () => shape })
+    const usage: Usage[] = []
+    const started = startGateway({
+      supervisor,
+      models: () => [],
+      onUsage: (item) => usage.push(item),
+      refuse: (context) =>
+        context.kind === "compaction"
+          ? { message: "No room even after summarising.", code: "summary_loop" }
+          : undefined,
+    })
+    cleanup.push(async () => {
+      started.stop()
+      await supervisor.close()
+    })
+    const ask = (kind: string) =>
+      fetch(`${started.url}/chat/completions`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${started.key}`,
+          "content-type": "application/json",
+          "x-bunker-request-kind": kind,
+          "x-opencode-session-id": "ses_1",
+        },
+        body: JSON.stringify({ model: "a/one", messages: [{ role: "user", content: "hello" }] }),
+      })
+    const refused = await ask("compaction")
+    expect(refused.status).toBe(400)
+    expect(await refused.json()).toMatchObject({ error: { message: "No room even after summarising." } })
+    expect(supervisor.state().loaded).toBeUndefined()
+    expect(usage).toHaveLength(1)
+    expect(usage[0]).toMatchObject({ ok: false, status: 400, kind: "compaction", notes: { refused: "summary_loop" } })
+    // Everything else goes through as before.
+    expect((await ask("primary")).status).toBe(200)
+    expect(supervisor.state().loaded?.id).toBe("a/one")
+  })
+
   describe("with a plan for the reply", () => {
     function planned(plan: NonNullable<Parameters<typeof startGateway>[0]["plan"]>) {
       const mlx = createFakeDriver({ kind: "mlx-fake" })

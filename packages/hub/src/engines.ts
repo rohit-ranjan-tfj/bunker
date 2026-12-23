@@ -10,6 +10,7 @@ import { OFF, ON, prepare as prepareRequest, type Mode, type PolicyNote } from "
 import { existsSync } from "node:fs"
 import { chmod, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { createCompactionGuard, LOOP_MESSAGE } from "./compaction"
 import { bunkerAgents, type Guard, type Personal } from "./agents"
 import { serverName, type ToolServer } from "./tools/server"
 import type { EngineSettings, EnginesInfo, HubEvent, LocalModel, WebAccess } from "./api"
@@ -114,8 +115,12 @@ export function createEngines(options: EnginesOptions) {
     return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: choice } }
   }
 
+  const compaction = createCompactionGuard()
+
   const gateway = startGateway({
     supervisor,
+    refuse: (context) =>
+      compaction.looping(context) ? { message: LOOP_MESSAGE, code: "bunker_summary_loop" } : undefined,
     models: async () =>
       (await options.models.list())
         .filter((model) => model.role === "chat" && model.engine !== "none" && model.engine !== "mflux")

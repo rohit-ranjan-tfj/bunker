@@ -52,7 +52,12 @@ const loadSeconds = (performance.now() - loadStarted) / 1000
 console.error(`loaded in ${loadSeconds.toFixed(1)} s on ${supervisor.state().loaded?.engine}`)
 
 const report = await runBench(
-  { baseURL: gateway.url, model: model.id, apiKey: gateway.key, label: `${model.id} (${supervisor.state().loaded?.engine})` },
+  {
+    baseURL: gateway.url,
+    model: model.id,
+    apiKey: gateway.key,
+    label: `${model.id} (${supervisor.state().loaded?.engine})`,
+  },
   {
     concurrency: flag("levels", "1,2,4")!.split(",").map(Number),
     maxTokens: Number(flag("max-tokens", "200")),
@@ -61,8 +66,14 @@ const report = await runBench(
 )
 console.log(summarize(report))
 const speeds = usage.flatMap((item) => (item.tokensPerSecond ? [item.tokensPerSecond] : []))
-console.log(`  gateway saw ${usage.length} requests, mean ${Math.round((speeds.reduce((a, b) => a + b, 0) / Math.max(speeds.length, 1)) * 10) / 10} tok/s per stream`)
+console.log(
+  `  gateway saw ${usage.length} requests, mean ${Math.round((speeds.reduce((a, b) => a + b, 0) / Math.max(speeds.length, 1)) * 10) / 10} tok/s per stream`,
+)
 const out = flag("out")
-if (out) await Bun.write(out, JSON.stringify({ ...report, shape, loadSeconds, engine: supervisor.state().loaded?.engine }, null, 2))
+if (out)
+  await Bun.write(
+    out,
+    JSON.stringify({ ...report, shape, loadSeconds, engine: supervisor.state().loaded?.engine }, null, 2),
+  )
 gateway.stop()
 await supervisor.close()

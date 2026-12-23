@@ -235,3 +235,20 @@ test("an importance matrix file is not offered as a model", () => {
   )
   expect(found.map((variant) => variant.id)).toEqual(["Q4_K_M"])
 })
+
+test("prediction and draft heads are not offered as models", () => {
+  const found = variants(
+    repo("acme/big-35B-A3B-GGUF", [
+      ["MTP/dflash-big-35B-A3B-Q4_K_M.gguf", 0.24 * GB],
+      ["MTP/mtp-big-35B-A3B-Q8_0.gguf", 2 * GB],
+      ["mtp-big-35B-A3B-BF16.gguf", 3.7 * GB],
+      ["big-35B-A3B-UD-IQ1_S.gguf", 21 * GB],
+      ["big-35B-A3B-UD-Q4_K_M.gguf", 35 * GB],
+      ["Q8_0/big-35B-A3B-Q8_0.gguf", 60 * GB],
+      ["mmproj-F16.gguf", 0.9 * GB],
+    ]),
+  )
+  expect(found.map((variant) => variant.id)).toEqual(["UD-IQ1_S", "UD-Q4_K_M", "Q8_0"])
+  // A model that merely has the letters in its name is still a model.
+  expect(variants(repo("acme/mtpilot-GGUF", [["mtpilot-7B-Q4_K_M.gguf", 4 * GB]])).map((v) => v.id)).toEqual(["Q4_K_M"])
+})

@@ -76,6 +76,11 @@ export type GatewayOptions = {
   readonly prepare?: (body: Record<string, unknown>, model: string, context: RequestContext) => Record<string, unknown>
   /** Like `prepare`, with a say over the reply as well. Used in place of `prepare` when both are given. */
   readonly plan?: (body: Record<string, unknown>, model: string, context: RequestContext) => RequestPlan
+  /** Turns a request away with a reason the caller shows, before anything is loaded. */
+  readonly refuse?: (
+    context: RequestContext,
+    model: string,
+  ) => { readonly message: string; readonly code: string } | undefined
   readonly onUsage?: (usage: Usage) => void
   readonly port?: number
   /** Requests must carry this as a bearer token. Generated when not given. */
@@ -253,6 +258,29 @@ export function startGateway(options: GatewayOptions) {
     if (!body || typeof body.model !== "string")
       return fail(400, "The request needs a JSON body with a model.", "invalid_request")
     const model = body.model
+    const context: RequestContext = {
+      kind: request.headers.get("x-bunker-request-kind") ?? undefined,
+      agent: request.headers.get("x-bunker-agent") ?? undefined,
+      sessionID: request.headers.get("x-opencode-session-id") ?? undefined,
+    }
+    // Asked before any model is loaded: a request that will not be served should not empty the memory for it.
+    const refused = options.refuse?.(context, model)
+    if (refused) {
+      options.onUsage?.({
+        model,
+        path,
+        ok: false,
+        status: 400,
+        promptTokens: 0,
+        completionTokens: 0,
+        waitMs: 0,
+        totalMs: 0,
+        at: Date.now(),
+        ...context,
+        notes: { refused: refused.code },
+      })
+      return fail(400, refused.message, refused.code)
+    }
     const started = performance.now()
     const lease = await options.supervisor.acquire(model).catch((cause: unknown) => cause)
     if (lease instanceof EngineError)
@@ -262,11 +290,6 @@ export function startGateway(options: GatewayOptions) {
       return fail(503, lease instanceof Error ? lease.message : "The engine is not available.", "engine_unavailable")
     const leased = lease as Awaited<ReturnType<Supervisor["acquire"]>>
     const sent = performance.now()
-    const context: RequestContext = {
-      kind: request.headers.get("x-bunker-request-kind") ?? undefined,
-      agent: request.headers.get("x-bunker-agent") ?? undefined,
-      sessionID: request.headers.get("x-opencode-session-id") ?? undefined,
-    }
     const meter: Meter = { promptTokens: 0, completionTokens: 0, deltas: 0 }
     const plan: RequestPlan = options.plan?.(body, model, context) ?? {
       body: options.prepare?.(body, model, context) ?? body,
