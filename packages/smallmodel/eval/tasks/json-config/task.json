@@ -1,0 +1,5 @@
+{
+  "prompt": "In config.json, change retries to 5 and add a top-level setting timeout_seconds with the value 30. Keep everything else as it is.",
+  "check": "python3 -c \"import json; c = json.load(open('config.json')); assert c['retries'] == 5; assert c['timeout_seconds'] == 30; assert c['name'] == 'uploader'; assert c['endpoints'] == {'primary': 'https://a.example.test', 'backup': 'https://b.example.test'}; assert c['verbose'] is False; assert len(c) == 5\"",
+  "minutes": 4
+}

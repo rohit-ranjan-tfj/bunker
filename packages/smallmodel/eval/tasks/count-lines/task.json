@@ -1,0 +1,5 @@
+{
+  "prompt": "Count the lines in every .py file in this folder (not in subfolders), add them up, and write the total to count.txt as just the number.",
+  "check": "test \"$(tr -d '[:space:]' < count.txt)\" = \"$(cat *.py | wc -l | tr -d '[:space:]')\"",
+  "minutes": 4
+}

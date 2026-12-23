@@ -64,7 +64,8 @@ export async function inspectFolder(folder: string): Promise<Inspected> {
   const heads = pick("num_attention_heads")
   const hiddenSize = pick("hidden_size")
   const headDim = pick("head_dim") ?? (hiddenSize && heads ? hiddenSize / heads : undefined)
-  const type = `${text(config?.model_type) ?? ""} ${(Array.isArray(config?.architectures) ? config.architectures : []).join(" ")}`.toLowerCase()
+  const type =
+    `${text(config?.model_type) ?? ""} ${(Array.isArray(config?.architectures) ? config.architectures : []).join(" ")}`.toLowerCase()
   const template = templateFile ?? text(tokenizer?.chat_template)
   const kind: Inspected["kind"] = /whisper|parakeet|canary|sensevoice/.test(type)
     ? "speech-to-text"

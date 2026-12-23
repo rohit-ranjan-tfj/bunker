@@ -1,0 +1,5 @@
+{
+  "prompt": "In settings.py, change the timeout of the Upload class to 60. Leave the Download class alone.",
+  "check": "python3 -c \"import settings; assert settings.Upload.timeout == 60; assert settings.Download.timeout == 10; assert settings.Upload.retries == 3 and settings.Download.retries == 3\"",
+  "minutes": 4
+}

@@ -35,7 +35,9 @@ describe("fake engine", () => {
   })
 
   test("streams text, a stop reason and usage", async () => {
-    const events = await frames(await chat("!say one two three", { stream: true, stream_options: { include_usage: true } }))
+    const events = await frames(
+      await chat("!say one two three", { stream: true, stream_options: { include_usage: true } }),
+    )
     const text = events.map((event) => event.choices[0]?.delta?.content ?? "").join("")
     expect(text).toBe("one two three")
     expect(events.some((event) => event.choices[0]?.finish_reason === "stop")).toBe(true)

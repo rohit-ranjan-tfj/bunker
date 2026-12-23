@@ -3,15 +3,17 @@
 import type { Driver, EngineState, ModelFormat } from "../types"
 import { startFake } from "./server"
 
-export function createFakeDriver(options: {
-  readonly kind?: string
-  readonly formats?: readonly ModelFormat[]
-  /** Pretend loading takes this long. */
-  readonly loadMs?: number
-  readonly delay?: number
-  /** Model ids whose load should fail. */
-  readonly broken?: readonly string[]
-} = {}) {
+export function createFakeDriver(
+  options: {
+    readonly kind?: string
+    readonly formats?: readonly ModelFormat[]
+    /** Pretend loading takes this long. */
+    readonly loadMs?: number
+    readonly delay?: number
+    /** Model ids whose load should fail. */
+    readonly broken?: readonly string[]
+  } = {},
+) {
   const kind = options.kind ?? "fake"
   const log: string[] = []
   const current: { fake?: ReturnType<typeof startFake>; model?: string } = {}

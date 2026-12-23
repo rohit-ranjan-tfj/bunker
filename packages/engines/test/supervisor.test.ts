@@ -240,7 +240,9 @@ describe("gateway", () => {
 
   test("answers without streaming and still reports usage", async () => {
     const { call, usage } = gateway()
-    const body = await (await call("/chat/completions", { model: "a/one", messages: [{ role: "user", content: "!say hi" }] })).json()
+    const body = await (
+      await call("/chat/completions", { model: "a/one", messages: [{ role: "user", content: "!say hi" }] })
+    ).json()
     expect(body.choices[0].message.content).toBe("hi")
     expect(usage[0].completionTokens).toBe(1)
   })
@@ -254,10 +256,120 @@ describe("gateway", () => {
 
   test("passes engine errors back and releases the model", async () => {
     const { call, usage, supervisor } = gateway()
-    const response = await call("/chat/completions", { model: "a/one", messages: [{ role: "user", content: "!error" }] })
+    const response = await call("/chat/completions", {
+      model: "a/one",
+      messages: [{ role: "user", content: "!error" }],
+    })
     expect(response.status).toBe(500)
     expect(usage[0].ok).toBe(false)
     expect(supervisor.state().loaded?.active).toBe(0)
+  })
+
+  describe("with a plan for the reply", () => {
+    function planned(plan: NonNullable<Parameters<typeof startGateway>[0]["plan"]>) {
+      const mlx = createFakeDriver({ kind: "mlx-fake" })
+      const supervisor = createSupervisor({ drivers: [mlx.driver], resolve: (id) => models[id], shape: () => shape })
+      const usage: Usage[] = []
+      const started = startGateway({ supervisor, models: () => [], onUsage: (item) => usage.push(item), plan })
+      cleanup.push(async () => {
+        started.stop()
+        await supervisor.close()
+      })
+      const stream = async (content: string) => {
+        const response = await fetch(`${started.url}/chat/completions`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${started.key}`, "content-type": "application/json" },
+          body: JSON.stringify({
+            model: "a/one",
+            stream: true,
+            stream_options: { include_usage: true },
+            messages: [{ role: "user", content }],
+          }),
+        })
+        const text = await response.text()
+        const events = text
+          .split("\n")
+          .filter((line) => line.startsWith("data: {"))
+          .map((line) => JSON.parse(line.slice(6)))
+        const deltas = events.flatMap((event) => (event.choices?.[0]?.delta ? [event.choices[0].delta] : []))
+        return {
+          text,
+          content: deltas.map((delta) => delta.content ?? "").join(""),
+          reasoning: deltas.map((delta) => delta.reasoning_content ?? "").join(""),
+        }
+      }
+      return { stream, usage, mlx, supervisor }
+    }
+
+    test("the policy sees every event and what it returns is what the caller gets", async () => {
+      const seen: unknown[] = []
+      const { stream, usage, supervisor } = planned((body) => ({
+        body: { ...body, max_tokens: 7 },
+        notes: () => ({ events: seen.length }),
+        policy: {
+          event(payload) {
+            seen.push(payload)
+            const choice = (payload.choices as { delta?: { content?: string } }[] | undefined)?.[0]
+            if (!choice?.delta?.content) return { emit: [payload] }
+            return {
+              emit: [{ ...payload, choices: [{ ...choice, delta: { content: choice.delta.content.toUpperCase() } }] }],
+            }
+          },
+          end: () => [{ choices: [{ index: 0, delta: { content: "!" }, finish_reason: null }] }],
+        },
+      }))
+      const reply = await stream("!say one two three")
+      expect(reply.content).toBe("ONE TWO THREE!")
+      expect(reply.text.trimEnd().endsWith("data: [DONE]")).toBe(true)
+      expect(usage[0].completionTokens).toBe(3)
+      expect(usage[0].notes).toEqual({ events: seen.length })
+      expect(supervisor.state().loaded?.active).toBe(0)
+    })
+
+    test("a policy can hold events back until the end", async () => {
+      const held: Record<string, unknown>[] = []
+      const { stream } = planned((body) => ({
+        body,
+        policy: {
+          event(payload) {
+            held.push(payload)
+            return { emit: [] }
+          },
+          end: () => held,
+        },
+      }))
+      expect((await stream("!say kept for later")).content).toBe("kept for later")
+    })
+
+    test("a restart abandons the reply and continues with the new one on the same stream", async () => {
+      const state = { restarted: false }
+      const { stream, mlx, usage, supervisor } = planned((body) => ({
+        body,
+        policy: {
+          event(payload) {
+            const delta = (payload.choices as { delta?: { reasoning_content?: string } }[] | undefined)?.[0]?.delta
+            if (!delta?.reasoning_content || state.restarted) return { emit: [payload] }
+            state.restarted = true
+            return { emit: [payload], restart: { ...body, chat_template_kwargs: { enable_thinking: false } } }
+          },
+          end: () => [],
+        },
+      }))
+      const reply = await stream("!think the answer")
+      // One piece of thinking got out before the restart; the second reply has none.
+      expect(reply.reasoning.split(" ").filter(Boolean).length).toBeLessThanOrEqual(2)
+      expect(reply.content).toBe("the answer")
+      expect(mlx.requests().length).toBe(2)
+      expect(mlx.requests().at(-1)?.chat_template_kwargs).toEqual({ enable_thinking: false })
+      expect(usage.length).toBe(1)
+      expect(supervisor.state().loaded?.active).toBe(0)
+    })
+
+    test("an engine error is passed back without the policy", async () => {
+      const { stream, usage } = planned((body) => ({ body, policy: { event: () => ({ emit: [] }), end: () => [] } }))
+      await stream("!error")
+      expect(usage[0].ok).toBe(false)
+    })
   })
 
   test("releases the model when the caller goes away mid-stream", async () => {

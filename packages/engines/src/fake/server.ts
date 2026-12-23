@@ -28,6 +28,8 @@ export type FakeRequest = {
   readonly stream: boolean
   readonly messages: readonly ChatMessage[]
   readonly tools: readonly string[]
+  readonly chat_template_kwargs?: Readonly<Record<string, unknown>>
+  readonly tool_choice?: unknown
 }
 
 type ChatPart = { readonly type?: string; readonly text?: string }
@@ -43,6 +45,8 @@ type ChatBody = {
   readonly messages?: readonly ChatMessage[]
   readonly tools?: readonly { readonly function?: { readonly name?: string } }[]
   readonly stream_options?: { readonly include_usage?: boolean }
+  readonly chat_template_kwargs?: Readonly<Record<string, unknown>>
+  readonly tool_choice?: unknown
 }
 
 type ToolCall = { readonly id: string; readonly name: string; readonly arguments: string }
@@ -123,11 +127,16 @@ export function script(body: ChatBody, turn: number): Reply {
   if (verb === "!say") return { text: argument }
   if (verb === "!slow") return { text: argument || "A slow reply, one token at a time.", delay: 120 }
   if (verb === "!long") return { text: long }
-  if (verb === "!think")
+  if (verb === "!think") {
+    // Like a real engine, no thinking when the request switches it off.
+    const off = body.chat_template_kwargs?.enable_thinking === false
     return {
-      reasoning: "The user wants a considered answer. First restate the question, then answer it briefly.",
+      ...(off
+        ? {}
+        : { reasoning: "The user wants a considered answer. First restate the question, then answer it briefly." }),
       text: argument || "Here is the considered answer.",
     }
+  }
   if (verb === "!tool" || verb === "!tools") {
     if (results.length > 0) {
       const summary = results.map((result) => textOf(result).slice(0, 160)).join("\n---\n")
@@ -201,7 +210,14 @@ function stream(body: ChatBody, reply: Reply, id: string, delay: number, signal:
       }
       send(chunk(model, id, {}, reply.tools?.length ? "tool_calls" : "stop"))
       if (body.stream_options?.include_usage)
-        send({ id, object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model, choices: [], usage: usage(body, reply) })
+        send({
+          id,
+          object: "chat.completion.chunk",
+          created: Math.floor(Date.now() / 1000),
+          model,
+          choices: [],
+          usage: usage(body, reply),
+        })
       controller.enqueue(encoder.encode("data: [DONE]\n\n"))
       controller.close()
     },
@@ -261,11 +277,16 @@ export function startFake(options: FakeOptions = {}) {
           stream: body.stream === true,
           messages: body.messages ?? [],
           tools: (body.tools ?? []).flatMap((tool) => (tool.function?.name ? [tool.function.name] : [])),
+          ...(body.chat_template_kwargs ? { chat_template_kwargs: body.chat_template_kwargs } : {}),
+          ...(body.tool_choice === undefined ? {} : { tool_choice: body.tool_choice }),
         })
         const id = `chatcmpl-fake-${requests.length}`
         const reply = script(body, requests.length)
         if (reply.status)
-          return Response.json({ error: { message: "The fake engine was told to fail.", type: "server_error" } }, { status: reply.status })
+          return Response.json(
+            { error: { message: "The fake engine was told to fail.", type: "server_error" } },
+            { status: reply.status },
+          )
         if (body.stream)
           return new Response(stream(body, reply, id, options.delay ?? 12, request.signal), {
             headers: { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" },

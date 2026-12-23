@@ -130,7 +130,11 @@ export function createOmlx(options: OmlxOptions): Driver {
     if (response.ok) return body
     const detail =
       body && typeof body === "object" && "detail" in body && typeof body.detail === "string" ? body.detail : text
-    throw new Error(response.status === 507 ? `Not enough memory for this model: ${detail}` : detail || `omlx answered ${response.status}`)
+    throw new Error(
+      response.status === 507
+        ? `Not enough memory for this model: ${detail}`
+        : detail || `omlx answered ${response.status}`,
+    )
   }
 
   /** omlx names a model by its folder; find the name it gave ours. */
@@ -170,9 +174,10 @@ export function createOmlx(options: OmlxOptions): Driver {
       const name = current.loaded
       current.loaded = undefined
       if (!url || !name || !current.process?.alive()) return
-      await admin(url, `/admin/api/models/${encodeURIComponent(name)}/unload`, { method: "POST", timeoutMs: 60_000 }).catch(
-        () => undefined,
-      )
+      await admin(url, `/admin/api/models/${encodeURIComponent(name)}/unload`, {
+        method: "POST",
+        timeoutMs: 60_000,
+      }).catch(() => undefined)
     },
     stop,
     state(): EngineState {

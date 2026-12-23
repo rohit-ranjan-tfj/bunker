@@ -1,0 +1,5 @@
+{
+  "prompt": "Run the tests with python3 -m unittest -q, fix the bugs in calc.py so they all pass, then run them again.",
+  "check": "python3 -m unittest -q",
+  "minutes": 4
+}

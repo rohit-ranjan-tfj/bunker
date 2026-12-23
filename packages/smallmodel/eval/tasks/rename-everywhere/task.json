@@ -1,0 +1,5 @@
+{
+  "prompt": "Rename the function calc_total to total_price everywhere in this project, then run the tests to make sure they still pass.",
+  "check": "! grep -rq calc_total --include=*.py . && grep -q 'def total_price' pricing.py && python3 -m unittest -q",
+  "minutes": 4
+}

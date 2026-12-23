@@ -34,6 +34,31 @@ export type Usage = {
   readonly kind?: string
   readonly agent?: string
   readonly sessionID?: string
+  /** What the request's plan reported about it: characters saved, calls repaired, and so on. */
+  readonly notes?: Record<string, unknown>
+}
+
+/**
+ * Watches a streamed reply one event at a time and decides what is sent on. It may hold events back, change
+ * them, or ask for the request to be abandoned and sent again with another body.
+ */
+export type StreamPolicy = {
+  event(payload: Record<string, unknown>): {
+    readonly emit: readonly Record<string, unknown>[]
+    readonly restart?: Record<string, unknown>
+  }
+  /** The reply ended: whatever was held back. */
+  end(): Record<string, unknown>[]
+  /** The same for a reply that was not streamed. */
+  whole?(payload: Record<string, unknown>): Record<string, unknown>
+}
+
+/** How one request is to be handled: the body to send, and optionally a policy for the reply. */
+export type RequestPlan = {
+  readonly body: Record<string, unknown>
+  readonly policy?: StreamPolicy
+  /** Read when the request is over and added to its usage record. */
+  readonly notes?: () => Record<string, unknown> | undefined
 }
 
 /** What the caller said about a request, from its headers. */
@@ -49,6 +74,8 @@ export type GatewayOptions = {
   readonly models: () => Promise<readonly GatewayModel[]> | readonly GatewayModel[]
   /** Last chance to adjust a request before it goes to the engine (thinking level, token caps). */
   readonly prepare?: (body: Record<string, unknown>, model: string, context: RequestContext) => Record<string, unknown>
+  /** Like `prepare`, with a say over the reply as well. Used in place of `prepare` when both are given. */
+  readonly plan?: (body: Record<string, unknown>, model: string, context: RequestContext) => RequestPlan
   readonly onUsage?: (usage: Usage) => void
   readonly port?: number
   /** Requests must carry this as a bearer token. Generated when not given. */
@@ -146,6 +173,78 @@ function tap(body: ReadableStream<Uint8Array>, meter: Meter, done: () => void) {
   })
 }
 
+/**
+ * Runs a server-sent-events body through a policy. Each event is decoded, measured, shown to the policy, and
+ * whatever the policy returns is sent on. When the policy asks for a restart, the current reply is dropped and
+ * `again` supplies the next one, which continues on the same outgoing stream.
+ */
+function rewrite(
+  body: ReadableStream<Uint8Array>,
+  policy: StreamPolicy,
+  meter: Meter,
+  again: (body: Record<string, unknown>) => Promise<ReadableStream<Uint8Array> | undefined>,
+  done: () => void,
+) {
+  const encoder = new TextEncoder()
+  const state = { reader: body.getReader(), decoder: new TextDecoder(), text: "", finished: false }
+  const finish = () => {
+    if (state.finished) return
+    state.finished = true
+    done()
+  }
+  const frame = (events: readonly Record<string, unknown>[]) =>
+    events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const close = () => {
+        controller.enqueue(encoder.encode(`${frame(policy.end())}data: [DONE]\n\n`))
+        finish()
+        controller.close()
+      }
+      // One read may produce nothing to send (the policy is holding it), so read until something goes out.
+      for (;;) {
+        const chunk = await state.reader.read().catch(() => ({ done: true as const, value: undefined }))
+        if (chunk.done || !chunk.value) return close()
+        const at = performance.now()
+        state.text += state.decoder.decode(chunk.value, { stream: true })
+        const lines = state.text.split("\n")
+        state.text = lines.pop() ?? ""
+        const out: Record<string, unknown>[] = []
+        const turn: { restart?: Record<string, unknown> } = {}
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue
+          const payload = record(parse(line.slice(5).trim()))
+          if (!payload) continue
+          observe(meter, payload, at)
+          const decision = policy.event(payload)
+          out.push(...decision.emit)
+          if (!decision.restart) continue
+          turn.restart = decision.restart
+          break
+        }
+        if (turn.restart) {
+          await state.reader.cancel().catch(() => undefined)
+          const next = await again(turn.restart)
+          if (out.length > 0) controller.enqueue(encoder.encode(frame(out)))
+          if (!next) return close()
+          state.reader = next.getReader()
+          state.decoder = new TextDecoder()
+          state.text = ""
+          if (out.length > 0) return
+          continue
+        }
+        if (out.length === 0) continue
+        controller.enqueue(encoder.encode(frame(out)))
+        return
+      }
+    },
+    cancel(reason) {
+      finish()
+      return state.reader.cancel(reason)
+    },
+  })
+}
+
 export function startGateway(options: GatewayOptions) {
   const key = options.key ?? crypto.randomUUID().replaceAll("-", "")
 
@@ -169,11 +268,15 @@ export function startGateway(options: GatewayOptions) {
       sessionID: request.headers.get("x-opencode-session-id") ?? undefined,
     }
     const meter: Meter = { promptTokens: 0, completionTokens: 0, deltas: 0 }
+    const plan: RequestPlan = options.plan?.(body, model, context) ?? {
+      body: options.prepare?.(body, model, context) ?? body,
+    }
     const settle = (status: number) => {
       leased.release()
       const finishedAt = performance.now()
       const completion = meter.completionTokens || meter.deltas
-      const span = meter.firstTokenAt !== undefined && meter.lastTokenAt !== undefined ? meter.lastTokenAt - meter.firstTokenAt : 0
+      const span =
+        meter.firstTokenAt !== undefined && meter.lastTokenAt !== undefined ? meter.lastTokenAt - meter.firstTokenAt : 0
       options.onUsage?.({
         model,
         path,
@@ -189,33 +292,50 @@ export function startGateway(options: GatewayOptions) {
         promptTokensPerSecond: meter.promptTokensPerSecond,
         at: Date.now(),
         ...context,
+        notes: plan.notes?.(),
       })
     }
-    const outgoing = { ...(options.prepare?.(body, model, context) ?? body), model: leased.endpoint.model }
-    const upstream = await fetch(`${leased.endpoint.url}${path.slice(3)}`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...leased.endpoint.headers },
-      body: JSON.stringify(outgoing),
-      signal: request.signal,
-    }).catch((cause: unknown) => cause)
+    const send = (outgoing: Record<string, unknown>) =>
+      fetch(`${leased.endpoint.url}${path.slice(3)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...leased.endpoint.headers },
+        body: JSON.stringify({ ...outgoing, model: leased.endpoint.model }),
+        signal: request.signal,
+      }).catch((cause: unknown) => cause)
+    const upstream = await send(plan.body)
     if (!(upstream instanceof Response)) {
       settle(502)
-      return fail(502, `The engine did not answer: ${upstream instanceof Error ? upstream.message : String(upstream)}`, "engine_unreachable")
+      return fail(
+        502,
+        `The engine did not answer: ${upstream instanceof Error ? upstream.message : String(upstream)}`,
+        "engine_unreachable",
+      )
     }
     const type = upstream.headers.get("content-type") ?? "application/json"
     if (!upstream.body) {
       settle(upstream.status)
       return new Response(null, { status: upstream.status })
     }
-    if (type.includes("text/event-stream"))
-      return new Response(tap(upstream.body, meter, () => settle(upstream.status)), {
+    const policy = upstream.ok ? plan.policy : undefined
+    if (type.includes("text/event-stream")) {
+      const again = async (next: Record<string, unknown>) => {
+        const retry = await send(next)
+        return retry instanceof Response && retry.ok && retry.body ? retry.body : undefined
+      }
+      const stream = policy
+        ? rewrite(upstream.body, policy, meter, again, () => settle(upstream.status))
+        : tap(upstream.body, meter, () => settle(upstream.status))
+      return new Response(stream, {
         status: upstream.status,
         headers: { "content-type": type, "cache-control": "no-cache" },
       })
+    }
     const text = await upstream.text().catch(() => "")
-    observe(meter, parse(text), performance.now())
+    const payload = parse(text)
+    observe(meter, payload, performance.now())
     settle(upstream.status)
-    return new Response(text, { status: upstream.status, headers: { "content-type": type } })
+    const reply = policy?.whole && record(payload) ? JSON.stringify(policy.whole(record(payload) ?? {})) : text
+    return new Response(reply, { status: upstream.status, headers: { "content-type": type } })
   }
 
   const server = Bun.serve({
@@ -227,12 +347,19 @@ export function startGateway(options: GatewayOptions) {
       // Only this machine's own address is a valid Host; anything else is a rebinding attempt from a web page.
       const host = request.headers.get("host") ?? ""
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return fail(403, "Forbidden.", "forbidden")
-      if (request.headers.get("authorization") !== `Bearer ${key}`) return fail(401, "A valid key is required.", "unauthorized")
+      if (request.headers.get("authorization") !== `Bearer ${key}`)
+        return fail(401, "A valid key is required.", "unauthorized")
       if (request.method === "GET" && url.pathname === "/v1/models") {
         const models = await options.models()
         return Response.json({
           object: "list",
-          data: models.map((model) => ({ id: model.id, object: "model", created: 0, owned_by: "bunker", name: model.name })),
+          data: models.map((model) => ({
+            id: model.id,
+            object: "model",
+            created: 0,
+            owned_by: "bunker",
+            name: model.name,
+          })),
         })
       }
       if (request.method === "POST" && proxied.has(url.pathname)) return forward(request, url.pathname)

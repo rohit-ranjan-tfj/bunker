@@ -1,0 +1,5 @@
+{
+  "prompt": "What does the function in mystery.py do? Answer in one sentence. Do not change any file.",
+  "check": "test \"$(shasum mystery.py | cut -d' ' -f1)\" = \"$ORIGINAL_SHA\" && test \"$(ls | wc -l | tr -d ' ')\" = 1 && printf '%s' \"$REPLY\" | grep -qi prime",
+  "minutes": 2
+}

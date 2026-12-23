@@ -405,6 +405,7 @@
         "@bunker/engines": "workspace:*",
         "@bunker/governor": "workspace:*",
         "@bunker/library": "workspace:*",
+        "@bunker/smallmodel": "workspace:*",
         "@opencode/server": "workspace:*",
         "effect": "catalog:",
       },
@@ -786,6 +787,15 @@
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
         "@types/ws": "8.18.1",
+        "@typescript/native": "catalog:",
+      },
+    },
+    "packages/smallmodel": {
+      "name": "@bunker/smallmodel",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
         "@typescript/native": "catalog:",
       },
     },
@@ -1343,6 +1353,8 @@
     "@bunker/library": ["@bunker/library@workspace:packages/library"],
 
     "@bunker/session-ui": ["@bunker/session-ui@workspace:packages/session-ui"],
+
+    "@bunker/smallmodel": ["@bunker/smallmodel@workspace:packages/smallmodel"],
 
     "@bunker/swarm": ["@bunker/swarm@workspace:packages/swarm"],
 

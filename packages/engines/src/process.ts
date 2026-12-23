@@ -17,7 +17,9 @@ export function launch(input: {
   readonly env?: Readonly<Record<string, string | undefined>>
   readonly cwd?: string
 }): Managed {
-  void appendFile(input.logPath, `\n--- ${new Date().toISOString()} ${input.command.join(" ")}\n`).catch(() => undefined)
+  void appendFile(input.logPath, `\n--- ${new Date().toISOString()} ${input.command.join(" ")}\n`).catch(
+    () => undefined,
+  )
   const log = Bun.file(input.logPath)
   const child = Bun.spawn([...input.command], {
     cwd: input.cwd,

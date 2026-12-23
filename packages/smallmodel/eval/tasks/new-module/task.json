@@ -1,0 +1,5 @@
+{
+  "prompt": "Create slugify.py so that the tests in test_slugify.py pass. Read README.md for what it should do. Run the tests.",
+  "check": "python3 -m unittest -q && test -f slugify.py",
+  "minutes": 4
+}

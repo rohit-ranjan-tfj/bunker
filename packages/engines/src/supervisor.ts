@@ -65,7 +65,10 @@ export class EngineError extends Error {
 }
 
 const sameShape = (a: RunShape, b: RunShape) =>
-  a.contextTokens === b.contextTokens && a.slots === b.slots && a.cacheBits === b.cacheBits && !!a.pinWeights === !!b.pinWeights
+  a.contextTokens === b.contextTokens &&
+  a.slots === b.slots &&
+  a.cacheBits === b.cacheBits &&
+  !!a.pinWeights === !!b.pinWeights
 
 export function createSupervisor(options: SupervisorOptions) {
   const now = options.now ?? Date.now

@@ -1,0 +1,9 @@
+{
+  "name": "uploader",
+  "retries": 2,
+  "endpoints": {
+    "primary": "https://a.example.test",
+    "backup": "https://b.example.test"
+  },
+  "verbose": false
+}

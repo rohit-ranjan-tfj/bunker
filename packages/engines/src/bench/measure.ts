@@ -20,6 +20,10 @@ export interface BenchOptions {
   /** Approximate size of the long prompt, in tokens, used to measure prompt processing. */
   readonly longPromptTokens: number
   readonly sampleIntervalMs: number
+  /** Called before each step with its number, the count of steps and what it measures. */
+  readonly onProgress?: (step: number, steps: number, label: string) => void
+  /** Stops the run: requests in flight are dropped and the report covers what finished. */
+  readonly signal?: AbortSignal
 }
 
 export interface StreamResult {
@@ -116,7 +120,10 @@ export async function sampleMemory(): Promise<MemorySample> {
   const pages = (name: string) => Number(new RegExp(`${name}:\\s+(\\d+)`).exec(vm)?.[1] ?? 0)
   // "Used" as Activity Monitor shows it: app memory + wired + compressed.
   const used =
-    (pages("Pages active") + pages("Pages wired down") + pages("Pages occupied by compressor") - pages("Pages purgeable")) *
+    (pages("Pages active") +
+      pages("Pages wired down") +
+      pages("Pages occupied by compressor") -
+      pages("Pages purgeable")) *
     pageSize
   const swapUsedMB = Number(/used = ([\d.]+)M/.exec(swap)?.[1] ?? 0)
   const level = pressure.trim()
@@ -132,7 +139,7 @@ function round(value: number, digits: number) {
   return Math.round(value * factor) / factor
 }
 
-async function streamOnce(target: BenchTarget, prompt: string, maxTokens: number): Promise<StreamResult> {
+async function streamOnce(target: BenchTarget, prompt: string, maxTokens: number, signal?: AbortSignal): Promise<StreamResult> {
   const started = performance.now()
   const failed = (error: string): StreamResult => ({
     ok: false,
@@ -158,6 +165,7 @@ async function streamOnce(target: BenchTarget, prompt: string, maxTokens: number
       stream_options: { include_usage: true },
       ...target.extraBody,
     }),
+    signal,
   }).catch((cause: unknown) => cause)
   if (!(response instanceof Response)) return failed(String(response))
   if (!response.ok || !response.body) return failed(`HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`)
@@ -170,7 +178,7 @@ async function streamOnce(target: BenchTarget, prompt: string, maxTokens: number
   let promptTokens = 0
   let completionTokens = 0
   for (;;) {
-    const { done, value } = await reader.read()
+    const { done, value } = await reader.read().catch(() => ({ done: true as const, value: undefined }))
     if (done) break
     buffer += decoder.decode(value, { stream: true })
     const lines = buffer.split("\n")
@@ -251,16 +259,22 @@ export async function runBench(target: BenchTarget, overrides: Partial<BenchOpti
   const memoryGB = round(Number((await sh(["sysctl", "-n", "hw.memsize"])).trim()) / 1024 ** 3, 0)
   const chip = (await sh(["sysctl", "-n", "machdep.cpu.brand_string"])).trim()
 
+  const steps = options.concurrency.length + 2
   // One short request first so model load time is not charged to the first level.
-  await streamOnce(target, "Say ready.", 8)
+  options.onProgress?.(1, steps, "Loading the model")
+  await streamOnce(target, "Say ready.", 8, options.signal)
   const baseline = await sampleMemory()
 
   const levels: Array<LevelResult> = []
-  for (const concurrency of options.concurrency) {
+  for (const [index, concurrency] of options.concurrency.entries()) {
+    if (options.signal?.aborted) break
+    options.onProgress?.(index + 2, steps, concurrency === 1 ? "One request" : `${concurrency} requests at once`)
     const began = performance.now()
     const sampled = await withSampling(options.sampleIntervalMs, () =>
       Promise.all(
-        Array.from({ length: concurrency }, (_, index) => streamOnce(target, shortPrompt(index), options.maxTokens)),
+        Array.from({ length: concurrency }, (_, index) =>
+          streamOnce(target, shortPrompt(index), options.maxTokens, options.signal),
+        ),
       ),
     )
     const wallMs = performance.now() - began
@@ -271,14 +285,20 @@ export async function runBench(target: BenchTarget, overrides: Partial<BenchOpti
       streams: sampled.value,
       meanTtftMs: round(mean(good.map((stream) => stream.ttftMs)), 0),
       meanStreamTokensPerSecond: round(mean(good.map((stream) => stream.genTokensPerSecond)), 1),
-      aggregateTokensPerSecond: round(good.reduce((sum, stream) => sum + stream.completionTokens, 0) / (wallMs / 1000), 1),
+      aggregateTokensPerSecond: round(
+        good.reduce((sum, stream) => sum + stream.completionTokens, 0) / (wallMs / 1000),
+        1,
+      ),
       failures: sampled.value.length - good.length,
       peakUsedGB: sampled.peakUsedGB,
       peakSwapGB: sampled.peakSwapGB,
     })
   }
 
-  const long = await streamOnce(target, longPrompt(options.longPromptTokens), 24)
+  options.onProgress?.(steps, steps, "Reading a long document")
+  const long = options.signal?.aborted
+    ? await Promise.resolve<StreamResult>({ ok: false, error: "stopped", ttftMs: 0, totalMs: 0, promptTokens: 0, completionTokens: 0, genTokensPerSecond: 0 })
+    : await streamOnce(target, longPrompt(options.longPromptTokens), 24, options.signal)
   return {
     target,
     startedAt,

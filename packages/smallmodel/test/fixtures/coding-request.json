@@ -1,0 +1,422 @@
+{
+  "model": "mlx/mlx-community/Qwen3.5-4B-MLX-4bit",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are Bunker, a coding assistant running on the user's own Mac, working in the project folder the user chose. Nothing leaves the machine.\n\nYou have tools to list, search, read, edit and create files, and to run commands. Call them directly, one step at a time.\n\nRules:\n- Read a file before you change it. Never guess what a file contains.\n- Make the smallest change that does what was asked, in the style the file already uses.\n- Change an existing file with the edit tool, quoting enough of the old text to match exactly once. Use write only for a new file.\n- After a change, run the project's tests or the command the user gave, read the output, and fix what failed.\n- If the same step fails three times, stop and say what is blocking you.\n\nWhen you finish, say in a few plain sentences what you changed and how you checked it.\n# Your Model\n- Name: Qwen3.5 4B (4bit)\n- Provider ID: bunker\n- Model ID: mlx/mlx-community/Qwen3.5-4B-MLX-4bit\nProject references provide additional directories that can be accessed when relevant.\n<available_references>\n  <reference>\n    <name>files</name>\n    <path>/Users/me/Bunker/state/data/opencode/files</path>\n    <description>Your personal workspace for helping this user across all projects and sessions. It persists between conversations and nothing in it is loaded automatically, so look here before asking the user something they may have told you before, and before redoing work.\n- /Users/me/Bunker/state/data/opencode/files/memory: what you know about the user and want to remember: preferences, people, accounts, decisions, corrections they gave you. Notes that only apply to one project go in a folder per project, /Users/me/Bunker/state/data/opencode/files/memory/projects/<name>, named after the project. Rules every contributor should follow belong in the project's own AGENTS.md instead.\n- /Users/me/Bunker/state/data/opencode/files/docs: documents you write or manage for the user.\n- /Users/me/Bunker/state/data/opencode/files/scripts: reusable scripts you build for recurring tasks.\n- /Users/me/Bunker/state/config/opencode/skills: skills you write for the user's recurring workflows, one per /Users/me/Bunker/state/config/opencode/skills/<name>/SKILL.md in the standard SKILL.md format. They load automatically as available skills across sessions.\nRead, write, reorganize and delete anything in it whenever it helps. Keep files small and well named so grep finds them. Don't use it for throwaway scratch work.</description>\n  </reference>\n</available_references>\n\nToday's date: Wed Dec 23 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /Users/me/Bunker/files/code/sample-app\n  Workspace root folder: /Users/me/Bunker/files/code/sample-app\n  Is directory a git repo: no\n  Platform: darwin\n</env>\n\nPrefer /private/var/folders/xx/T/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access."
+    },
+    {
+      "role": "user",
+      "content": "Run the tests with python3 -m unittest -q, fix the bugs in calc.py so they all pass, then run them again."
+    },
+    {
+      "role": "assistant",
+      "content": "\n\n",
+      "tool_calls": [
+        {
+          "id": "call_a212220f",
+          "type": "function",
+          "function": {
+            "name": "shell",
+            "arguments": "{\"command\":\"python3 -m unittest -q\",\"workdir\":\"/Users/me/Bunker/files/code/sample-app\"}"
+          }
+        }
+      ],
+      "reasoning_content": "The user wants me to:\n1. Run the tests with `python3 -m unittest -q`\n2. Fix the bugs in `calc.py` so they all pass\n3. Run the tests again to verify\n\nLet me start by running the tests to see what fails.\n"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_a212220f",
+      "content": "======================================================================\nERROR: test_average_empty (test_calc.CalcTest)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/me/Bunker/files/code/sample-app/test_calc.py\", line 14, in test_average_empty\n    self.assertEqual(average([]), 0)\n  File \"/Users/me/Bunker/files/code/sample-app/calc.py\", line 10, in average\n    return sum(values) / len(values)\nZeroDivisionError: division by zero\n\n======================================================================\nFAIL: test_percent (test_calc.CalcTest)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/me/Bunker/files/code/sample-app/test_calc.py\", line 17, in test_percent\n    self.assertEqual(percent(1, 4), 25.0)\nAssertionError: 2.5 != 25.0\n\n----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nFAILED (failures=1, errors=1)\n\nExit code: 1"
+    },
+    {
+      "role": "assistant",
+      "content": "\n\n",
+      "tool_calls": [
+        {
+          "id": "call_a65c0b3f",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"path\":\"/Users/me/Bunker/files/code/sample-app/calc.py\"}"
+          }
+        }
+      ],
+      "reasoning_content": "I can see two issues:\n\n1. `test_average_empty` - There's a ZeroDivisionError when dividing by zero when the list is empty\n2. `test_percent` - The percent calculation is returning 2.5 instead of 25.0 for percent(1, 4)\n\nLet me read the calc.py file to see the current implementation and fix these bugs.\n"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_a65c0b3f",
+      "content": "Read file /Users/me/Bunker/files/code/sample-app/calc.py, lines 1-15\n1: \"\"\"A tiny calculator module.\"\"\"\n2: \n3: \n4: def add(a, b):\n5:     return a + b\n6: \n7: \n8: def average(values):\n9:     \"\"\"Return the mean of a list of numbers, or 0 for an empty list.\"\"\"\n10:     return sum(values) / len(values)\n11: \n12: \n13: def percent(part, whole):\n14:     \"\"\"Return what percent `part` is of `whole`, rounded to one decimal.\"\"\"\n15:     return round(part / whole * 10, 1)"
+    },
+    {
+      "role": "assistant",
+      "content": "\n\nI found the bugs. Let me fix both issues:\n\n1. **Line 10**: The `average` function doesn't handle empty lists, causing a ZeroDivisionError. Need to add a check for empty list.\n2. **Line 15**: The `percent` function multiplies by 10 instead of 100, giving wrong results.\n\n",
+      "tool_calls": [
+        {
+          "id": "call_ff04b155",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"path\":\"/Users/me/Bunker/files/code/sample-app/calc.py\",\"oldString\":\"def average(values):\\n    \\\"\\\"\\\"Return the mean of a list of numbers, or 0 for an empty list.\\\"\\\"\\\"\\n    return sum(values) / len(values)\",\"newString\":\"def average(values):\\n    \\\"\\\"\\\"Return the mean of a list of numbers, or 0 for an empty list.\\\"\\\"\\\"\\n    if not values:\\n        return 0\\n    return sum(values) / len(values)\"}"
+          }
+        }
+      ],
+      "reasoning_content": "Now I understand the bugs:\n\n1. **test_average_empty**: Line 10 - `sum(values) / len(values)` causes a ZeroDivisionError when `values` is empty. The docstring says it should return 0 for an empty list.\n\n2. **test_percent**: Line 15 - `round(part / whole * 10, 1)` is returning 2.5 for percent(1, 4), but should return 25.0. The issue is that the formula should be `part / whole * 100` (not * 10) to get the percentage. Let me verify: 1/4 * 100 = 25, which is correct. But 1/4 * 10 = 2.5, which is wrong.\n\nI'll fix both bugs:\n1. Add a check for empty list in average() to return 0\n2. Change * 10 to * 100 in percent()\n"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_ff04b155",
+      "content": "Edited calc.py (1 replacement)"
+    },
+    {
+      "role": "assistant",
+      "content": "\n\n",
+      "tool_calls": [
+        {
+          "id": "call_5a124244",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"path\":\"/Users/me/Bunker/files/code/sample-app/calc.py\",\"oldString\":\"def percent(part, whole):\\n    \\\"\\\"\\\"Return what percent `part` is of `whole`, rounded to one decimal.\\\"\\\"\\\"\\n    return round(part / whole * 10, 1)\",\"newString\":\"def percent(part, whole):\\n    \\\"\\\"\\\"Return what percent `part` is of `whole`, rounded to one decimal.\\\"\\\"\\\"\\n    return round(part / whole * 100, 1)\"}"
+          }
+        }
+      ],
+      "reasoning_content": "Good, the first bug is fixed. Now I need to fix the second bug in the percent function.\n"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_5a124244",
+      "content": "Edited calc.py (1 replacement)"
+    },
+    {
+      "role": "assistant",
+      "content": "\n\nNow let me run the tests again to verify all pass:\n\n",
+      "tool_calls": [
+        {
+          "id": "call_c0a90a80",
+          "type": "function",
+          "function": {
+            "name": "shell",
+            "arguments": "{\"command\":\"python3 -m unittest -q\",\"workdir\":\"/Users/me/Bunker/files/code/sample-app\"}"
+          }
+        }
+      ],
+      "reasoning_content": "Both fixes are applied. Now let me run the tests again to verify they all pass.\n"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_c0a90a80",
+      "content": "----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nOK\n"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "edit",
+        "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "File to edit"
+            },
+            "oldString": {
+              "type": "string",
+              "description": "Exact text to find and replace"
+            },
+            "newString": {
+              "type": "string",
+              "description": "Text to replace oldString with (must differ from oldString)"
+            },
+            "replaceAll": {
+              "type": "boolean",
+              "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+            }
+          },
+          "required": ["path", "oldString", "newString"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "glob",
+        "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "description": "Glob pattern to match files against"
+            },
+            "path": {
+              "type": "string",
+              "description": "Directory to search. Defaults to the current working directory."
+            },
+            "hidden": {
+              "type": "boolean",
+              "description": "Include hidden files and directories (default: false)."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Maximum number of matching files to return (default: 100)"
+            }
+          },
+          "required": ["pattern"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "grep",
+        "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Regular expression or literal text to match in file contents."
+            },
+            "path": {
+              "type": "string",
+              "description": "File or directory to search. Defaults to the current working directory."
+            },
+            "include": {
+              "type": "string",
+              "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+            },
+            "literal": {
+              "type": "boolean",
+              "description": "Treat `pattern` as exact text instead of a regular expression (default: false). When true, alternation (`|`) and other regex operators are matched literally; omit `literal` for regex searches."
+            },
+            "caseSensitive": {
+              "type": "boolean",
+              "description": "Use case-sensitive matching (default: true)."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Maximum number of matching lines to return (default: 100)"
+            }
+          },
+          "required": ["pattern"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "opencode_worktree_remove",
+        "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "directory": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Absolute path of the worktree to remove."
+            },
+            "force": {
+              "type": "boolean",
+              "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+            }
+          },
+          "required": ["directory"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "question",
+        "description": "Use this tool when you need to ask the user questions during execution. This allows you to:\n1. Gather user preferences or requirements\n2. Clarify ambiguous instructions\n3. Get decisions on implementation choices as you work\n4. Offer choices to the user about what direction to take.\n\nUsage notes:\n- A \"Type your own answer\" option is added automatically; don't include a separate option for free form answers\n- Set `multiple: true` to allow selecting more than one option\n- If you recommend a specific option, make that the first option in the list and add \"(Recommended)\" at the end of the label",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "questions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Complete question"
+                  },
+                  "header": {
+                    "type": "string",
+                    "description": "Very short label (max 30 chars)"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "description": "Display text (1-5 words, concise)"
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Explanation of choice"
+                        }
+                      },
+                      "required": ["label", "description"],
+                      "additionalProperties": false
+                    },
+                    "description": "Available choices"
+                  },
+                  "multiple": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["question", "header", "options"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "description": "Questions to ask"
+            }
+          },
+          "required": ["questions"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "read",
+        "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "File or directory to read"
+            },
+            "offset": {
+              "type": "integer",
+              "description": "The line or directory entry to start reading from (1-based)"
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+            }
+          },
+          "required": ["path"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "shell",
+        "description": "Execute a shell command and return its output. Commands run on macOS using zsh. Quote file paths containing spaces or special characters. Prefer dedicated tools over shell commands when possible. When output is large, the full result is saved to a file and a truncated preview is returned. Rely on automatic truncation unless filtering the output is more useful. Commands still running after their timeout move to the background. Background commands return immediately, and you will be notified when they complete. Before your final message, stop any background process you started that nobody needs after you finish. The current session ID is available in the OPENCODE_SESSION_ID environment variable.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "Shell command string to execute"
+            },
+            "workdir": {
+              "type": "string",
+              "description": "Working directory to execute the command in. Defaults to the current working directory. When possible, avoid changing directories in the command and set the working directory here instead."
+            },
+            "timeout": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Optional timeout in milliseconds. The foreground wait defaults to 120000 and is capped at 600000 (10 minutes). After that, the command moves to the background and you will be notified when it finishes. With background: true, an explicit timeout stops the command."
+            },
+            "background": {
+              "type": "boolean",
+              "description": "Run the command in the background and return immediately (useful for dev servers and long-running builds). You do not need to use '&' at the end of the command when using this parameter. You will be notified when it completes. DO NOT poll for completion."
+            },
+            "persistent": {
+              "type": "boolean",
+              "description": "Set persistent: true only when someone will use the process after you finish your task; a process started only to help you complete the task is not persistent."
+            }
+          },
+          "required": ["command"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "webfetch",
+        "description": "Fetch content from an HTTP or HTTPS URL and return it as text, markdown, or HTML. Markdown is the default.\n\nUse a more targeted tool when one is available. This tool is read-only. Large text results may be replaced with a preview while the complete output is retained in managed storage.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "The HTTP or HTTPS URL to fetch content from"
+            },
+            "format": {
+              "type": "string",
+              "enum": ["text", "markdown", "html"],
+              "description": "The format to return the content in. Defaults to markdown."
+            },
+            "timeout": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 120,
+              "description": "Optional timeout in seconds (maximum: 120)"
+            }
+          },
+          "required": ["url"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "write",
+        "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Path to the file to write to"
+            },
+            "content": {
+              "type": "string",
+              "description": "Content to write to the file"
+            }
+          },
+          "required": ["path", "content"],
+          "additionalProperties": false
+        },
+        "strict": false
+      }
+    }
+  ],
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "max_completion_tokens": 8192
+}
