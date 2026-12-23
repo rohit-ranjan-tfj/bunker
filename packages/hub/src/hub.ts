@@ -20,6 +20,7 @@ import { createFiles } from "./files"
 import { createImagesRoutes } from "./images"
 import { createLibrary } from "./library"
 import { createPreviews } from "./preview"
+import { createPersonal, type Merger, type Trainer } from "./personal"
 import { createPrivacy } from "./privacy"
 import { createReference } from "./reference"
 import { createBrowserRoutes } from "./browser"
@@ -49,6 +50,8 @@ export type HubOptions = {
   readonly home?: string
   /** Free disk that downloads and generated files never eat into. */
   readonly reserveBytes?: number
+  /** Stand-ins for the training steps, for tests. */
+  readonly personal?: { readonly train?: Trainer; readonly merge?: Merger }
   /** How often live system readings are published while someone is listening. */
   readonly sampleEveryMs?: number
   /** Add the scripted fake engine. Also switched on by BUNKER_FAKE_ENGINE=1. */
@@ -375,6 +378,22 @@ export async function createHub(options: HubOptions = {}) {
   }
   holder.changed = modelsChanged
   holder.forget = benchmarks.forget
+  const personal = createPersonal({
+    home,
+    db,
+    router,
+    emit: events.emit,
+    // Only models that run in memory on the MLX engine can be taught here.
+    bases: async () =>
+      (await models.list())
+        .filter((model) => model.role === "chat" && model.engine === "omlx" && model.format === "mlx")
+        .map((model) => ({ id: model.id, name: model.name, path: model.path, bytes: model.bytes })),
+    complete: createComplete({ gateway: engines.gateway }),
+    claim: (label, work) => engines.supervisor.claim(label, work),
+    room: async () => (await disk(home.models)).freeBytes - reserveBytes,
+    installed: modelsChanged,
+    ...options.personal,
+  })
 
   router.get("/models", () => models.list())
   router.put("/models/settings", async ({ body }) => {
@@ -429,6 +448,7 @@ export async function createHub(options: HubOptions = {}) {
       automations.close()
       arena.close()
       knowledge.close()
+      await personal.close()
       await reference.close()
       await tools.close()
       await browser.close()

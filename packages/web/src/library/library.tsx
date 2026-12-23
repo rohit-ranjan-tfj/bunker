@@ -8,6 +8,7 @@ import { FitBadge } from "@/session/model-picker"
 import { Icon } from "@/shell/icons"
 import { Discover } from "./discover"
 import { DownloadList } from "./downloads"
+import { VoiceSection } from "./voice"
 
 const contextSteps = [4096, 8192, 16384, 32768, 65536, 131072, 262144]
 
@@ -147,6 +148,7 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
                 </For>
               </div>
             </section>
+            <VoiceSection />
           </Show>
         </div>
       </div>

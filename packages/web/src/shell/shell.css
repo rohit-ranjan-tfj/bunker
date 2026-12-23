@@ -2203,6 +2203,64 @@
     font-weight: 500;
   }
 
+  /* Your voice */
+
+  .bk-voice {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .bk-voice-folder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .bk-voice-folder .bk-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bk-voice-job {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--v2-background-bg-layer-01);
+    box-shadow: inset 0 0 0 1px var(--v2-border-border-muted);
+    font-size: 13px;
+  }
+
+  .bk-voice-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .bk-voice-line span {
+    color: var(--v2-text-text-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bk-voice-job p {
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  .bk-voice-error {
+    color: var(--v2-text-text-critical, #c0392b);
+    overflow-wrap: anywhere;
+  }
+
   /* Backup */
 
   .bk-setting-lead {

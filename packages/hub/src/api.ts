@@ -481,6 +481,7 @@ export type HubEvent =
   | { readonly type: "arena.updated"; readonly id: string }
   | { readonly type: "knowledge.updated" }
   | { readonly type: "reference.updated" }
+  | { readonly type: "personal.updated" }
   | { readonly type: "inbox.updated"; readonly unread: number; readonly arrived?: InboxItem }
   | { readonly type: "engines.updated"; readonly state: SupervisorState }
   | { readonly type: "engines.usage"; readonly usage: Usage }
@@ -720,3 +721,37 @@ export type ReferenceFile = {
 export type ReferenceInfo = { readonly folder: string; readonly files: readonly ReferenceFile[] }
 export type ReferenceHit = { readonly title: string; readonly file: string; readonly path: string }
 export type ReferenceArticle = ReferenceHit & { readonly text: string }
+
+/** One attempt at teaching a model the user's writing. */
+export type PersonalJob = {
+  readonly id: string
+  readonly name: string
+  /** The model being taught. */
+  readonly base: string
+  readonly folder: string
+  readonly stage: "reading" | "answers" | "training" | "saving" | "done" | "failed" | "stopped"
+  /** Examples in all: passages of the user's writing plus ordinary answers. */
+  readonly examples?: number
+  readonly step?: number
+  readonly steps?: number
+  /** How far off the model's guesses are on the examples it trains on; falls as it learns. */
+  readonly loss?: number
+  /** The same on examples held back from training. */
+  readonly check?: number
+  readonly error?: string
+  readonly started: number
+  readonly finished?: number
+  /** The new model's id, once made. */
+  readonly model?: string
+}
+
+export type PersonalInfo = {
+  /** The training tools are installed. */
+  readonly ready: boolean
+  readonly bases: readonly { readonly id: string; readonly name: string; readonly bytes: number }[]
+  readonly job?: PersonalJob
+  /** The fewest passages a folder must have. */
+  readonly fewest: number
+  /** The words that ask the taught model for the user's voice. */
+  readonly ask: string
+}

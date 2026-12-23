@@ -1,0 +1,105 @@
+# Bunker
+
+A private AI workspace that runs on this Mac and nowhere else. Chat, work on files, write code, make pictures, drive a browser, run several agents at once, schedule tasks, search your own documents: all with models stored on this disk. With the offline lock on, nothing leaves the machine.
+
+Bunker is a fork of [OpenCode](https://github.com/anomalyco/opencode) (MIT, tag `v2.6.7`). The harness, server and protocol are OpenCode's; the web app, the model engines, the library, and everything listed under "Panes" below are Bunker's own packages in the same repository.
+
+## Start and stop
+
+```bash
+bin/bunker start      # start the server in the background
+bin/bunker open       # open the app in your browser, signed in
+bin/bunker status
+bin/bunker stop
+bin/bunker restart
+bin/bunker logs
+bin/bunker build      # rebuild the web app after changing its code
+```
+
+The app is at `http://127.0.0.1:4096`. It only answers this Mac unless you switch on "Other devices" in Settings.
+
+Bunker does not start at login. Add `bin/bunker start` to your login items if you want that.
+
+## Panes
+
+| Pane | What it is for |
+| --- | --- |
+| Chat | Conversation. No access to your files. Can search the web and make pictures if you allow it. |
+| Work | An agent in a folder you choose: reads and writes documents, analyses spreadsheets, uses the browser. |
+| Code | The same for source code: edits with diffs, a terminal, approvals, checkpoints you can go back to. |
+| Images | Make and edit pictures (FLUX), with a gallery. |
+| Swarms | Several small agents on one job: vote, map and combine, draft and critique, research. |
+| Arena | One question to several models, side by side. |
+| Browser | An agent drives its own Chromium. You watch, and can take over. |
+| Knowledge | Folders and old ChatGPT or Claude conversations made searchable; memories; the offline reference library. |
+| Automations | Reminders and scheduled tasks. "Send later" in any new conversation queues work for the night. |
+| Inbox | Results of scheduled work, and reminders that fired. |
+| Maintain | An agent that looks after Bunker itself: finds and installs models, makes small changes to this code. |
+| Models | Search, download with every quantisation and its real size, delete, speed settings, benchmarks, "Your voice". |
+| Settings | Appearance, privacy, other devices, sign-in, backup, notifications, voice, usage. |
+
+## Models and memory
+
+This Mac has 16 GB. About 12 GB of that can hold a model, and one large model is loaded at a time; Bunker swaps them as you move between panes. Each model in the library carries a label:
+
+- **Fits**, **Tight**: runs in memory.
+- **Runs from SSD**: larger than memory. Works for mixture-of-experts models, slowly.
+- **Overnight**: far larger than memory. For "Send later" only.
+
+Two engines run the models, as separate programs Bunker starts and stops: omlx for MLX models, llama.cpp for GGUF. Pictures use mflux. All three live in `~/Bunker/tools`.
+
+## Where everything is
+
+```
+~/Bunker/
+  models/      weights (the large part)
+  db/          Bunker's databases: settings, schedules, knowledge index, usage
+  files/       what agents make: chat, work, code, images, imports
+  reference/   offline reference files (.zim) you put here
+  state/       the server's own state, including conversations and the password
+  tools/       engines and their Python environments
+  logs/
+  backups/     default place for backups
+```
+
+Set `BUNKER_HOME` to use another folder, and `BUNKER_PORT` for another port. A second Bunker with its own folder and port can run beside the first.
+
+## Privacy
+
+- **Offline lock** (Settings): blocks model search and downloads, web tools for agents, and the browser pane.
+- **Internet for agents**: off, ask every time, search freely but ask before opening a page (default), or free.
+- **Confined commands**: commands an agent runs can write only inside the conversation's folder and temporary folders, and cannot read Bunker's keys. Uses the macOS sandbox.
+- Bunker makes no calls of its own except to Hugging Face when you search or download models.
+
+## Backup, lock, other devices
+
+- **Backup** (Settings, or `bin/bunker backup [folder]`): one encrypted file with conversations, memories, the knowledge index, settings, schedules and files. Not models, tools or the reference folder. The passphrase is not stored; without it the file cannot be opened. `bin/bunker restore <file>` puts one back with Bunker stopped, and moves what was there into a `before-restore-…` folder.
+- **Lock** (Settings, Sign-in): signs a browser out. Setting a password of your own signs out every browser and device.
+- **Other devices** (Settings): lets a phone on the same Wi-Fi open Bunker, paired by scanning a code. The connection is not encrypted; use it on a network you trust.
+
+## A new Mac
+
+```bash
+brew install bun llama.cpp uv
+bun install
+bin/bunker setup all      # engines, speech, pictures, the agents' browser, data analysis
+bin/bunker build
+bin/bunker start
+```
+
+`bin/bunker setup check` shows what is installed. Models are downloaded from the Models pane. To bring your data across, make a backup on the old Mac and restore it on the new one.
+
+## Working on the code
+
+- New code is in `packages/web`, `hub`, `engines`, `governor`, `library`, `swarm`, `browser`, `smallmodel`, `images`, `knowledge`, `kit`, `session-ui`, `compat`.
+- Every change to an upstream file is listed in `docs/PATCHES.md`, so upstream releases can still be merged.
+- Checks run per package: `bun run typecheck` and `bun test` inside the package (`bun test src` in `packages/web`).
+- Why things are the way they are: `docs/DECISIONS.md`. What was built when, and what was checked: `docs/BUILD_LOG.md`.
+- The Maintain pane can make small changes for you; it runs the checks and asks before it edits.
+
+## What to expect
+
+- Small models make mistakes. A 4B model answers quickly and is good for chat, summaries and simple tool use. Coding agents on models this size fail often; the 9B does better and is slower.
+- Browser agents are slow and sometimes click the wrong thing. They ask before submitting a form or downloading.
+- A swarm of small agents is a way to get breadth, not depth.
+- The Mac has no fan. Long jobs slow down as it warms.
