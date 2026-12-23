@@ -240,6 +240,16 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
               icon: "folder",
               run: () => updateBench({ open: true, tab: "files" }),
             } satisfies Command,
+            ...(pane() === "code"
+              ? [
+                  {
+                    name: "terminal",
+                    description: "Open a shell in this folder",
+                    icon: "terminal",
+                    run: () => updateBench({ open: true, tab: "terminal" }),
+                  } satisfies Command,
+                ]
+              : []),
           ]
         : []),
       ...(inFolder && !id
@@ -422,6 +432,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
             busy={busy()}
             lastRequestID={turns().at(-1)?.id}
             tab={bench().tab}
+            terminal={pane() === "code"}
             onTab={(tab) => updateBench({ tab })}
             onClose={() => updateBench({ open: false })}
             onCount={setChanged}
