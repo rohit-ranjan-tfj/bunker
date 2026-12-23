@@ -9,6 +9,7 @@ import { createSupervisor } from "@bunker/engines/supervisor"
 import { existsSync } from "node:fs"
 import { chmod, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { bunkerAgents } from "./agents"
 import type { EngineSettings, EnginesInfo, HubEvent, LocalModel } from "./api"
 import type { Db } from "./db"
 import type { Home } from "./home"
@@ -71,11 +72,23 @@ export function createEngines(options: EnginesOptions) {
       (await options.models.list())
         .filter((model) => model.engine !== "none" && model.engine !== "mflux")
         .map((model) => ({ id: model.id, name: model.name, context: model.shape.contextTokens })),
-    prepare(body, model) {
-      // The per-model thinking switch wins unless the caller already chose for this request.
-      const choice = thinking.get(model)
+    prepare(body, model, context) {
+      // BUNKER_DUMP_REQUESTS=1 keeps every request body under logs/requests, to see what the harness sends.
+      if (process.env.BUNKER_DUMP_REQUESTS === "1")
+        void Bun.write(
+          path.join(options.home.logs, "requests", `${Date.now()}-${context.kind ?? "direct"}.json`),
+          JSON.stringify(body, null, 1),
+        )
       const existing = body.chat_template_kwargs
       const kwargs = existing && typeof existing === "object" ? (existing as Record<string, unknown>) : {}
+      // Helper requests write a few words. Thinking first only makes the user wait, and a title with no
+      // token limit can run for minutes on a small model.
+      if (context.kind === "title")
+        return { ...body, max_tokens: 40, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
+      if (context.kind === "compaction" || context.agent === "summary")
+        return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
+      // The per-model thinking switch wins unless the caller already chose for this request.
+      const choice = thinking.get(model)
       if (choice === undefined || "enable_thinking" in kwargs) return body
       return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: choice } }
     },
@@ -102,8 +115,6 @@ export function createEngines(options: EnginesOptions) {
     await Promise.all(models.map((model) => thinkingFor(model.id)))
     const preferred = settings.get().defaultModel
     const first = models.find((model) => model.id === preferred) ?? models.toSorted((a, b) => b.bytes - a.bytes).find((model) => model.plan.fit === "fits") ?? models[0]
-    // Helper agents write a few words; thinking first only makes the user wait.
-    const quick = { request: { body: { chat_template_kwargs: { enable_thinking: false } } } }
     return {
       $schema: "https://opencode.ai/config.json",
       update: "disable",
@@ -134,7 +145,8 @@ export function createEngines(options: EnginesOptions) {
         },
       },
       ...(first ? { model: `${providerID}/${first.id}` } : {}),
-      agents: { title: quick, summary: quick, compaction: quick },
+      default_agent: "chat",
+      agents: bunkerAgents(),
     }
   }
 

@@ -73,6 +73,8 @@ export type EnginesInfo = {
 export type Status = {
   readonly version: string
   readonly home: string
+  /** Folders sessions run in: Chat's own folder, and Work's default. */
+  readonly folders: { readonly chat: string; readonly work: string }
   readonly system: SystemFacts
   readonly sample: SystemSample
   readonly disk: DiskUsage

@@ -15,6 +15,10 @@ export function resolveHome(root = process.env.BUNKER_HOME ?? path.join(os.homed
     db: path.join(root, "db"),
     /** Generated images, attachments, exports. */
     files: path.join(root, "files"),
+    /** Where Chat sessions live. Kept empty of project files, so a chat carries no project instructions. */
+    chat: path.join(root, "files", "chat"),
+    /** The default folder for Work sessions until the user picks one. */
+    work: path.join(root, "files", "work"),
     logs: path.join(root, "logs"),
     /** The server's state and the files Bunker generates for it. */
     state: path.join(root, "state"),

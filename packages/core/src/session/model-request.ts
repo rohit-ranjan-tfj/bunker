@@ -644,6 +644,9 @@ export const layer = Layer.effect(
           "User-Agent": App.useragent(app),
           "x-opencode-project": projectID,
           "x-opencode-client": app.name,
+          // Bunker: the local gateway tunes helper requests (titles, summaries) by kind and agent.
+          "x-bunker-request-kind": scope.kind,
+          "x-bunker-agent": scope.agent,
         },
       })
       const request = {

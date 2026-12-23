@@ -49,6 +49,7 @@ export async function createHub(options: HubOptions = {}) {
     return {
       version,
       home: home.root,
+      folders: { chat: home.chat, work: home.work },
       system,
       sample: reading,
       disk: usage,

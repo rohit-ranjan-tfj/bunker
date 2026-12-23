@@ -31,13 +31,24 @@ export type Usage = {
   /** Prompt processing speed, when the engine reports it. */
   readonly promptTokensPerSecond?: number
   readonly at: number
+  readonly kind?: string
+  readonly agent?: string
+  readonly sessionID?: string
+}
+
+/** What the caller said about a request, from its headers. */
+export type RequestContext = {
+  /** `primary`, `title`, `compaction`, `generate`, or nothing when the caller is not the harness. */
+  readonly kind?: string
+  readonly agent?: string
+  readonly sessionID?: string
 }
 
 export type GatewayOptions = {
   readonly supervisor: Supervisor
   readonly models: () => Promise<readonly GatewayModel[]> | readonly GatewayModel[]
   /** Last chance to adjust a request before it goes to the engine (thinking level, token caps). */
-  readonly prepare?: (body: Record<string, unknown>, model: string) => Record<string, unknown>
+  readonly prepare?: (body: Record<string, unknown>, model: string, context: RequestContext) => Record<string, unknown>
   readonly onUsage?: (usage: Usage) => void
   readonly port?: number
   /** Requests must carry this as a bearer token. Generated when not given. */
@@ -151,6 +162,11 @@ export function startGateway(options: GatewayOptions) {
       return fail(503, lease instanceof Error ? lease.message : "The engine is not available.", "engine_unavailable")
     const leased = lease as Awaited<ReturnType<Supervisor["acquire"]>>
     const sent = performance.now()
+    const context: RequestContext = {
+      kind: request.headers.get("x-bunker-request-kind") ?? undefined,
+      agent: request.headers.get("x-bunker-agent") ?? undefined,
+      sessionID: request.headers.get("x-opencode-session-id") ?? undefined,
+    }
     const meter: Meter = { promptTokens: 0, completionTokens: 0, deltas: 0 }
     const settle = (status: number) => {
       leased.release()
@@ -171,9 +187,10 @@ export function startGateway(options: GatewayOptions) {
           meter.tokensPerSecond ?? (span > 0 && completion > 1 ? ((completion - 1) / span) * 1000 : undefined),
         promptTokensPerSecond: meter.promptTokensPerSecond,
         at: Date.now(),
+        ...context,
       })
     }
-    const outgoing = { ...(options.prepare?.(body, model) ?? body), model: leased.endpoint.model }
+    const outgoing = { ...(options.prepare?.(body, model, context) ?? body), model: leased.endpoint.model }
     const upstream = await fetch(`${leased.endpoint.url}${path.slice(3)}`, {
       method: "POST",
       headers: { "content-type": "application/json", ...leased.endpoint.headers },
