@@ -1,6 +1,7 @@
 // Settings: how Bunker looks, what it may reach, which model answers by default, and facts about this Mac.
 
 import { useTheme } from "@bunker/kit/theme/context"
+import type { SandboxInfo } from "@bunker/hub/api"
 import { createSignal, For, Show } from "solid-js"
 import type { NotificationSettings, WebAccess } from "@/hub/client"
 import { useHub } from "@/hub/store"
@@ -36,6 +37,13 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
   const theme = useTheme()
   const [problem, setProblem] = createSignal<string>()
   const [notifications, setNotifications] = createSignal<NotificationSettings>()
+  const [sandbox, setSandbox] = createSignal<SandboxInfo>()
+  const loadSandbox = () =>
+    void hub.api
+      .get<SandboxInfo>("/settings/sandbox")
+      .then(setSandbox)
+      .catch(() => undefined)
+  loadSandbox()
   void hub.api.notifications
     .get()
     .then(setNotifications)
@@ -119,7 +127,7 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
                 class="bk-switch"
                 role="switch"
                 checked={hub.offline()}
-                onChange={(event) => guard(hub.setOffline(event.currentTarget.checked))}
+                onChange={(event) => guard(hub.setOffline(event.currentTarget.checked).then(loadSandbox))}
               />
             </label>
             <label class="bk-setting">
@@ -136,7 +144,7 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
                 value={hub.privacy().web}
                 onChange={(event) => {
                   const choice = webChoices.find((item) => item.id === event.currentTarget.value)
-                  if (choice) guard(hub.setPrivacy({ web: choice.id }))
+                  if (choice) guard(hub.setPrivacy({ web: choice.id }).then(loadSandbox))
                 }}
               >
                 <For each={webChoices}>{(choice) => <option value={choice.id}>{choice.label}</option>}</For>
@@ -172,6 +180,37 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
               </div>
               <code class="bk-setting-value">{tildePath(hub.status.home, home())}</code>
             </div>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Confine commands</span>
+                <span class="bk-setting-help">
+                  <Show
+                    when={sandbox()?.available ?? true}
+                    fallback="Not available on this computer. Commands are held back by approvals only."
+                  >
+                    Commands an agent runs can change files only in the conversation's folder, temporary folders and the
+                    download caches of common tools. They can never read Bunker's own keys.
+                    {sandbox()?.network === "local"
+                      ? " With the web off for agents, they also cannot reach the internet."
+                      : ""}
+                  </Show>
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                class="bk-switch"
+                role="switch"
+                checked={sandbox()?.confine ?? true}
+                disabled={sandbox()?.available === false}
+                onChange={(event) =>
+                  guard(
+                    hub.api
+                      .put<SandboxInfo>("/settings/sandbox", { confine: event.currentTarget.checked })
+                      .then(setSandbox),
+                  )
+                }
+              />
+            </label>
           </section>
 
           <section class="bk-setting-group" aria-labelledby="set-notify">

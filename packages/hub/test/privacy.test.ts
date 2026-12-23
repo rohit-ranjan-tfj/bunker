@@ -1,3 +1,4 @@
+import { PermissionPolicy } from "@opencode/core/permission/policy"
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import os from "node:os"
@@ -6,16 +7,16 @@ import { bunkerAgents, webRules } from "../src/agents"
 import type { PrivacyInfo } from "../src/api"
 import { createHub } from "../src/hub"
 
-type Rule = { action: string; resource: string; effect: string }
+type Rule = { action: string; resource: string; effect: "allow" | "ask" | "deny" }
 type Config = {
   websearch: false | { provider: string }
   experimental: { todo: boolean }
   agents: Record<string, { system: string; permissions: Rule[] }>
 }
 
-/** The effect of the last rule that names the action, which is the one the harness applies. */
-const effect = (rules: Rule[], action: string) =>
-  rules.findLast((rule) => rule.action === action || rule.action === "*")?.effect
+// Decided the way the harness decides: the last rule that matches both the tool and what it is used on.
+const effect = (rules: Parameters<typeof PermissionPolicy.fromRules>[0], action: string) =>
+  PermissionPolicy.evaluate(PermissionPolicy.fromRules(rules), action, "anything").effect
 
 describe("web rules for agents", () => {
   test("off gives no web tool to anyone", () => {

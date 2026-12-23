@@ -410,6 +410,7 @@
         "@bunker/library": "workspace:*",
         "@bunker/smallmodel": "workspace:*",
         "@bunker/swarm": "workspace:*",
+        "@opencode/core": "workspace:*",
         "@opencode/server": "workspace:*",
         "effect": "catalog:",
       },

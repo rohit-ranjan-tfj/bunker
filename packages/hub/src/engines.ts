@@ -10,7 +10,7 @@ import { OFF, ON, prepare as prepareRequest, type Mode, type PolicyNote } from "
 import { existsSync } from "node:fs"
 import { chmod, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { bunkerAgents, type Personal } from "./agents"
+import { bunkerAgents, type Guard, type Personal } from "./agents"
 import { serverName, type ToolServer } from "./tools/server"
 import type { EngineSettings, EnginesInfo, HubEvent, LocalModel, WebAccess } from "./api"
 import type { Db } from "./db"
@@ -38,6 +38,8 @@ export type EnginesOptions = {
   readonly source?: string
   /** What agents are told about the user. Read every time the config is written. */
   readonly personal?: () => Personal | undefined
+  /** How agents are kept from Bunker's own keys; see `Guard`. */
+  readonly guard?: () => Guard | undefined
   /** Memory a model may use on this machine, from the governor. */
   readonly budgetBytes: number
   /** Add the scripted fake engine and its models. For tests and for trying the app without weights. */
@@ -224,7 +226,7 @@ export function createEngines(options: EnginesOptions) {
       },
       ...(first ? { model: `${providerID}/${first.id}` } : {}),
       default_agent: "chat",
-      agents: bunkerAgents(web, options.source, options.personal?.()),
+      agents: bunkerAgents(web, options.source, options.personal?.(), options.guard?.()),
       ...(options.tools ? { mcp: { servers: { [serverName]: options.tools.config() } } } : {}),
       // The plan tool (todowrite) is opt-in upstream. Every Bunker agent that works in a folder uses it.
       experimental: { todo: true },

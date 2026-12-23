@@ -120,6 +120,38 @@ const maintainRules: Rule[] = [
   ask("bunker_models_install"),
 ]
 
+/** How agents are kept away from Bunker's own keys, and whether their commands are confined to their folder. */
+export type Guard = {
+  /** Commands run inside the macOS sandbox. */
+  readonly confined: boolean
+  /** Folders no tool may read or change. */
+  readonly hidden: readonly string[]
+  /** The user's home folder, to also name the hidden folders as they look from inside it. */
+  readonly user?: string
+}
+
+/**
+ * Rules that close the hidden folders to every tool. Listed last, so they win. A folder is named by its full
+ * path, which is how a tool names it from anywhere else, and by its path from the user's home folder, which is
+ * how a tool names it when the conversation's folder is the home folder itself.
+ */
+export function hiddenRules(guard?: Guard): Rule[] {
+  if (!guard) return []
+  const names = guard.hidden.flatMap((folder) => {
+    const inside = guard.user && folder.startsWith(`${guard.user}/`) ? [folder.slice(guard.user.length + 1)] : []
+    return [folder, ...inside]
+  })
+  return names.flatMap((name) => [
+    { action: "*", resource: name, effect: "deny" },
+    { action: "*", resource: `${name}/*`, effect: "deny" },
+  ])
+}
+
+const confinedNote =
+  'Commands you run can change files only inside this folder and in temporary folders. If one fails with "Operation not permitted", that is why: say so instead of trying again.'
+
+const withGuard = (prompt: string, guard?: Guard) => (guard?.confined ? `${prompt}\n\n${confinedNote}` : prompt)
+
 /** Agent entries for the harness config. `source` is Bunker's own source folder; without it there is no Maintain. */
 /** What agents know about this user: whether there is anything to search, and what they asked to have remembered. */
 export type Personal = { readonly knowledge: boolean; readonly memories: readonly string[] }
@@ -139,9 +171,10 @@ export function personalNote(personal?: Personal) {
   return `\n\n${parts.join("\n\n")}`
 }
 
-export function bunkerAgents(web: WebAccess = "off", source?: string, personal?: Personal) {
+export function bunkerAgents(web: WebAccess = "off", source?: string, personal?: Personal, guard?: Guard) {
   const about = personalNote(personal)
   const own = personal ? [allow("bunker_knowledge"), allow("bunker_remember")] : []
+  const closed = hiddenRules(guard)
   return {
     ...(source
       ? {
@@ -149,8 +182,8 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
             description: "Looks after Bunker itself: finds and adds models, and makes small changes to its code.",
             mode: "primary",
             color: "#e0903a",
-            system: maintainPrompt(web, source),
-            permissions: [...maintainRules, ...webRules(web)],
+            system: withGuard(maintainPrompt(web, source), guard),
+            permissions: [...maintainRules, ...webRules(web), ...closed],
           },
         }
       : {}),
@@ -160,7 +193,7 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
       mode: "primary",
       color: "#8a8f98",
       system: explorePrompt,
-      permissions: [denyAll, allow("read"), allow("list"), allow("glob"), allow("grep")],
+      permissions: [denyAll, allow("read"), allow("list"), allow("glob"), allow("grep"), ...closed],
     },
     chat: {
       description:
@@ -170,13 +203,20 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
       mode: "primary",
       color: "#4f8cff",
       system: chatPrompt(web) + about,
-      permissions: [denyAll, allow("bunker_image_generate"), allow("bunker_remind"), ...own, ...webRules(web)],
+      permissions: [
+        denyAll,
+        allow("bunker_image_generate"),
+        allow("bunker_remind"),
+        ...own,
+        ...webRules(web),
+        ...closed,
+      ],
     },
     work: {
       description: "Works with the files in a folder you choose: documents, notes, data.",
       mode: "primary",
       color: "#35a66f",
-      system: workPrompt(web) + about,
+      system: withGuard(workPrompt(web), guard) + about,
       // The browser asks the user itself before a new site, a form or a download, so the tool needs no second question.
       permissions: [
         ...lookFreelyAskToChange,
@@ -186,19 +226,21 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
         ...own,
         ...webRules(web),
         ...(web === "off" ? [] : [allow("bunker_browser")]),
+        ...closed,
       ],
     },
     code: {
       description: "Builds and changes software in a project folder, and runs its commands.",
       mode: "primary",
       color: "#b66dff",
-      system: codePrompt(web) + about,
+      system: withGuard(codePrompt(web), guard) + about,
       permissions: [
         ...lookFreelyAskToChange,
         allow("bunker_remind"),
         allow("bunker_transcribe"),
         ...own,
         ...webRules(web),
+        ...closed,
       ],
     },
   }

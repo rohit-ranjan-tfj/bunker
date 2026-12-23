@@ -104,6 +104,13 @@ Not checked
 - The microphone itself. The built-in browser used for these checks blocks it, and the plan leaves the permission click to you. What was seen: with the microphone blocked, the box says so in plain words. Everything after the recording (conversion, transcription, insertion) was exercised with files.
 - No person has listened to the speech. It was verified by transcribing it back.
 
+## Fix: commands confined, keys out of reach (02:05 to 02:40, 24 Dec)
+
+Found while planning data analysis: the sandbox for agent commands (D4) had been tested but never connected, and commands could see the local server's password in their environment. Every commit before this one has that gap. Fixed and checked; details and limits in D30.
+
+- New: `packages/core/src/shell/sandbox.ts` (8 tests that run real commands under the sandbox), `packages/hub/src/sandbox.ts` (6 tests, including the real permission rules), a "Confine commands" switch in Settings.
+- Checks: hub tests 132 pass; the harness's own 27 shell test files pass (3,498 tests); through the running server an agent's command saw no password, could not write outside its folder and could not read the key folder.
+
 Not done yet
 
 - Data analysis, the tier-4 extras.

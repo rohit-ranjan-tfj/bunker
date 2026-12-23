@@ -619,3 +619,13 @@ export type Transcript = {
   /** How long transcribing took. */
   readonly ms: number
 }
+
+/** How agent commands are confined on this Mac. */
+export type SandboxInfo = {
+  /** Commands run inside the macOS sandbox. */
+  readonly confine: boolean
+  /** False where the sandbox does not exist (not a Mac); the switch then does nothing. */
+  readonly available: boolean
+  /** "local" when commands can reach only this Mac, which follows the web setting. */
+  readonly network: "all" | "local"
+}

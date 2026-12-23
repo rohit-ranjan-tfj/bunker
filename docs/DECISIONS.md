@@ -26,6 +26,8 @@ Created without a permission prompt. Layout: `models/mlx`, `models/gguf`, `model
 
 ### D4. Agent commands will run under `sandbox-exec`
 
+Wired in on 24 Dec, later than this entry suggests; see D30.
+
 Tested on macOS 26.6.2 with a profile that denies file writes outside one folder and denies all network except loopback. Results: write inside the folder succeeded; write to the home folder failed with "Operation not permitted"; outbound HTTPS failed while the same request unsandboxed returned 200; a loopback request returned 200. The fallback (approvals only) is not needed.
 
 Checked and not chosen (for D3):
@@ -283,3 +285,30 @@ Chosen 2026-12-24.
 - A transcript handed to an agent is cut at 60,000 characters (roughly an hour of speech).
 - Speech models are freed with the other helpers when a large model needs the memory, so the first sentence after a long answer can take a few seconds to start.
 - Live conversation (speaking and listening in turns without pressing anything) is not built.
+
+## D30: Agent commands are confined by the macOS sandbox, and never see the server's keys
+
+**What was wrong.** D4 tested the sandbox on the first evening and said commands "will run" under it. It was never wired in. Until this change an agent's shell command inherited the server's whole environment, which includes the password of the local server, and could read `~/Bunker/state`, where that password and the engine keys are kept. Measured before the fix: a command run by the Work agent counted one `OPENCODE_PASSWORD` variable and four `XDG_` variables pointing into Bunker's private folders.
+
+**Choice.** Every shell command an agent runs on this Mac now goes through `packages/core/src/shell/sandbox.ts`:
+
+- The server's own variables are removed from its environment (the password, the four `XDG_` folders, the policy file's name). This happens even with confinement switched off.
+- The command runs under `sandbox-exec`. It may write only to the conversation's folder, the folder it was started in, the temporary folders, and the download caches of common tools (npm, bun, pnpm, yarn, cargo's registry, Go modules, Gradle, Maven, SwiftPM, Xcode's build folder). Folders that hold programs, such as `~/.cargo/bin`, are not on that list.
+- `~/Bunker/state` and `~/Bunker/db` can be neither read nor written, even when the conversation's folder contains them.
+- When the web is off for agents (the offline lock, or "Internet for agents: off"), commands can reach only this Mac.
+
+The rules come from a small file the hub writes (`~/Bunker/state/sandbox.json`) and are read for every command, so a changed setting applies to the next command. If the file is named but unreadable, the strictest rules apply. Without the variable that names the file, the harness behaves exactly as upstream; its 3,498 shell tests pass unchanged.
+
+The file tools (read, edit, search) do not go through the shell, so every agent also gets permission rules that deny those two folders outright, by full path and as they are named from the home folder.
+
+**Settings.** Privacy has a "Confine commands" switch, on by default.
+
+**Measured after.** Through the running server, a Work agent's command saw zero password variables, wrote inside its folder, failed to create a file in the home folder, and got "operation not permitted" reading the password file. `git --version` and ordinary commands run as before.
+
+**Limits.**
+
+- Reading is not confined, apart from Bunker's own two folders. A command can still read other files in your home folder; approvals are the guard there, as before.
+- Installing software outside the folder (Homebrew, `pip install --user`, global npm packages) fails inside the sandbox. Switch confinement off for that, or run it yourself.
+- If you choose `~/Bunker` itself as a conversation's folder, the file tools name the hidden folders by a path the rules do not cover. Commands are still blocked by the sandbox.
+- The terminal panel in Code is your own shell and is not confined.
+- `sandbox-exec` is marked deprecated by Apple but ships with macOS 26 and is what other agent tools use. If it disappears, the switch reports "not available" and approvals remain.

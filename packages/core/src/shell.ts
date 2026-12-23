@@ -23,6 +23,7 @@ import { produce } from "immer"
 import { Shell } from "@opencode/schema/shell"
 import { AppProcess } from "@opencode/util/process"
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
+import { ShellSandbox } from "./shell/sandbox.js"
 import { makeGlobalNode, makeLocationNode } from "@opencode/util/effect/app-node"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
@@ -153,6 +154,8 @@ type Run = {
 }
 type RunCreateInput = {
   readonly info: Info
+  /** Bunker: what to start in place of `info.shell` when the command is confined (see shell/sandbox.ts). */
+  readonly program?: string
   readonly args: readonly string[]
   readonly env: Readonly<Record<string, string>>
   readonly timeout: number
@@ -661,7 +664,7 @@ export const daemonNode = makeGlobalNode({
           start: (input) =>
             pty
               .createPipe({
-                program: input.info.shell,
+                program: input.program ?? input.info.shell,
                 args: input.args,
                 cwd: input.info.cwd,
                 env: input.env,
@@ -890,7 +893,8 @@ const layer = () =>
             const shown = stoppedEarly && text.endsWith("\n") ? text.slice(0, -1) : text
             return { output: shown ? `${shown}${stoppedEarly}` : stoppedEarly.trimStart(), truncated: false, ...killed }
           }
-          const newlines = store.newlines() ?? (whole ? ToolOutput.newlinesIn(whole) : yield* countNewlines(store, size))
+          const newlines =
+            store.newlines() ?? (whole ? ToolOutput.newlinesIn(whole) : yield* countNewlines(store, size))
           // Each end is read with up to 3 bytes more, to cut on whole characters and see the line breaks next to the cut.
           const tailFrom = Math.max(0, size - Math.floor(maxBytes / 2) - 3)
           const endsRead = whole
@@ -978,11 +982,22 @@ const layer = () =>
         }
         yield* annotate(info)
 
+        // Bunker: on this Mac a command may write only to the conversation's folder and where it was started.
+        const confined = target.local
+          ? ShellSandbox.wrap({
+              shell: invocation.shell,
+              args,
+              env: invocation.env,
+              roots: [location.directory, invocation.cwd],
+            })
+          : { program: invocation.shell, args, env: invocation.env }
+
         const baseInput: RunCreateInput = {
           info,
-          args,
+          program: confined.program,
+          args: confined.args,
           env: Object.fromEntries(
-            Object.entries(invocation.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+            Object.entries(confined.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
           ),
           timeout: invocation.timeout,
           toolCall: input.toolCall,
@@ -1129,7 +1144,7 @@ const spawnProcess = (
       if (input.target.local) {
         const handle = yield* input.target.spawner
           .spawn(
-            ChildProcess.make(input.info.shell, input.args, {
+            ChildProcess.make(input.program ?? input.info.shell, input.args, {
               cwd: input.info.cwd,
               env: input.env,
               // Local invocations already include the base host/session env (with hook removals applied).
@@ -1163,7 +1178,7 @@ const spawnProcess = (
 
       const fileBacked = yield* input.target
         .spawnToFile({
-          command: input.info.shell,
+          command: input.program ?? input.info.shell,
           args: input.args,
           cwd: input.info.cwd,
           env: input.env,

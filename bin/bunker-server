@@ -15,6 +15,8 @@ export OPENCODE_DISABLE_MODELS_FETCH=1 OPENCODE_DISABLE_FREE_MODELS=1 OPENCODE_D
 # Small local models call tools directly; the script-writing tool mode is for large hosted models.
 export OPENCODE_FLAGS="${OPENCODE_FLAGS:--machines,-codemode_agents}"
 export BUNKER_HOME="$HOME_DIR"
+# What agent commands may touch (packages/hub/src/sandbox.ts writes it; the harness reads it for every command).
+export BUNKER_SANDBOX_FILE="$STATE/sandbox.json"
 export OPENCODE_WEB_DIR="${OPENCODE_WEB_DIR:-$ROOT/packages/web/dist}"
 OPENCODE_PASSWORD="$(cat "$STATE/dev-password")"
 export OPENCODE_PASSWORD

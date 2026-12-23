@@ -1,6 +1,7 @@
 // The hub is Bunker's side of the server process: the model library, the engines, the governor and Bunker's
 // settings, behind one HTTP handler. The server mounts it under `/api/bunker` (see mount.ts).
 
+import os from "node:os"
 import path from "node:path"
 import { budget, machine } from "@bunker/governor/fit"
 import { initial as initialGuard, step as guardStep, type GuardState } from "@bunker/governor/guard"
@@ -23,6 +24,7 @@ import { createInbox } from "./inbox"
 import { createKnowledgeRoutes } from "./knowledge"
 import { createNotifier } from "./notify"
 import { createSessions, type SessionsServer } from "./sessions"
+import { createSandbox } from "./sandbox"
 import { createSwarms } from "./swarms"
 import { createVoice } from "./voice"
 import { modelTools, type Ask } from "./tools/models"
@@ -134,6 +136,7 @@ export async function createHub(options: HubOptions = {}) {
     changed?: () => Promise<void>
     forget?: (id: string) => void
     knowledge?: ReturnType<typeof createKnowledgeRoutes>
+    sandbox?: ReturnType<typeof createSandbox>
   } = {}
   // Where Bunker's own source is: the folder the Maintain agent works in.
   const source = options.source ?? path.resolve(import.meta.dir, "../../..")
@@ -154,7 +157,23 @@ export async function createHub(options: HubOptions = {}) {
   }
   modelTools(ask).forEach(tools.add)
   selfTools({ root: source }).forEach(tools.add)
-  const privacy = createPrivacy({ db, router, changed: () => holder.engines?.writeConfig() ?? Promise.resolve() })
+  const privacy = createPrivacy({
+    db,
+    router,
+    changed: async () => {
+      await holder.sandbox?.write()
+      await holder.engines?.writeConfig()
+    },
+  })
+  const sandbox = createSandbox({
+    home,
+    db,
+    router,
+    web: privacy.web,
+    changed: () => holder.engines?.writeConfig() ?? Promise.resolve(),
+  })
+  holder.sandbox = sandbox
+  await sandbox.write()
   const library = createLibrary({
     home,
     db,
@@ -195,6 +214,11 @@ export async function createHub(options: HubOptions = {}) {
     source,
     personal: () =>
       holder.knowledge && { knowledge: holder.knowledge.hasSources(), memories: holder.knowledge.memories() },
+    guard: () => ({
+      confined: sandbox.available && sandbox.info().confine,
+      hidden: sandbox.policy().hidden,
+      user: os.homedir(),
+    }),
   })
   holder.engines = engines
   const attached: { server?: SessionsServer } = {}
