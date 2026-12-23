@@ -233,6 +233,9 @@ export type EngineSettings = {
   readonly defaultModel?: string
 }
 
+/** What the MLX engine keeps on disk to avoid reading long conversations again, and the most it may keep. */
+export type EngineCache = { readonly bytes: number; readonly limitBytes: number }
+
 export type EnginesInfo = {
   readonly state: SupervisorState
   readonly settings: EngineSettings

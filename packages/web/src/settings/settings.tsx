@@ -11,6 +11,7 @@ import { shortcuts } from "@/shell/palette"
 import { navigate } from "@/shell/route"
 import { UsageSection } from "@/usage/usage"
 import { BackupSection } from "./backup"
+import { CacheRow } from "./cache"
 import { DevicesSection } from "./devices"
 import { LockSection } from "./lock"
 import { useVoice } from "@/voice/voice"
@@ -429,6 +430,7 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
                 <span class="bk-stat-note">{bytes(hub.status.reserveBytes, 0)} is always kept free</span>
               </div>
             </section>
+            <CacheRow />
             <p class="bk-faint">
               Bunker {hub.status.version} on {system().os}. Built on OpenCode, with omlx, llama.cpp and mflux as
               engines.

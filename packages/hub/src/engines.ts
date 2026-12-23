@@ -8,16 +8,28 @@ import { createOmlx, omlxBinary } from "@bunker/engines/omlx"
 import { createSupervisor } from "@bunker/engines/supervisor"
 import { OFF, ON, prepare as prepareRequest, type Mode, type PolicyNote } from "@bunker/smallmodel"
 import { existsSync } from "node:fs"
-import { chmod, readFile, rename, writeFile } from "node:fs/promises"
+import { chmod, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { createCompactionGuard, LOOP_MESSAGE } from "./compaction"
 import { bunkerAgents, type Guard, type Personal } from "./agents"
 import { serverName, type ToolServer } from "./tools/server"
-import type { EngineSettings, EnginesInfo, HubEvent, LocalModel, WebAccess } from "./api"
+import type { EngineCache, EngineSettings, EnginesInfo, HubEvent, LocalModel, WebAccess } from "./api"
 import type { Db } from "./db"
 import type { Home } from "./home"
 import type { Models } from "./models"
 import { HttpError, invalid, notFound, type createRouter } from "./router"
+
+/** Disk the MLX engine may fill with the start of recent conversations. */
+const PROMPT_CACHE_GB = 4
+
+/** The size of everything in a folder, as the disk counts it. Nothing there counts as nothing. */
+export async function folderBytes(folder: string) {
+  if (!existsSync(folder)) return 0
+  const child = Bun.spawn(["du", "-sk", folder], { stdout: "pipe", stderr: "ignore" })
+  const text = await new Response(child.stdout).text()
+  await child.exited
+  return (Number.parseInt(text, 10) || 0) * 1024
+}
 
 /** The provider id the agent harness knows local models by. Session model ids are `bunker/<model id>`. */
 export const providerID = "bunker"
@@ -68,13 +80,15 @@ export function createEngines(options: EnginesOptions) {
   const recent: Usage[] = []
   const fake = options.fake ? createFakeDriver({ delay: 15 }) : undefined
 
+  const omlx = createOmlx({
+    home: options.home.root,
+    logPath: path.join(options.home.logs, "omlx.log"),
+    memoryCeilingBytes: options.budgetBytes,
+    promptCacheSize: `${PROMPT_CACHE_GB}GB`,
+  })
   const supervisor = createSupervisor({
     drivers: [
-      createOmlx({
-        home: options.home.root,
-        logPath: path.join(options.home.logs, "omlx.log"),
-        memoryCeilingBytes: options.budgetBytes,
-      }),
+      omlx,
       createLlamaCpp({ logPath: path.join(options.home.logs, "llamacpp.log") }),
       ...(fake ? [fake.driver] : []),
     ],
@@ -286,6 +300,24 @@ export function createEngines(options: EnginesOptions) {
   router.post("/engines/unload", async () => {
     await supervisor.unload()
     return info()
+  })
+
+  // The MLX engine keeps the start of recent conversations on disk so a long one does not have to be read again
+  // from the top. It fills to its limit in ordinary use, so the space is shown, and can be had back.
+  const cacheFolder = path.join(options.home.state, "omlx", "cache")
+  const cache = async (): Promise<EngineCache> => ({
+    bytes: await folderBytes(cacheFolder),
+    limitBytes: PROMPT_CACHE_GB * 1024 ** 3,
+  })
+  router.get("/engines/cache", cache)
+  router.delete("/engines/cache", async () => {
+    // Inside a claim no model is in memory and none can load, so the engine can be stopped and its files removed.
+    // It starts again by itself with the next request.
+    await supervisor.claim("Clearing the model cache", async () => {
+      await omlx.stop()
+      await rm(cacheFolder, { recursive: true, force: true })
+    })
+    return cache()
   })
 
   return {

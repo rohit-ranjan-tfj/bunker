@@ -167,3 +167,24 @@ All of it was tried on a second Bunker with its own data folder on port 4100 (`B
 Checks: hub 157 tests, web 28, governor 31, engines 46; type-checks clean.
 
 Not checked: a real phone; the usage page with real numbers; restoring a backup on a different Mac.
+
+## Summary loop guard, reference library, your voice, real-model checks (02:51 to 03:20, 24 Dec)
+
+- **Summary loop guard.** A conversation that summarises itself three times with at most one real turn in between is refused a fourth summary, before any model is loaded (D20). Unit-tested; the loop itself was not reproduced end to end, so what the conversation shows when it is stopped has not been seen.
+- **Library.** Helper files that some GGUF repositories carry beside the model (`imatrix.gguf`, `mtp-*`, `dflash-*`, anything under `MTP/`) are no longer offered as downloads.
+- **Reference library.** `.zim` files in `~/Bunker/reference` are indexed by title, searchable and readable in Knowledge, and open to agents as `bunker_reference` (D38). A reader written from the published format; no real Kiwix file opened.
+- **Your voice.** Models has a section that trains a copy of an installed MLX chat model on a folder of the user's own writing (D39).
+- **`BUNKER.md`** at the root: what the app is, start and stop, the data folder, setup on a new Mac, limits.
+
+Tried with the real 4B model on the second Bunker (the real engines and the model linked in, not copied):
+
+- "How tall is Harrow Point Lighthouse and who was its engineer?" in Chat: one `bunker_reference` call, then "41 metres", "Maud Everleigh", from the test file's made-up article. 45 tokens a second.
+- A three-step task in Work: the plan card appeared above the message box with three steps and ticked them off as the agent went ("2 of 3 done" when it finished; the model did not tick the last one).
+- A LaTeX document in Chat: the Preview button appeared and showed the displayed formula typeset.
+- A picture with a word and a number on a green background, attached in Chat: the model read the word, the number, and all three colours.
+
+Found while doing it: the MLX engine's prompt cache on disk fills to its 4 GB cap in ordinary use (it was full on the real Bunker, and reached 1.2 GB on the second one in ten minutes). The cap was set on purpose, but it is 4 GB that the disk meter shows only as "used". The second Bunker's cache was deleted to keep free disk above the reserve while the slow-tier model downloaded.
+
+Checks: hub 171 tests, knowledge 33, library 68, engines 47, web 28; type-checks clean.
+
+**Added after that finding (03:25).** Settings, "This Mac", now has a "Conversation cache" row: how much disk the cache holds, its 4 GB limit, and "Clear". Clearing waits for the memory, stops the MLX engine, removes the files, and the engine starts again with the next request. Tried on the second Bunker: 171 MB shown, cleared to 0, model unloaded, the next question answered. Two tests.
