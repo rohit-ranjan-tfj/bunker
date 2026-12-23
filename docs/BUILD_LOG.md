@@ -173,7 +173,7 @@ Not checked: a real phone; the usage page with real numbers; restoring a backup 
 - **Summary loop guard.** A conversation that summarises itself three times with at most one real turn in between is refused a fourth summary, before any model is loaded (D20). Unit-tested; the loop itself was not reproduced end to end, so what the conversation shows when it is stopped has not been seen.
 - **Library.** Helper files that some GGUF repositories carry beside the model (`imatrix.gguf`, `mtp-*`, `dflash-*`, anything under `MTP/`) are no longer offered as downloads.
 - **Reference library.** `.zim` files in `~/Bunker/reference` are indexed by title, searchable and readable in Knowledge, and open to agents as `bunker_reference` (D38). A reader written from the published format; no real Kiwix file opened.
-- **Your voice.** Models has a section that trains a copy of an installed MLX chat model on a folder of the user's own writing (D39).
+- **Your voice.** Models has a section that trains a copy of an installed MLX chat model on a folder of the user's own writing (D42).
 - **`BUNKER.md`** at the root: what the app is, start and stop, the data folder, setup on a new Mac, limits.
 
 Tried with the real 4B model on the second Bunker (the real engines and the model linked in, not copied):
@@ -188,3 +188,18 @@ Found while doing it: the MLX engine's prompt cache on disk fills to its 4 GB ca
 Checks: hub 171 tests, knowledge 33, library 68, engines 47, web 28; type-checks clean.
 
 **Added after that finding (03:25).** Settings, "This Mac", now has a "Conversation cache" row: how much disk the cache holds, its 4 GB limit, and "Clear". Clearing waits for the memory, stops the MLX engine, removes the files, and the engine starts again with the next request. Tried on the second Bunker: 171 MB shown, cleared to 0, model unloaded, the next question answered. Two tests.
+
+## The slow tier, and what measuring it turned up (03:33 to 04:25, 24 Dec)
+
+Gemma 4 26B-A4B (13.6 GB, larger than the 12.7 GB a model may use) was downloaded, with the 9B removed first to stay inside the disk reserve, and measured five ways (D39).
+
+- **Loaded the way Bunker loaded everything, it did not work at all:** the GPU ran out of memory, every request failed, and 2.9 GB of other apps' memory went to swap. Models larger than memory are now mapped from the SSD and run by the CPU. Bare, that gives 12 to 14 tokens a second; in a Bunker chat, 4 to 7, with about a minute before the first answer of a conversation.
+- **In Chat on the real Bunker:** the riddle answered correctly, three more riddles on request, and a reminder set through the reminder tool. Memory in use stayed near 11 GB of 16 and swap did not grow.
+- **Gemma's context was over-counted about 48 times** and it was recorded as unable to call tools. Both fixed (D40). Its recommended context went from 4,096 tokens to 32,768.
+- **Engine logs were being written over from the top** (D41). Fixed.
+- **The model menu's rows** were one line tall with two lines in them. Fixed.
+- The five reminders and tasks left by earlier tests were deleted so none fires while nobody is here.
+
+Checks: governor 35 tests, engines 55, hub 174, web 28; type-checks clean.
+
+One of the five measurements pushed swap from 5.0 to 7.3 GB before the guard stopped it, and the first pushed it from 3.8 to 6.7 GB. Both were the modes now ruled out. The apps that were swapped out will be slower for a moment when next used.

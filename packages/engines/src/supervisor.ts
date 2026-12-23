@@ -78,7 +78,8 @@ const sameShape = (a: RunShape, b: RunShape) =>
   a.contextTokens === b.contextTokens &&
   a.slots === b.slots &&
   a.cacheBits === b.cacheBits &&
-  !!a.pinWeights === !!b.pinWeights
+  !!a.pinWeights === !!b.pinWeights &&
+  !!a.fromDisk === !!b.fromDisk
 
 export function createSupervisor(options: SupervisorOptions) {
   const now = options.now ?? Date.now

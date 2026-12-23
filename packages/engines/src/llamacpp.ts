@@ -36,8 +36,11 @@ export function llamaArgs(input: { model: ModelRef; shape: RunShape; port: numbe
     String(input.shape.contextTokens * input.shape.slots),
     "--parallel",
     String(input.shape.slots),
+    // A model that fits goes onto the GPU whole. One that does not is mapped from the SSD and run by the CPU,
+    // with nothing copied into memory: measured on this Mac as the only way that neither fails nor swaps (D39).
     "--gpu-layers",
-    "all",
+    input.shape.fromDisk ? "0" : "all",
+    ...(input.shape.fromDisk ? ["--no-repack"] : []),
     "--jinja",
     "--no-webui",
     "--metrics",
@@ -51,7 +54,7 @@ export function llamaArgs(input: { model: ModelRef; shape: RunShape; port: numbe
     // llama-server keeps finished prompts in memory for reuse, 8 GB by default. Far too much here.
     "--cache-ram",
     "768",
-    ...(input.shape.pinWeights ? ["--mlock"] : []),
+    ...(input.shape.pinWeights && !input.shape.fromDisk ? ["--mlock"] : []),
   ]
 }
 

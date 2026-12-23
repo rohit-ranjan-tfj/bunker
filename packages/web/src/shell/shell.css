@@ -838,6 +838,17 @@
     max-width: 380px;
   }
 
+  /* The kit's menu rows are one line tall; a model's row has a second line of facts. */
+  /* The kit's own rules sit outside this layer and so win whatever the selector: hence the force. */
+  .bk-model-menu [role="menuitemradio"] {
+    height: auto !important;
+    padding-block: 5px !important;
+  }
+
+  .bk-model-menu [role="menuitemradio"] [data-slot="menu-v2-item-content"] {
+    line-height: 1.25 !important;
+  }
+
   .bk-model-none {
     padding: 10px 12px;
     color: var(--v2-text-text-faint);

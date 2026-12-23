@@ -3,6 +3,7 @@
 
 import { inspectFolder, inspectGguf, type Inspected } from "@bunker/engines/inspect"
 import type { ModelRef } from "@bunker/engines/types"
+import type { RunShape as EngineShape } from "@bunker/engines/types"
 import { maxSlots, namedSize, plan, type Machine, type ModelFacts, type RunShape } from "@bunker/governor/fit"
 import { contextSteps, recommend } from "@bunker/governor/recommend"
 import { paramsFromBytes, SMALL_PARAMS } from "@bunker/smallmodel"
@@ -138,7 +139,14 @@ export function presetsFor(
       },
     ]
   const keys = ["contextTokens", "slots", "cacheBits", "thinking"] as const
-  return defined.map((preset) => ({
+  // A model larger than memory runs one request at a time, and its own choice already has the longest context
+  // worth having: the two presets that promise something that "fits" would promise nothing.
+  const fit = plan(facts, recommended, target).fit
+  const offered =
+    fit === "ssd" || fit === "overnight"
+      ? defined.filter((preset) => preset.id === "balanced" || preset.id === "quick")
+      : defined
+  return offered.map((preset) => ({
     ...preset,
     plan: plan(facts, preset.shape, target),
     active: keys.every((key) => (chosen[key] ?? undefined) === (preset.settings[key] ?? undefined)),
@@ -209,6 +217,10 @@ export function createModels(options: ModelsOptions) {
       layers: inspected.layers,
       kvHeads: inspected.kvHeads,
       headDim: inspected.headDim,
+      // Two bytes a number at 16-bit.
+      layeredCache: inspected.cache
+        ? { bytesPerToken: inspected.cache.perToken * 2, fixedBytes: inspected.cache.fixed * 2 }
+        : undefined,
     }
     const chosen = settings.get(id) ?? {}
     const params =
@@ -291,8 +303,13 @@ export function createModels(options: ModelsOptions) {
         bytes: model.bytes,
       }
     },
-    async shape(id: string): Promise<RunShape> {
-      return (await get(id))?.shape ?? { contextTokens: 8192, slots: 1, cacheBits: 16 }
+    /** How the engine should load the model: its chosen shape, and whether it has to be read from the SSD. */
+    async shape(id: string): Promise<EngineShape> {
+      const model = await get(id)
+      if (!model) return { contextTokens: 8192, slots: 1, cacheBits: 16 }
+      // A GGUF model larger than memory is mapped from the SSD and run by the CPU (D39).
+      const fromDisk = model.format === "gguf" && (model.plan.fit === "ssd" || model.plan.fit === "overnight")
+      return fromDisk ? { ...model.shape, fromDisk } : model.shape
     },
     settings: {
       get: (id: string) => settings.get(id) ?? {},

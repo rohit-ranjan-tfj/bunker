@@ -20,6 +20,11 @@ export type ModelRef = {
 export type RunShape = PlannedShape & {
   /** Keep weights in memory and never page them out. Off for models larger than memory. */
   readonly pinWeights?: boolean
+  /**
+   * The model is larger than memory. Its weights stay on the SSD and are read as they are needed, by the CPU,
+   * instead of being loaded onto the GPU, which fails outright or pushes every other app into swap.
+   */
+  readonly fromDisk?: boolean
 }
 
 export type Endpoint = {

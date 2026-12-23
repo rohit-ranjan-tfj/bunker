@@ -1,7 +1,8 @@
 // Starting, watching and stopping engine programs.
 
+import { closeSync, mkdirSync, openSync, renameSync, statSync, writeSync } from "node:fs"
 import { createServer } from "node:net"
-import { appendFile } from "node:fs/promises"
+import path from "node:path"
 import { track } from "./children"
 
 export type Managed = {
@@ -11,6 +12,25 @@ export type Managed = {
   stop(graceMs?: number): Promise<void>
 }
 
+/** A log this large is set aside as `<name>.1` when the next program starts, replacing the one set aside before. */
+const LOG_LIMIT = 8 * 1024 * 1024
+
+/**
+ * Opens a log for a program about to start and writes a line saying what is starting. The file is opened for
+ * appending: handed a plain file, a program writes from its start, over what earlier runs left there, and the
+ * last lines of the file are then not the last thing that happened.
+ */
+export function openLog(logPath: string, command: readonly string[]) {
+  mkdirSync(path.dirname(logPath), { recursive: true })
+  const size = statSync(logPath, { throwIfNoEntry: false })?.size ?? 0
+  if (size > LOG_LIMIT) renameSync(logPath, `${logPath}.1`)
+  const log = openSync(logPath, "a")
+  // Keys given on the command line stay out of the file.
+  const shown = command.map((part, index) => (/^--api-key$/.test(command[index - 1] ?? "") ? "(hidden)" : part))
+  writeSync(log, `\n--- ${new Date().toISOString()} ${shown.join(" ")}\n`)
+  return log
+}
+
 /** Starts a program with its output appended to a log file. */
 export function launch(input: {
   readonly command: readonly string[]
@@ -18,10 +38,7 @@ export function launch(input: {
   readonly env?: Readonly<Record<string, string | undefined>>
   readonly cwd?: string
 }): Managed {
-  void appendFile(input.logPath, `\n--- ${new Date().toISOString()} ${input.command.join(" ")}\n`).catch(
-    () => undefined,
-  )
-  const log = Bun.file(input.logPath)
+  const log = openLog(input.logPath, input.command)
   const child = Bun.spawn([...input.command], {
     cwd: input.cwd,
     env: { ...process.env, ...input.env },
@@ -29,6 +46,8 @@ export function launch(input: {
     stdout: log,
     stderr: log,
   })
+  // The program has its own copy of the file now.
+  closeSync(log)
   // Never left running after this process is gone (see children.ts).
   void track(child, input.command[0] ?? "")
   const state = { alive: true }

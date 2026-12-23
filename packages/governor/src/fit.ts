@@ -22,6 +22,11 @@ export interface ModelFacts {
   readonly layers?: number
   readonly kvHeads?: number
   readonly headDim?: number
+  /**
+   * For models where only a few layers keep the whole conversation and the rest a recent window: context-cache
+   * bytes one token adds at 16-bit, and the bytes the windowed layers hold whatever the length.
+   */
+  readonly layeredCache?: { readonly bytesPerToken: number; readonly fixedBytes: number }
   /** Peak memory reported by the runtime or a benchmark; overrides every estimate. */
   readonly measuredPeakBytes?: number
   /** Measured context-cache bytes per token; overrides the shape-based estimate. */
@@ -74,10 +79,17 @@ export function budget(target: Machine) {
   return Math.min(target.memoryBytes * target.gpuFraction, target.memoryBytes - target.reserveBytes)
 }
 
+/** Context-cache bytes one slot holds before the first token, in models whose windowed layers are sized up front. */
+export function cacheFixedBytes(model: ModelFacts, cacheBits: RunShape["cacheBits"]) {
+  if (model.measuredCacheBytesPerToken !== undefined || !model.layeredCache) return 0
+  return (model.layeredCache.fixedBytes * cacheBits) / 16
+}
+
 /** Context-cache bytes for one token in one slot. */
 export function cacheBytesPerToken(model: ModelFacts, cacheBits: RunShape["cacheBits"]) {
   const scale = cacheBits / 16
   if (model.measuredCacheBytesPerToken !== undefined) return model.measuredCacheBytesPerToken * scale
+  if (model.layeredCache) return model.layeredCache.bytesPerToken * scale
   if (model.layers !== undefined && model.kvHeads !== undefined && model.headDim !== undefined) {
     // Keys and values, two bytes each at 16-bit, for every layer.
     return 2 * model.layers * model.kvHeads * model.headDim * 2 * scale
@@ -105,13 +117,14 @@ export function estimate(model: ModelFacts, shape: RunShape): Estimate {
   const contextBytes =
     model.kind === "embedding" || model.kind === "audio"
       ? 0
-      : cacheBytesPerToken(model, shape.cacheBits) * shape.contextTokens * Math.max(shape.slots, 1)
+      : (cacheBytesPerToken(model, shape.cacheBits) * shape.contextTokens + cacheFixedBytes(model, shape.cacheBits)) *
+        Math.max(shape.slots, 1)
   // Runtime buffers, tokenizer, vision tower activations.
   const overheadBytes = 0.5 * GB + (model.kind === "vision" ? 0.7 * GB : 0) + weightsBytes * 0.03
   const source =
     model.measuredCacheBytesPerToken !== undefined
       ? "measured"
-      : model.layers !== undefined && model.kvHeads !== undefined && model.headDim !== undefined
+      : model.layeredCache || (model.layers !== undefined && model.kvHeads !== undefined && model.headDim !== undefined)
         ? "config"
         : "heuristic"
   return { weightsBytes, contextBytes, overheadBytes, totalBytes: weightsBytes + contextBytes + overheadBytes, source }
@@ -161,15 +174,17 @@ export function plan(model: ModelFacts, shape: RunShape, target: Machine): Plan 
 
 /** The most parallel slots this model can serve at the given context without leaving the budget. */
 export function maxSlots(model: ModelFacts, contextTokens: number, cacheBits: RunShape["cacheBits"], target: Machine) {
-  const base = estimate(model, { contextTokens: 0, slots: 1, cacheBits })
-  const perSlot = cacheBytesPerToken(model, cacheBits) * contextTokens
+  const fixed = cacheFixedBytes(model, cacheBits)
+  // The estimate at no context already holds one slot's fixed part; take it out to count whole slots.
+  const base = estimate(model, { contextTokens: 0, slots: 1, cacheBits }).totalBytes - fixed
+  const perSlot = cacheBytesPerToken(model, cacheBits) * contextTokens + fixed
   if (perSlot <= 0) return 1
-  return Math.max(Math.floor((budget(target) - base.totalBytes) / perSlot), 0)
+  return Math.max(Math.floor((budget(target) - base) / perSlot), 0)
 }
 
 /** The longest context, in tokens, this model can hold across the given slots. */
 export function maxContext(model: ModelFacts, slots: number, cacheBits: RunShape["cacheBits"], target: Machine) {
-  const base = estimate(model, { contextTokens: 0, slots: 1, cacheBits })
+  const base = estimate(model, { contextTokens: 0, slots: Math.max(slots, 1), cacheBits })
   const perToken = cacheBytesPerToken(model, cacheBits) * Math.max(slots, 1)
   if (perToken <= 0) return 0
   return Math.max(Math.floor((budget(target) - base.totalBytes) / perToken), 0)

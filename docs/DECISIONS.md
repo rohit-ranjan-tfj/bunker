@@ -434,3 +434,36 @@ The file tools (read, edit, search) do not go through the shell, so every agent 
 - Files made before 2021 use xz compression and are refused with a message saying so.
 - Articles are shown as text. Pictures, tables, fact boxes and reference lists are left out.
 - The reference folder is not part of a backup.
+
+## D39: A model larger than memory is mapped from the SSD and run by the CPU
+
+**Choice.** A GGUF model whose plan does not fit the memory budget ("Runs from SSD" or "Overnight") is started with `--gpu-layers 0 --no-repack`: nothing is loaded onto the GPU and nothing is copied into memory; the file is mapped and the CPU reads the parts it needs. Every other model still goes onto the GPU whole. The picked list gains a "Slow" entry, Gemma 4 26B-A4B (13.6 GB, UD-IQ4_XS).
+
+**Measured** on this Mac with Gemma 4 26B-A4B, a mixture-of-experts model of 13.6 GB against a 12.7 GB budget, other apps holding about 9 GB, swap at about 5 GB before each run. Bare `llama-server`, 8,192-token context, two short questions and one of 1,459 tokens:
+
+| How it was loaded | Ready | Writes | Reads the long prompt | Memory free meanwhile | Swap |
+| --- | --- | --- | --- | --- | --- |
+| All on the GPU (what Bunker did for every model) | 15 s | fails: Metal reports out of memory, every request errors | | 2% | +2.9 GB |
+| The engine's own fitting (`--gpu-layers auto`) | 14 s | 13.6 to 13.9 tok/s | stopped by the guard | 5% | +1.9 GB and rising |
+| Expert weights on the CPU, the rest on the GPU (`--cpu-moe`) | 13 to 16 s | 9.3 to 10.5 tok/s | 54.5 tok/s | 27 to 33% | none |
+| CPU, weights repacked into memory (`--gpu-layers 0`) | 18 s | 12.5 to 15.0 tok/s | 34.4 tok/s | 49 to 62% | none |
+| CPU, weights mapped as they are (`--gpu-layers 0 --no-repack`) | 8 s | 11.8 to 14.4 tok/s | 46.9 tok/s | 66 to 76% | none |
+
+The last row is the only one that is fastest to start, leaves the most memory to everything else and adds no swap. The first row matters most: before this, a model larger than memory loaded and then failed every request.
+
+**Through Bunker, in Chat,** at a 32,768-token context: the first answer of a conversation began after 1 min 10 s (the 1,850-token prompt is read at about 30 tokens a second), a follow-up after 12 s, and it wrote 6.2, 6.8 and 4.3 tokens a second, about half the bare figure. Its answers were right, and it called the reminder tool correctly. The catalogue says "about a minute, then 4 to 7 tokens a second".
+
+**Context for such models.** Their weights are paged, so what must stay in memory is the context. The recommendation is now the longest context that takes no more than a quarter of the budget, one request at a time (before: the smallest context there is, 4,096 tokens at half precision). Only "Balanced" and "Quick" are offered as presets; the two that promise something that "fits" are left out.
+
+**Not measured.** A dense model larger than memory ("Overnight"); none was downloaded. It gets the same settings, on the reasoning that mapping is the only safe way to hold it, and it will be much slower than this one because every weight is used for every token. MLX models larger than memory are left to the MLX engine's own handling, untested.
+
+## D40: Context memory is counted per layer for Gemma, and the file header is read to its end
+
+Found while measuring D39; both made Gemma models look worse than they are.
+
+- **Context memory.** Gemma 3 and 4 keep the whole conversation in only some layers (every sixth in the 26B) and a window of the last 1,024 tokens in the rest, with different head counts and widths in the two kinds. Bunker multiplied layers by heads by width for all of them, and where the file gives one head count per layer it fell back to the attention head count. For the 26B that came to 983 KB a token; `llama-server`'s own log says 20 KB a token plus 300 MiB held whatever the length (640 MiB and 300 MiB at 32,768 tokens). The reader now works this out from the file (GGUF) or the config (MLX, following mlx-lm's own code for these models) and the estimate matches that log to the byte. Checked against the real 26B file; the MLX side is covered by tests only, no Gemma chat model for MLX being installed.
+- **Header.** A GGUF file's vocabulary sits before its chat template, and the reader stopped after 12 MB. Gemma's 262,000-token vocabulary pushes the template past that, so the model was recorded as unable to call tools or think, and the agent harness was told so. The reader now starts at 16 MB and reads on when the header was cut short.
+
+## D41: Engine logs are added to, and set aside when large
+
+`launch` handed the engine a plain file for its output, and a program given a plain file writes from the file's start. Each engine start therefore wrote over the beginning of the log while Bunker's own "starting" line went to the end. The last lines of the file, which are what Bunker quotes when an engine fails to start, could be from a run days earlier. The log is now opened for appending, a log over 8 MB is renamed to `.1` when the next engine starts, and the value after `--api-key` is not written to it.

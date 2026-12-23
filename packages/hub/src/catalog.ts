@@ -34,6 +34,15 @@ export const catalog: readonly Omit<CatalogEntry, "installed">[] = [
     approxBytes: 5.98e9,
   },
   {
+    repo: "unsloth/gemma-4-26B-A4B-it-GGUF",
+    title: "Gemma 4 26B",
+    role: "chat",
+    tier: "Slow",
+    why: "Much the most capable model that runs here, and larger than this Mac's memory: it is read from the SSD as it works. The first answer of a conversation takes about a minute, then it writes 4 to 7 tokens a second. For hard questions, and for work sent for later.",
+    approxBytes: 13.6e9,
+    variant: "UD-IQ4_XS",
+  },
+  {
     repo: "unsloth/Qwen3.5-4B-GGUF",
     title: "Qwen3.5 4B (GGUF)",
     role: "chat",

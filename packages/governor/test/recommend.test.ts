@@ -29,9 +29,27 @@ describe("recommend", () => {
     expect(recommend(small, mac16, { contextMax: 8192 }).shape.contextTokens).toBe(8192)
   })
 
-  test("falls back to the smallest shape for a model larger than memory", () => {
+  test("a model larger than memory gets one slot and the longest context a quarter of the budget holds", () => {
+    // Its weights are read from the SSD as needed, so the context is what has to stay in memory.
     const result = recommend(huge, mac16, { contextMax: 262144 })
     expect(result.plan.fit).toBe("overnight")
-    expect(result.shape).toEqual({ contextTokens: 4096, slots: 1, cacheBits: 8 })
+    expect(result.shape).toEqual({ contextTokens: 8192, slots: 1, cacheBits: 8 })
+    expect(result.plan.estimate.contextBytes).toBeLessThanOrEqual(result.plan.budgetBytes / 4)
+  })
+
+  test("a model larger than memory whose context is cheap keeps a long one at full precision", () => {
+    // Gemma 4 26B-A4B: 20 KB a token in the few layers that keep everything, 300 MiB in the rest.
+    const gemma: ModelFacts = {
+      id: "gemma-26b",
+      kind: "chat",
+      weightsBytes: 13.6e9,
+      params: 26e9,
+      activeParams: 4e9,
+      layeredCache: { bytesPerToken: 20480, fixedBytes: 300 * 1024 ** 2 },
+    }
+    const result = recommend(gemma, mac16, { contextMax: 262144 })
+    expect(result.plan.fit).toBe("ssd")
+    expect(result.shape).toEqual({ contextTokens: 32768, slots: 1, cacheBits: 16 })
+    expect(result.plan.estimate.contextBytes).toBe(20480 * 32768 + 300 * 1024 ** 2)
   })
 })

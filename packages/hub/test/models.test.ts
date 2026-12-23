@@ -40,6 +40,13 @@ describe("presets", () => {
     expect(byID(small).team.shape.slots).toBeGreaterThanOrEqual(2)
   })
 
+  test("a model larger than memory is offered its own choice and a short one, nothing that claims to fit", () => {
+    const huge: ModelFacts = { id: "35b", kind: "chat", weightsBytes: 22 * 1024 ** 3, params: 35e9, activeParams: 3e9 }
+    const presets = presetsFor(huge, mac, { contextTokens: 16384, slots: 1, cacheBits: 16 }, {}, 131072)
+    expect(presets.map((preset) => preset.id)).toEqual(["balanced", "quick"])
+    expect(presets.every((preset) => preset.plan.fit === "ssd")).toBe(true)
+  })
+
   test("a preset never asks for more context than the model has", () => {
     const presets = presetsFor(small, mac, { ...recommended, contextTokens: 4096 }, {}, 4096)
     presets.forEach((preset) => expect(preset.shape.contextTokens).toBeLessThanOrEqual(4096))

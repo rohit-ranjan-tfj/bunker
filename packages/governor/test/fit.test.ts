@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
   budget,
   cacheBytesPerToken,
+  cacheFixedBytes,
   classify,
   estimate,
   machine,
@@ -14,6 +15,48 @@ import {
 
 const GB = 1024 ** 3
 const air = machine(16 * GB)
+
+describe("models that keep only a window in most layers", () => {
+  const gemma: ModelFacts = {
+    id: "gemma-4-26b",
+    kind: "chat",
+    weightsBytes: 13.6e9,
+    layers: 30,
+    kvHeads: 8,
+    headDim: 512,
+    layeredCache: { bytesPerToken: 20480, fixedBytes: 300 * 1024 ** 2 },
+  }
+
+  test("the context costs what the layers really hold, not layers times heads times width", () => {
+    expect(cacheBytesPerToken(gemma, 16)).toBe(20480)
+    expect(cacheBytesPerToken(gemma, 8)).toBe(10240)
+    expect(cacheFixedBytes(gemma, 16)).toBe(300 * 1024 ** 2)
+    const shape = { contextTokens: 32768, slots: 1, cacheBits: 16 as const }
+    // What llama.cpp allocates for this model at this size: 640 MiB and 300 MiB.
+    expect(estimate(gemma, shape).contextBytes).toBe(940 * 1024 ** 2)
+    expect(estimate(gemma, { ...shape, slots: 2 }).contextBytes).toBe(2 * 940 * 1024 ** 2)
+    expect(estimate(gemma, shape).source).toBe("config")
+  })
+
+  test("slots and context are counted with the fixed part of every slot", () => {
+    const small = { ...gemma, weightsBytes: 6e9 }
+    const slots = maxSlots(small, 8192, 16, air)
+    const fits = (count: number) =>
+      estimate(small, { contextTokens: 8192, slots: count, cacheBits: 16 }).totalBytes <= budget(air)
+    expect(fits(slots)).toBe(true)
+    expect(fits(slots + 1)).toBe(false)
+    const longest = maxContext(small, 2, 16, air)
+    const within = (tokens: number) =>
+      estimate(small, { contextTokens: tokens, slots: 2, cacheBits: 16 }).totalBytes <= budget(air)
+    expect(within(longest)).toBe(true)
+    expect(within(longest + 1)).toBe(false)
+  })
+
+  test("a measured figure still wins", () => {
+    expect(cacheBytesPerToken({ ...gemma, measuredCacheBytesPerToken: 5000 }, 16)).toBe(5000)
+    expect(cacheFixedBytes({ ...gemma, measuredCacheBytesPerToken: 5000 }, 16)).toBe(0)
+  })
+})
 
 const qwen4b: ModelFacts = { id: "qwen3.5-4b-4bit", kind: "chat", weightsBytes: 3.06e9, params: 4e9 }
 const qwen9b: ModelFacts = { id: "qwen3.5-9b-4bit", kind: "chat", weightsBytes: 5.98e9, params: 9e9 }
