@@ -13,6 +13,7 @@ import { paneAgent, paneInfo } from "@/shell/panes"
 import { navigate, route, type SessionPane } from "@/shell/route"
 import { Composer } from "./composer"
 import { Docks } from "./docks"
+import { FolderPicker } from "./folder-picker"
 import { createModelChoice, providerID } from "./model"
 import { ModelPicker } from "./model-picker"
 
@@ -56,8 +57,16 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
   })
   const choice = createModelChoice(hub, pane, session)
   const [error, setError] = createSignal<string>()
-  // The folder a new Work or Code session will start in.
-  const [folder, setFolder] = createSignal<string>()
+  // The folder a new Work or Code session will start in; each pane remembers its last one.
+  const folderKey = () => `bunker.folder.${pane()}`
+  const [picked, setPicked] = createSignal<Record<string, string | undefined>>({})
+  const folder = () => picked()[pane()] ?? localStorage.getItem(folderKey()) ?? undefined
+  const [choosing, setChoosing] = createSignal(false)
+  function chooseFolder(next: string) {
+    localStorage.setItem(folderKey(), next)
+    setPicked((value) => ({ ...value, [pane()]: next }))
+    setChoosing(false)
+  }
   let scroller: HTMLDivElement | undefined
 
   data.watch(sessionID)
@@ -186,10 +195,27 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
         </button>
       </Show>
       <Show when={pane() !== "chat"}>
-        <span class="bk-chip" data-static="" title={directory()}>
-          <Icon name="folder" size={14} />
-          <span class="bk-truncate">{tildePath(directory(), home())}</span>
-        </span>
+        <Show
+          when={!sessionID()}
+          fallback={
+            <span class="bk-chip" data-static="" title={directory()}>
+              <Icon name="folder" size={14} />
+              <span class="bk-truncate">{tildePath(directory(), home())}</span>
+            </span>
+          }
+        >
+          <button
+            type="button"
+            class="bk-chip"
+            data-quiet=""
+            title={`Working in ${directory()}. Click to choose another folder.`}
+            onClick={() => setChoosing(true)}
+          >
+            <Icon name="folder" size={14} />
+            <span class="bk-truncate">{tildePath(directory(), home())}</span>
+            <Icon name="chevron" size={12} />
+          </button>
+        </Show>
       </Show>
     </>
   )
@@ -279,6 +305,9 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
           onStop={stop}
         />
       </div>
+      <Show when={choosing()}>
+        <FolderPicker current={directory()} onPick={chooseFolder} onClose={() => setChoosing(false)} />
+      </Show>
     </>
   )
 }

@@ -3,6 +3,30 @@
    without extra rules here. */
 
 @layer components {
+  .bk-shell,
+  .bk-layer {
+    --bk-radius: 12px;
+    --bk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --bk-ok: var(--v2-green-600, #2f9e55);
+    --bk-warn: var(--v2-yellow-600, #c99400);
+    --bk-danger: var(--v2-red-600, #d6453d);
+    --bk-bad: var(--v2-red-600, #d6453d);
+    --bk-accent: var(--v2-blue-600, #3b82f6);
+    color: var(--v2-text-text-base);
+    font-family: var(--font-family-sans);
+    font-size: 13px;
+  }
+
+  .bk-layer button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .bk-layer button:disabled {
+    cursor: default;
+  }
+
   .bk-shell {
     --bk-rail: 52px;
     --bk-side: 268px;
@@ -983,6 +1007,188 @@
 
   .bk-button[data-variant="quiet"]:not(:disabled):hover {
     background: var(--v2-background-bg-layer-03, var(--v2-background-bg-layer-02));
+  }
+
+  /* Dialogs */
+
+  .bk-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: start center;
+    padding: 12vh 16px 16px;
+  }
+
+  .bk-modal-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--v2-overlay-simple-overlay-scrim, rgb(0 0 0 / 36%));
+    animation: bk-fade 140ms var(--bk-ease);
+  }
+
+  .bk-modal {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 520px);
+    max-height: min(76vh, 640px);
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--v2-background-bg-base);
+    box-shadow:
+      0 0 0 1px var(--v2-border-border-base),
+      0 24px 60px -12px rgb(0 0 0 / 35%);
+    animation: bk-rise 180ms var(--bk-ease);
+  }
+
+  .bk-modal[data-size="small"] {
+    width: min(100%, 400px);
+  }
+
+  .bk-modal[data-size="large"] {
+    width: min(100%, 680px);
+  }
+
+  .bk-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 14px 6px 18px;
+  }
+
+  .bk-modal-head h2 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .bk-modal-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 18px 14px;
+  }
+
+  .bk-modal-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    box-shadow: inset 0 1px 0 var(--v2-border-border-muted);
+  }
+
+  .bk-modal-lead {
+    color: var(--v2-text-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .bk-inline-form {
+    display: flex;
+    gap: 6px;
+  }
+
+  .bk-inline-form input {
+    width: 160px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--v2-background-bg-layer-01);
+    box-shadow: inset 0 0 0 1px var(--v2-border-border-base);
+    color: inherit;
+    font: inherit;
+    outline: none;
+  }
+
+  .bk-inline-form input:focus {
+    box-shadow: inset 0 0 0 1.5px var(--v2-border-border-focus, var(--bk-accent));
+  }
+
+  .bk-recent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .bk-recent .bk-chip {
+    max-width: 180px;
+  }
+
+  .bk-trail {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    color: var(--v2-text-text-faint);
+    font-size: 12px;
+  }
+
+  .bk-trail button {
+    padding: 2px 5px;
+    border-radius: 6px;
+    color: var(--v2-text-text-muted);
+  }
+
+  .bk-trail button:not(:disabled):hover {
+    background: var(--v2-background-bg-layer-02);
+    color: var(--v2-text-text-base);
+  }
+
+  .bk-trail button:disabled {
+    color: var(--v2-text-text-base);
+    font-weight: 500;
+  }
+
+  .bk-folders {
+    display: flex;
+    flex-direction: column;
+    min-height: 180px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--v2-background-bg-layer-01);
+    box-shadow: inset 0 0 0 1px var(--v2-border-border-muted);
+  }
+
+  .bk-folder {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: 7px;
+    text-align: left;
+  }
+
+  .bk-folder:hover,
+  .bk-folder:focus-visible {
+    background: var(--v2-background-bg-layer-02);
+    outline: none;
+  }
+
+  .bk-folder .bk-truncate {
+    flex: 1;
+  }
+
+  .bk-turn {
+    color: var(--v2-text-text-faint);
+    transform: rotate(-90deg);
+  }
+
+  .bk-chosen strong {
+    color: var(--v2-text-text-base);
+    font-weight: 500;
+  }
+
+  @keyframes bk-fade {
+    from {
+      opacity: 0;
+    }
   }
 
   /* Pages (Models, Settings) */

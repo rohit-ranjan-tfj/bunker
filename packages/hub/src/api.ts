@@ -59,6 +59,17 @@ export type LocalModel = {
   readonly speed?: ModelSpeed
 }
 
+/** The folders inside one folder of the user's home, for choosing where an agent works. */
+export type FolderListing = {
+  readonly path: string
+  /** Missing at the home folder: browsing stops there. */
+  readonly parent?: string
+  readonly home: string
+  readonly folders: readonly { readonly name: string; readonly path: string }[]
+  /** How many files sit directly in this folder. */
+  readonly files: number
+}
+
 /** One suggested model for a job, from Bunker's starting set. */
 export type CatalogEntry = {
   readonly repo: string

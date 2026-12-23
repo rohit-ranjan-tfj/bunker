@@ -27,7 +27,7 @@ Done
 - Hub mounted at `/api/bunker`: status, live system readings, installed models with fit estimates and per-model settings, engine load and unload.
 - Chat on a real model from the browser: first token 1.8 s, 38 tok/s, title in 1.8 s (D11).
 
-## Milestone 1: shell, library, Chat, Work, Code, history (started 2026-12-23 22:10)
+## Milestone 1: shell, library, Chat, Work, Code, history (started 2026-12-23 21:25)
 
 Done
 - New shell: pane rail, per-pane history (search, pin, rename, export, delete), memory meter, start screens, composer with model picker and thinking switch, permission and question docks, Models pane with tuning (context, parallel requests, cache precision, thinking) and a live memory estimate.

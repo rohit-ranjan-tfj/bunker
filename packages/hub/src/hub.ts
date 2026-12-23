@@ -7,6 +7,7 @@ import type { HubEvent, Status } from "./api"
 import { createDb } from "./db"
 import { availableEngines, createEngines } from "./engines"
 import { createEvents } from "./events"
+import { createFiles } from "./files"
 import { createLibrary } from "./library"
 import { resolveHome } from "./home"
 import { createModels } from "./models"
@@ -90,6 +91,7 @@ export async function createHub(options: HubOptions = {}) {
   })
   const engines = createEngines({ home, db, models, emit: events.emit, router, budgetBytes: budget(target), fake })
   holder.engines = engines
+  createFiles({ home, db, router })
 
   /** Call after anything about installed models or their settings changes. */
   async function modelsChanged() {
