@@ -78,7 +78,7 @@ function History(props: { pane: SessionPane }) {
     () =>
       new Map(
         (query().trim() ? (found.latest ?? []) : []).flatMap((result) => {
-          const text = excerpt(result)
+          const text = excerpt(result, query())
           return text ? [[result.sessionID, text] as const] : []
         }),
       ),

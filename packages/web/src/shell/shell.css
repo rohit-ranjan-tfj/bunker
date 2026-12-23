@@ -4041,6 +4041,11 @@
     overflow: auto;
   }
 
+  /* The list of changes comes from the session kit, whose header has no side padding of its own. */
+  .bk-workbench-scroll .bk-review-head {
+    padding-inline: 14px !important;
+  }
+
   .bk-workbench-empty {
     display: grid;
     flex: 1;

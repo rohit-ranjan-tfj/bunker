@@ -165,7 +165,7 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
           id: `found:${result.sessionID}`,
           group: "Inside conversations",
           label: result.title.trim() || "Untitled",
-          hint: excerpt(result),
+          hint: excerpt(result, needle),
           icon: "search",
           run: () => open(result.sessionID),
         }),

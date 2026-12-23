@@ -108,7 +108,7 @@ export function Workbench(props: {
           <Show when={props.folder}>
             <button type="button" role="tab" aria-selected={tab() === "changes"} onClick={() => props.onTab("changes")}>
               Changes
-              <Show when={list().length > 0}>
+              <Show when={list().length > 0 && !undone()}>
                 <span class="bk-tab-count">{list().length}</span>
               </Show>
             </button>
