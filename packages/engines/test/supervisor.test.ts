@@ -203,6 +203,80 @@ describe("supervisor", () => {
   })
 })
 
+describe("helper models", () => {
+  const helpers: Record<string, ModelRef> = {
+    ...models,
+    "a/embed": { id: "a/embed", format: "fake", path: "/models/embed", bytes: 1e9 },
+  }
+  function make(idleMs = 0) {
+    const mlx = createFakeDriver({ kind: "mlx-fake", broken: ["a/broken"] })
+    const gguf: ReturnType<typeof createFakeDriver> = createFakeDriver({ kind: "gguf-fake", formats: ["gguf"] })
+    // The second engine holds one model only.
+    const single = { ...gguf.driver, side: undefined, sideUnload: undefined }
+    const supervisor = createSupervisor({
+      drivers: [mlx.driver, single],
+      resolve: (id) => helpers[id],
+      shape: () => shape,
+      idleUnloadMs: () => idleMs,
+    })
+    cleanup.push(() => supervisor.close())
+    return { supervisor, mlx }
+  }
+
+  test("a helper runs beside the chat model and is asked of the engine once", async () => {
+    const { supervisor, mlx } = make()
+    const lease = await supervisor.acquire("a/one")
+    const first = await supervisor.side("a/embed")
+    const second = await supervisor.side("a/embed")
+    expect(first).toEqual(second)
+    expect(first.model).toBe("a/embed")
+    expect(mlx.log).toEqual(["load a/one", "side a/embed"])
+    expect(supervisor.state().loaded?.id).toBe("a/one")
+    expect(supervisor.state().sides?.map((side) => side.id)).toEqual(["a/embed"])
+    lease.release()
+  })
+
+  test("switching the chat model leaves helpers alone", async () => {
+    const { supervisor, mlx } = make()
+    await supervisor.side("a/embed")
+    ;(await supervisor.acquire("a/one")).release()
+    ;(await supervisor.acquire("a/two")).release()
+    expect(mlx.log).toEqual(["side a/embed", "load a/one", "unload a/one", "load a/two"])
+    expect(supervisor.state().sides).toHaveLength(1)
+  })
+
+  test("a heavy job frees helpers too, and a helper asked for meanwhile waits for it", async () => {
+    const { supervisor, mlx } = make()
+    await supervisor.side("a/embed")
+    const order: string[] = []
+    const job = supervisor.claim("image", async () => {
+      order.push(`job start, helpers=${supervisor.state().sides?.length}`)
+      await Bun.sleep(20)
+      order.push("job end")
+    })
+    const after = supervisor.side("a/embed").then(() => order.push("helper ready"))
+    await Promise.all([job, after])
+    expect(order).toEqual(["job start, helpers=0", "job end", "helper ready"])
+    expect(mlx.log).toEqual(["side a/embed", "side-unload a/embed", "side a/embed"])
+  })
+
+  test("a helper is freed after the idle time, and comes back when asked for", async () => {
+    const { supervisor, mlx } = make(25)
+    await supervisor.side("a/embed")
+    await Bun.sleep(70)
+    expect(supervisor.state().sides).toEqual([])
+    await supervisor.side("a/embed")
+    expect(mlx.log).toEqual(["side a/embed", "side-unload a/embed", "side a/embed"])
+  })
+
+  test("an unknown helper, one no engine can hold, and one that fails are refused in plain words", async () => {
+    const { supervisor } = make()
+    expect(supervisor.side("a/none")).rejects.toThrow("not installed")
+    expect(supervisor.side("g/three")).rejects.toThrow("No engine can run gguf helper models")
+    expect(supervisor.side("a/broken")).rejects.toThrow("cannot load this model")
+  })
+})
+
 describe("gateway", () => {
   function gateway(input: { delay?: number } = {}) {
     const mlx = createFakeDriver({ kind: "mlx-fake", delay: input.delay })

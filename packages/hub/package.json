@@ -18,6 +18,7 @@
     "@bunker/engines": "workspace:*",
     "@bunker/governor": "workspace:*",
     "@bunker/images": "workspace:*",
+    "@bunker/knowledge": "workspace:*",
     "@bunker/library": "workspace:*",
     "@bunker/smallmodel": "workspace:*",
     "@bunker/swarm": "workspace:*",

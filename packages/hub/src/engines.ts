@@ -10,7 +10,7 @@ import { OFF, ON, prepare as prepareRequest, type Mode, type PolicyNote } from "
 import { existsSync } from "node:fs"
 import { chmod, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { bunkerAgents } from "./agents"
+import { bunkerAgents, type Personal } from "./agents"
 import { serverName, type ToolServer } from "./tools/server"
 import type { EngineSettings, EnginesInfo, HubEvent, LocalModel, WebAccess } from "./api"
 import type { Db } from "./db"
@@ -36,6 +36,8 @@ export type EnginesOptions = {
   readonly tools?: ToolServer
   /** Bunker's own source folder, for the Maintain agent. */
   readonly source?: string
+  /** What agents are told about the user. Read every time the config is written. */
+  readonly personal?: () => Personal | undefined
   /** Memory a model may use on this machine, from the governor. */
   readonly budgetBytes: number
   /** Add the scripted fake engine and its models. For tests and for trying the app without weights. */
@@ -110,7 +112,7 @@ export function createEngines(options: EnginesOptions) {
     supervisor,
     models: async () =>
       (await options.models.list())
-        .filter((model) => model.engine !== "none" && model.engine !== "mflux")
+        .filter((model) => model.role === "chat" && model.engine !== "none" && model.engine !== "mflux")
         .map((model) => ({ id: model.id, name: model.name, context: model.shape.contextTokens })),
     plan(body, model, context) {
       // BUNKER_DUMP_REQUESTS=1 keeps every request body under logs/requests, to see what the harness sends.
@@ -222,7 +224,7 @@ export function createEngines(options: EnginesOptions) {
       },
       ...(first ? { model: `${providerID}/${first.id}` } : {}),
       default_agent: "chat",
-      agents: bunkerAgents(web, options.source),
+      agents: bunkerAgents(web, options.source, options.personal?.()),
       ...(options.tools ? { mcp: { servers: { [serverName]: options.tools.config() } } } : {}),
       // The plan tool (todowrite) is opt-in upstream. Every Bunker agent that works in a folder uses it.
       experimental: { todo: true },

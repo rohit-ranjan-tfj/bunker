@@ -13,7 +13,8 @@ const contextSteps = [4096, 8192, 16384, 32768, 65536, 131072, 262144]
 
 const roleLabel: Record<LocalModel["role"], string> = {
   chat: "Chat",
-  embedding: "Embeddings",
+  embedding: "Search",
+  reranker: "Search ranking",
   image: "Images",
   "speech-to-text": "Speech to text",
   "text-to-speech": "Text to speech",

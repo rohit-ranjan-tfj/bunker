@@ -3,7 +3,8 @@
 // To add a pick, copy an entry and change it. Every field:
 //   repo         the Hugging Face repository, exactly as owner/name
 //   title        the name shown on the card
-//   role         what it is for: "chat", "image", "embedding", "speech-to-text", "text-to-speech" or "browser"
+//   role         what it is for: "chat", "image", "embedding", "reranker", "speech-to-text", "text-to-speech"
+//                or "browser"
 //   tier         a one-word label on the card, such as Fast, Balanced, Images
 //   why          one or two plain sentences on when to choose it
 //   approxBytes  the download size in bytes (3.06e9 is 3.06 GB); the real size is read when the card opens
@@ -59,19 +60,35 @@ export const catalog: readonly Omit<CatalogEntry, "installed">[] = [
     approxBytes: 5.33e9,
   },
   {
-    repo: "mlx-community/embeddinggemma-2-4bit",
+    repo: "mlx-community/embeddinggemma-2-8bit",
     title: "EmbeddingGemma 2",
     role: "embedding",
     tier: "Knowledge",
-    why: "Lets Bunker search your folders by meaning.",
-    approxBytes: 1.13e9,
+    why: "Lets Bunker search your folders and old conversations by meaning. Small and quick.",
+    approxBytes: 1.27e9,
+  },
+  {
+    repo: "mlx-community/Qwen3-Reranker-0.6B-4bit",
+    title: "Qwen3 Reranker 0.6B",
+    role: "reranker",
+    tier: "Knowledge",
+    why: "Puts search results in a better order. Optional; search works without it.",
+    approxBytes: 0.35e9,
   },
   {
     repo: "mlx-community/parakeet-tdt-0.6b-v3",
     title: "Parakeet 0.6B",
     role: "speech-to-text",
     tier: "Voice",
-    why: "Dictation and audio transcription.",
-    approxBytes: 2.5e9,
+    why: "Dictation and transcripts of audio files, in 25 European languages.",
+    approxBytes: 2.51e9,
+  },
+  {
+    repo: "mlx-community/Kokoro-82M-bf16",
+    title: "Kokoro 82M",
+    role: "text-to-speech",
+    tier: "Voice",
+    why: "Reads answers aloud.",
+    approxBytes: 0.39e9,
   },
 ]

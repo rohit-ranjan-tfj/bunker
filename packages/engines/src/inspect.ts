@@ -25,7 +25,7 @@ export type Inspected = {
   /** The chat template has a thinking switch. */
   readonly reasoning: boolean
   /** "chat", or what else the files say this is. */
-  readonly kind: "chat" | "embedding" | "speech-to-text" | "text-to-speech" | "image" | "unknown"
+  readonly kind: "chat" | "embedding" | "reranker" | "speech-to-text" | "text-to-speech" | "image" | "unknown"
 }
 
 type Json = Record<string, unknown>
@@ -52,11 +52,14 @@ function fromTemplate(template: string | undefined) {
 
 /** An MLX (or Transformers-style) model folder. */
 export async function inspectFolder(folder: string): Promise<Inspected> {
-  const [config, tokenizer, templateFile] = await Promise.all([
+  const [config, tokenizer, templateFile, sentence] = await Promise.all([
     json(path.join(folder, "config.json")),
     json(path.join(folder, "tokenizer_config.json")),
     readFile(path.join(folder, "chat_template.jinja"), "utf8").catch(() => undefined),
+    // Written by sentence-transformers for every embedding model, whatever it is built on.
+    json(path.join(folder, "config_sentence_transformers.json")),
   ])
+  const name = path.basename(folder).toLowerCase()
   // Multimodal models keep the language model's shape under `text_config`.
   const language = object(config?.text_config) ?? config ?? {}
   const pick = (key: string) => number(language[key]) ?? number(config?.[key])
@@ -67,15 +70,19 @@ export async function inspectFolder(folder: string): Promise<Inspected> {
   const type =
     `${text(config?.model_type) ?? ""} ${(Array.isArray(config?.architectures) ? config.architectures : []).join(" ")}`.toLowerCase()
   const template = templateFile ?? text(tokenizer?.chat_template)
-  const kind: Inspected["kind"] = /whisper|parakeet|canary|sensevoice/.test(type)
+  // Speech models often have no `model_type` at all, and a reranker has the same files as the chat model it is
+  // built on, so the folder's name is read as well.
+  const kind: Inspected["kind"] = /whisper|parakeet|canary|sensevoice|voxtral|moonshine/.test(`${type} ${name}`)
     ? "speech-to-text"
-    : /kokoro|tts|csm|dia\b|chatterbox/.test(type)
+    : /kokoro|tts|csm|dia\b|chatterbox/.test(`${type} ${name}`)
       ? "text-to-speech"
-      : /bert|embedding|sentence|e5|bge|gte/.test(type) && !template
-        ? "embedding"
-        : config && (template || layers)
-          ? "chat"
-          : "unknown"
+      : /rerank/.test(`${type} ${name}`)
+        ? "reranker"
+        : sentence || /embedding/.test(type) || (/bert|sentence|e5|bge|gte/.test(type) && !template)
+          ? "embedding"
+          : config && (template || layers)
+            ? "chat"
+            : "unknown"
   return {
     architecture: text(config?.model_type),
     contextMax: pick("max_position_embeddings") ?? number(tokenizer?.model_max_length),

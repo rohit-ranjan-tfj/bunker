@@ -406,6 +406,7 @@
         "@bunker/engines": "workspace:*",
         "@bunker/governor": "workspace:*",
         "@bunker/images": "workspace:*",
+        "@bunker/knowledge": "workspace:*",
         "@bunker/library": "workspace:*",
         "@bunker/smallmodel": "workspace:*",
         "@bunker/swarm": "workspace:*",
@@ -476,6 +477,15 @@
       "peerDependencies": {
         "@solidjs/meta": "^0.29.0",
         "solid-js": "^1.9.0",
+      },
+    },
+    "packages/knowledge": {
+      "name": "@bunker/knowledge",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
       },
     },
     "packages/latex": {
@@ -1355,6 +1365,8 @@
     "@bunker/images": ["@bunker/images@workspace:packages/images"],
 
     "@bunker/kit": ["@bunker/kit@workspace:packages/kit"],
+
+    "@bunker/knowledge": ["@bunker/knowledge@workspace:packages/knowledge"],
 
     "@bunker/library": ["@bunker/library@workspace:packages/library"],
 

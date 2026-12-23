@@ -49,6 +49,13 @@ export type Driver = {
   readonly formats: readonly ModelFormat[]
   load(model: ModelRef, shape: RunShape, report: (stage: string) => void): Promise<Endpoint>
   unload(model: ModelRef): Promise<void>
+  /**
+   * Where to reach a small helper model (search vectors, reranking, speech) that runs beside the chat model.
+   * The engine loads it at its first request. Only engines that can hold several models have this.
+   */
+  side?(model: ModelRef, report: (stage: string) => void): Promise<Endpoint>
+  /** Frees a helper model. */
+  sideUnload?(model: ModelRef): Promise<void>
   /** Stop the engine program and free everything it holds. */
   stop(): Promise<void>
   state(): EngineState

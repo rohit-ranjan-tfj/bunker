@@ -8,6 +8,7 @@ import { contextSteps, recommend } from "@bunker/governor/recommend"
 import { paramsFromBytes, SMALL_PARAMS } from "@bunker/smallmodel"
 import path from "node:path"
 import type { LocalModel, ModelFormat, ModelRole, ModelSettings, ModelSpeed, Preset } from "./api"
+import { catalog } from "./catalog"
 import type { Db } from "./db"
 
 /** What the library's store reports for one install. */
@@ -151,7 +152,13 @@ export function modelID(installed: InstalledModel) {
 
 function roleOf(installed: InstalledModel, inspected: Inspected): ModelRole {
   if (installed.format === "mflux") return "image"
-  if (inspected.kind === "unknown") return /embed/i.test(installed.repo) ? "embedding" : "other"
+  if (inspected.kind === "unknown") {
+    if (/rerank/i.test(installed.repo)) return "reranker"
+    if (/embed/i.test(installed.repo)) return "embedding"
+    if (/whisper|parakeet/i.test(installed.repo)) return "speech-to-text"
+    if (/kokoro|tts/i.test(installed.repo)) return "text-to-speech"
+    return "other"
+  }
   if (inspected.kind === "image") return "image"
   return inspected.kind
 }
@@ -188,7 +195,7 @@ export function createModels(options: ModelsOptions) {
       kind:
         role === "image"
           ? "image"
-          : role === "embedding"
+          : role === "embedding" || role === "reranker"
             ? "embedding"
             : role === "chat"
               ? inspected.vision
@@ -215,10 +222,14 @@ export function createModels(options: ModelsOptions) {
       id,
       installedID: installed.id,
       repo: installed.repo,
-      name: displayName(installed.repo, inspected),
+      // A model from Bunker's own picks keeps the name its card has.
+      name:
+        catalog.find((entry) => entry.repo === installed.repo && !entry.variant)?.title ??
+        displayName(installed.repo, inspected),
       format: installed.format,
       engine:
-        role === "chat" || role === "embedding"
+        // The MLX engine also serves the small helper models: search vectors, reranking and speech.
+        role === "chat" || (role !== "image" && role !== "other" && installed.format === "mlx")
           ? (options.engines[installed.format] ?? "none")
           : installed.format === "mflux"
             ? "mflux"

@@ -17,6 +17,7 @@ import { BrowserPane, BrowserQuestions } from "@/browser/browser"
 import { ArenaPane } from "@/arena/arena"
 import { AutomationsPane } from "@/automations/automations"
 import { InboxPane, InboxToast } from "@/inbox/inbox"
+import { KnowledgePane, MemoryToast } from "@/knowledge/knowledge"
 import { SwarmsPane } from "@/swarms/swarms"
 import { Soon } from "./soon"
 
@@ -137,6 +138,9 @@ export function Shell() {
           <Match when={route().pane === "arena"}>
             <ArenaPane onToggleSidebar={toggleSidebar} open={route().id} />
           </Match>
+          <Match when={route().pane === "knowledge"}>
+            <KnowledgePane onToggleSidebar={toggleSidebar} />
+          </Match>
           <Match when={route().pane === "automations"}>
             <AutomationsPane onToggleSidebar={toggleSidebar} />
           </Match>
@@ -155,6 +159,7 @@ export function Shell() {
         </Switch>
       </main>
       <InboxToast />
+      <MemoryToast />
       <Palette open={palette()} onClose={() => setPalette(false)} />
     </div>
   )

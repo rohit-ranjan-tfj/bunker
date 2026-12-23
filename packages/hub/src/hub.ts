@@ -20,6 +20,7 @@ import { createBrowserRoutes } from "./browser"
 import { createArena } from "./arena"
 import { createComplete, createStream } from "./complete"
 import { createInbox } from "./inbox"
+import { createKnowledgeRoutes } from "./knowledge"
 import { createNotifier } from "./notify"
 import { createSessions, type SessionsServer } from "./sessions"
 import { createSwarms } from "./swarms"
@@ -131,6 +132,7 @@ export async function createHub(options: HubOptions = {}) {
     engines?: ReturnType<typeof createEngines>
     changed?: () => Promise<void>
     forget?: (id: string) => void
+    knowledge?: ReturnType<typeof createKnowledgeRoutes>
   } = {}
   // Where Bunker's own source is: the folder the Maintain agent works in.
   const source = options.source ?? path.resolve(import.meta.dir, "../../..")
@@ -190,11 +192,27 @@ export async function createHub(options: HubOptions = {}) {
     search: privacy.search,
     tools,
     source,
+    personal: () =>
+      holder.knowledge && { knowledge: holder.knowledge.hasSources(), memories: holder.knowledge.memories() },
   })
   holder.engines = engines
   const attached: { server?: SessionsServer } = {}
   const sessions = createSessions({ server: () => attached.server })
   const files = createFiles({ home, db, router })
+  const knowledge = createKnowledgeRoutes({
+    home,
+    db,
+    router,
+    emit: events.emit,
+    models: () => models.list(),
+    side: (id) => engines.supervisor.side(id),
+    inside: files.inside,
+    changed: () => engines.writeConfig(),
+    now: options.now,
+  })
+  holder.knowledge = knowledge
+  knowledge.tools.forEach(tools.add)
+  await knowledge.refresh()
   const swarms = createSwarms({
     home,
     router,
@@ -277,6 +295,7 @@ export async function createHub(options: HubOptions = {}) {
   /** Call after anything about installed models or their settings changes. */
   async function modelsChanged() {
     models.invalidate()
+    await knowledge.refresh()
     await engines.writeConfig()
     events.emit({ type: "models.updated" })
   }
@@ -335,6 +354,7 @@ export async function createHub(options: HubOptions = {}) {
       clearInterval(sampler)
       automations.close()
       arena.close()
+      knowledge.close()
       await tools.close()
       await browser.close()
       await pictures.close()

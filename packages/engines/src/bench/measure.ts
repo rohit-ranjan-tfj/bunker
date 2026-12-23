@@ -139,7 +139,12 @@ function round(value: number, digits: number) {
   return Math.round(value * factor) / factor
 }
 
-async function streamOnce(target: BenchTarget, prompt: string, maxTokens: number, signal?: AbortSignal): Promise<StreamResult> {
+async function streamOnce(
+  target: BenchTarget,
+  prompt: string,
+  maxTokens: number,
+  signal?: AbortSignal,
+): Promise<StreamResult> {
   const started = performance.now()
   const failed = (error: string): StreamResult => ({
     ok: false,
@@ -297,7 +302,15 @@ export async function runBench(target: BenchTarget, overrides: Partial<BenchOpti
 
   options.onProgress?.(steps, steps, "Reading a long document")
   const long = options.signal?.aborted
-    ? await Promise.resolve<StreamResult>({ ok: false, error: "stopped", ttftMs: 0, totalMs: 0, promptTokens: 0, completionTokens: 0, genTokensPerSecond: 0 })
+    ? await Promise.resolve<StreamResult>({
+        ok: false,
+        error: "stopped",
+        ttftMs: 0,
+        totalMs: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        genTokensPerSecond: 0,
+      })
     : await streamOnce(target, longPrompt(options.longPromptTokens), 24, options.signal)
   return {
     target,

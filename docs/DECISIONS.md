@@ -232,3 +232,36 @@ Not built: a page that links to other local files (its own `style.css`) shows wi
 One question to two, three or four installed models, answers side by side (`packages/hub/src/arena.ts`, the Arena pane). Only one model fits in memory, so they take turns: the one already loaded answers first, the others are loaded as their turn comes. Each answer streams in and shows its speed, the time to its first word (which includes loading) and its length. "Best answer" marks the one you preferred; the marks add up to a tally per model, which is this Mac's own ranking for the questions you actually ask. One comparison at a time; the newest 60 are kept.
 
 Measured: a two-line poem with a reason, thinking off. Qwen3.5 9B (already loaded) 28 tokens a second, first word after 0.2 s. Qwen3.5 4B 47 tokens a second, first word after 3.7 s, most of which is the swap.
+
+## D28: Knowledge is a small package of our own on two helper models the MLX engine already serves
+
+Chosen 2026-12-24.
+
+**What was needed:** chat with your own folders with citations, memories the user approves, and import of ChatGPT and Claude exports.
+
+**What was chosen**
+
+- **Models:** `mlx-community/embeddinggemma-2-8bit` for vectors (released October 2026, the newest generation on the mlx-community listing; 1.27 GB on disk, 0.9 GB in memory, 768 numbers per passage) and `mlx-community/Qwen3-Reranker-0.6B-4bit` for ordering (0.35 GB). Both are served by the omlx engine we already run, at `/v1/embeddings` and `/v1/rerank`, so no second engine was added.
+- **Engine layer:** a "helper model" path. `Driver.side()` returns where to reach a small model that runs beside the chat model; the supervisor hands it out, frees it after the same idle time as the chat model, and frees it before an image job. One heavy model at a time is unchanged.
+- **Search:** `packages/knowledge`, written here: files are cut into passages of about 1,200 characters that follow paragraphs and headings and keep their line numbers; vectors and a full-text index live in one SQLite file (`~/Bunker/db/knowledge.db`); a question is asked both ways (nearest vectors, matching words), the two lists are joined by reciprocal rank, and the reranker orders the best 16. Passages the reranker scores under 0.02 are dropped, so an agent is not handed unrelated text.
+- **Reading files:** text, Markdown, code and web pages directly; PDF, Word, slides, spreadsheets and e-books through `markitdown`, which is already installed with omlx (the Mac's `textutil` covers Word files if it is missing). Reading again only touches files whose size or date changed. Limits: 5,000 files per folder, 40 MB per file.
+- **Agents:** two tools, `bunker_knowledge` (search; answers with numbered passages, file and lines) and `bunker_remember` (suggests one sentence). Chat, Work and Code are told about the first only when something has been added to Knowledge.
+- **Memories:** agents only suggest. A suggestion shows as a question over any pane ("Remember this?") and in the Knowledge pane; only kept ones are added to the agents' prompts (newest first, 2,000 characters at most).
+- **Imports:** the `conversations.json` of either service, given as the archive, the unpacked folder or the file. Each conversation becomes a Markdown file under `~/Bunker/files/imports/`, named by day and title, and that folder is searched like any other. For ChatGPT only the current branch of an edited conversation is kept.
+
+**Why our own package and not a framework:** the whole job is about 700 lines on top of SQLite and two HTTP calls. LlamaIndex, LangChain or a vector database would add a Python or server dependency larger than the feature, and a brute-force scan of a personal library is fast: 10,000 passages of 768 numbers is one 30 MB block and a few milliseconds.
+
+**Measured on this Mac (24 Dec, other apps holding about 9 GB)**
+
+- EmbeddingGemma 2 loads in 11 s; 32 passages of about 1,200 characters embed in 0.4 s.
+- Wording matters: with the model's own prefixes on both sides (`task: search result | query:` and `title: … | text:`) the right passage led the runner-up by 0.24 and 0.30 on two of three test questions, against 0.19 and 0.23 with none, so the prefixes are used.
+- The reranker scores 16 long passages in 0.5 s. Right passages scored 0.09 to 0.99, unrelated ones under 0.001.
+- A folder of seven notes (Markdown, text, one PDF, one Word file) was read in about 14 s, most of it starting the converter for the PDF. Seven test questions each put the right file first; a search takes 0.1 to 0.2 s once the models are in memory.
+- Qwen3.5 4B in Chat, asked "What pressure should my boiler be at, and when was it last serviced?", called the search tool by itself and answered correctly from the note in 15 s, with the chat model and both helper models in memory together and swap unchanged.
+- "Please remember that I am vegetarian and that I prefer metric units." gave two suggestions; after keeping one, a new conversation asked for a dinner began "You're vegetarian, so…".
+
+**Limits**
+
+- Scanned PDFs have no text and are listed as left out; there is no OCR step yet (the vision model could do it).
+- Folders are read when added, when "Read again" is pressed, and after a search if the last read was over an hour ago. Nothing watches the disk.
+- Pictures are not indexed, although EmbeddingGemma 2 can embed them.

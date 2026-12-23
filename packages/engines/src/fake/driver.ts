@@ -16,12 +16,17 @@ export function createFakeDriver(
 ) {
   const kind = options.kind ?? "fake"
   const log: string[] = []
-  const current: { fake?: ReturnType<typeof startFake>; model?: string } = {}
+  const current: { fake?: ReturnType<typeof startFake>; model?: string; sides: Set<string> } = { sides: new Set() }
 
-  async function stop() {
+  async function unloadModel() {
     current.fake?.stop()
     current.fake = undefined
     current.model = undefined
+  }
+
+  async function stop() {
+    current.sides.clear()
+    await unloadModel()
   }
 
   const driver: Driver = {
@@ -32,18 +37,32 @@ export function createFakeDriver(
       report("Loading weights")
       if (options.loadMs) await Bun.sleep(options.loadMs)
       if (options.broken?.includes(model.id)) throw new Error("The fake engine cannot load this model.")
-      await stop()
+      await unloadModel()
       current.fake = startFake({ delay: options.delay ?? 0, models: [model.id] })
       current.model = model.id
       return { url: current.fake.url, model: model.id }
     },
     async unload(model) {
       log.push(`unload ${model.id}`)
-      await stop()
+      await unloadModel()
+    },
+    async side(model) {
+      log.push(`side ${model.id}`)
+      if (options.broken?.includes(model.id)) throw new Error("The fake engine cannot load this model.")
+      current.sides.add(model.id)
+      return { url: "http://127.0.0.1:9/v1", model: model.id }
+    },
+    async sideUnload(model) {
+      log.push(`side-unload ${model.id}`)
+      current.sides.delete(model.id)
     },
     stop,
     state(): EngineState {
-      return { kind, status: current.fake ? "running" : "stopped", url: current.fake?.url }
+      return {
+        kind,
+        status: current.fake || current.sides.size > 0 ? "running" : "stopped",
+        url: current.fake?.url,
+      }
     },
   }
   return { driver, log, requests: () => current.fake?.requests ?? [] }

@@ -29,7 +29,7 @@ export type { SwarmAgent, SwarmEvent, SwarmField, SwarmRun }
 export type { ImageJob, ImageLimits, ImageModel, ImagePreset, ImageRecord, ImagesEvent, ImagesState }
 export type { DiskUsage, Download, Plan, RunShape, SupervisorState, SystemFacts, SystemSample, Usage }
 
-export type ModelRole = "chat" | "embedding" | "image" | "speech-to-text" | "text-to-speech" | "other"
+export type ModelRole = "chat" | "embedding" | "reranker" | "image" | "speech-to-text" | "text-to-speech" | "other"
 export type ModelFormat = "mlx" | "gguf" | "mflux" | "other"
 export type Thinking = "auto" | "on" | "off"
 
@@ -477,6 +477,7 @@ export type HubEvent =
   | { readonly type: "browser.frame"; readonly session: string; readonly at: number }
   | { readonly type: "automations.updated" }
   | { readonly type: "arena.updated"; readonly id: string }
+  | { readonly type: "knowledge.updated" }
   | { readonly type: "inbox.updated"; readonly unread: number; readonly arrived?: InboxItem }
   | { readonly type: "engines.updated"; readonly state: SupervisorState }
   | { readonly type: "engines.usage"; readonly usage: Usage }
@@ -556,4 +557,38 @@ export type ArenaInput = {
   readonly models: readonly string[]
   readonly thinking?: boolean
   readonly maxTokens?: number
+}
+
+// Knowledge: folders and imported conversations that can be searched, and what Bunker remembers about the user.
+
+export type KnowledgeSource = import("@bunker/knowledge").Source
+export type KnowledgeHit = import("@bunker/knowledge").Hit
+
+/** One thing Bunker has been asked to remember. Agents suggest; only the user keeps. */
+export type Memory = {
+  readonly id: string
+  readonly text: string
+  readonly created: number
+  readonly status: "kept" | "suggested"
+}
+
+export type KnowledgeInfo = {
+  readonly sources: readonly KnowledgeSource[]
+  /** The source being read now, and how far along it is. */
+  readonly progress?: import("@bunker/knowledge").Progress
+  /** Sources waiting their turn to be read. */
+  readonly waiting: readonly string[]
+  /** The installed search models. Without an embedder nothing can be indexed or searched. */
+  readonly models: {
+    readonly embedder?: { readonly id: string; readonly name: string }
+    readonly reranker?: { readonly id: string; readonly name: string }
+  }
+  readonly memories: readonly Memory[]
+}
+
+export type KnowledgeSearch = {
+  readonly query: string
+  readonly hits: readonly KnowledgeHit[]
+  readonly ms: number
+  readonly reranked: boolean
 }

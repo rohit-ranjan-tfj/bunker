@@ -11,6 +11,7 @@ export const paneIDs = [
   "swarms",
   "arena",
   "browser",
+  "knowledge",
   "automations",
   "inbox",
   "maintain",

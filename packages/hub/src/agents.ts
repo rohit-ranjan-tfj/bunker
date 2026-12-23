@@ -121,7 +121,27 @@ const maintainRules: Rule[] = [
 ]
 
 /** Agent entries for the harness config. `source` is Bunker's own source folder; without it there is no Maintain. */
-export function bunkerAgents(web: WebAccess = "off", source?: string) {
+/** What agents know about this user: whether there is anything to search, and what they asked to have remembered. */
+export type Personal = { readonly knowledge: boolean; readonly memories: readonly string[] }
+
+/** The lines every agent that talks with the user gets about them. Empty when there is nothing to say. */
+export function personalNote(personal?: Personal) {
+  if (!personal) return ""
+  const parts = [
+    personal.knowledge
+      ? "The user's own notes, documents and past conversations can be searched with bunker_knowledge. Use it when a question may be answered there, and name the files you used."
+      : "",
+    "When the user tells you a lasting fact about themselves or how they like things done, save it with bunker_remember.",
+    personal.memories.length > 0
+      ? `What the user has asked you to remember:\n${personal.memories.map((memory) => `- ${memory}`).join("\n")}`
+      : "",
+  ].filter(Boolean)
+  return `\n\n${parts.join("\n\n")}`
+}
+
+export function bunkerAgents(web: WebAccess = "off", source?: string, personal?: Personal) {
+  const about = personalNote(personal)
+  const own = personal ? [allow("bunker_knowledge"), allow("bunker_remember")] : []
   return {
     ...(source
       ? {
@@ -149,19 +169,20 @@ export function bunkerAgents(web: WebAccess = "off", source?: string) {
           : "Conversation that can look things up on the web.",
       mode: "primary",
       color: "#4f8cff",
-      system: chatPrompt(web),
-      permissions: [denyAll, allow("bunker_image_generate"), allow("bunker_remind"), ...webRules(web)],
+      system: chatPrompt(web) + about,
+      permissions: [denyAll, allow("bunker_image_generate"), allow("bunker_remind"), ...own, ...webRules(web)],
     },
     work: {
       description: "Works with the files in a folder you choose: documents, notes, data.",
       mode: "primary",
       color: "#35a66f",
-      system: workPrompt(web),
+      system: workPrompt(web) + about,
       // The browser asks the user itself before a new site, a form or a download, so the tool needs no second question.
       permissions: [
         ...lookFreelyAskToChange,
         allow("bunker_image_generate"),
         allow("bunker_remind"),
+        ...own,
         ...webRules(web),
         ...(web === "off" ? [] : [allow("bunker_browser")]),
       ],
@@ -170,8 +191,8 @@ export function bunkerAgents(web: WebAccess = "off", source?: string) {
       description: "Builds and changes software in a project folder, and runs its commands.",
       mode: "primary",
       color: "#b66dff",
-      system: codePrompt(web),
-      permissions: [...lookFreelyAskToChange, allow("bunker_remind"), ...webRules(web)],
+      system: codePrompt(web) + about,
+      permissions: [...lookFreelyAskToChange, allow("bunker_remind"), ...own, ...webRules(web)],
     },
   }
 }

@@ -34,6 +34,13 @@ export const panes: readonly PaneInfo[] = [
   },
   { id: "browser", label: "Browser", icon: "browser", summary: "An agent that uses the web for you.", group: "make" },
   {
+    id: "knowledge",
+    label: "Knowledge",
+    icon: "brain",
+    summary: "Your folders and old conversations, searchable. What Bunker remembers.",
+    group: "manage",
+  },
+  {
     id: "automations",
     label: "Automations",
     icon: "automations",

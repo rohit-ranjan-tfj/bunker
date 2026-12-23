@@ -25,6 +25,13 @@ export type SupervisorState = {
   /** A heavy non-model job (for example an image) that holds memory right now. */
   readonly claim?: { readonly label: string; readonly since: number }
   readonly error?: { readonly id: string; readonly message: string; readonly at: number }
+  /** Small helper models (search, speech) held beside the chat model. */
+  readonly sides?: readonly {
+    readonly id: string
+    readonly engine: string
+    readonly bytes: number
+    readonly lastUsed: number
+  }[]
 }
 
 export type Lease = { readonly endpoint: Endpoint; readonly release: () => void }
@@ -54,6 +61,9 @@ type Loaded = {
   /** Requests waiting for a free slot, oldest first. Called with true when handed a slot. */
   waiting: ((granted: boolean) => void)[]
 }
+
+/** A helper model that runs beside the chat model. */
+type Side = { model: ModelRef; driver: Driver; endpoint: Endpoint; lastUsed: number; pid?: number }
 
 export class EngineError extends Error {
   constructor(
@@ -85,7 +95,9 @@ export function createSupervisor(options: SupervisorOptions) {
     /** Tells the holder of the claim that a model request is waiting for the memory. */
     wanted?: () => void
     closed: boolean
-  } = { pending: 0, queue: Promise.resolve(), drained: [], closed: false }
+    sides: Map<string, Side>
+    sideIdle?: ReturnType<typeof setTimeout>
+  } = { pending: 0, queue: Promise.resolve(), drained: [], closed: false, sides: new Map() }
 
   function snapshot(): SupervisorState {
     const loaded = state.loaded
@@ -103,6 +115,12 @@ export function createSupervisor(options: SupervisorOptions) {
       loading: state.loading,
       claim: state.claim,
       error: state.error,
+      sides: Array.from(state.sides.values(), (side) => ({
+        id: side.model.id,
+        engine: side.driver.kind,
+        bytes: side.model.bytes,
+        lastUsed: side.lastUsed,
+      })),
     }
   }
 
@@ -246,6 +264,64 @@ export function createSupervisor(options: SupervisorOptions) {
     return serial(release)
   }
 
+  async function dropSides(only?: (side: Side) => boolean) {
+    const dropped = Array.from(state.sides.values()).filter((side) => !only || only(side))
+    dropped.forEach((side) => state.sides.delete(side.model.id))
+    for (const side of dropped) await side.driver.sideUnload?.(side.model).catch(() => undefined)
+    if (dropped.length > 0) changed()
+  }
+
+  function scheduleSideIdle() {
+    clearTimeout(state.sideIdle)
+    const after = options.idleUnloadMs?.() ?? 0
+    if (after <= 0 || state.closed || state.sides.size === 0) return
+    state.sideIdle = setTimeout(() => {
+      const cutoff = now() - after
+      void serial(() => dropSides((side) => side.lastUsed <= cutoff))
+        .catch(() => undefined)
+        .then(scheduleSideIdle)
+    }, after)
+  }
+
+  /**
+   * Where to send requests for a small helper model: search vectors, reranking, speech. It runs beside the chat
+   * model, in the same engine, and is freed after the same idle time. Call this before every request, so the
+   * model counts as in use; it waits while an image job holds the memory.
+   */
+  async function side(id: string): Promise<Endpoint> {
+    /** The helper as handed out before, unless the engine program stopped or restarted (which moves it). */
+    const held = () => {
+      const known = state.sides.get(id)
+      const engine = known?.driver.state()
+      if (!known || engine?.status !== "running" || engine.pid !== known.pid) return undefined
+      known.lastUsed = now()
+      return known.endpoint
+    }
+    // With a transition waiting or running (a heavy job, a model switch) the request takes its turn behind it.
+    const ready = state.pending === 0 ? held() : undefined
+    if (ready) return ready
+    // An image model kept only to be quick next time can give the memory back now.
+    state.wanted?.()
+    return serial(async () => {
+      const again = held()
+      if (again) return again
+      state.sides.delete(id)
+      const model = await options.resolve(id)
+      if (!model) throw new EngineError(`The model "${id}" is not installed.`, "unknown_model")
+      const driver = options.drivers.find((candidate) => candidate.formats.includes(model.format) && candidate.side)
+      if (!driver?.side) throw new EngineError(`No engine can run ${model.format} helper models.`, "no_engine")
+      const endpoint = await driver
+        .side(model, () => undefined)
+        .catch((cause: unknown) => {
+          throw new EngineError(cause instanceof Error ? cause.message : String(cause), "load_failed")
+        })
+      state.sides.set(id, { model, driver, endpoint, lastUsed: now(), pid: driver.state().pid })
+      scheduleSideIdle()
+      changed()
+      return endpoint
+    })
+  }
+
   /**
    * Runs a heavy job with no model in memory. Model requests wait until it ends. `wanted` is called each time
    * one starts waiting, so a job that keeps memory only to be quick next time can end early.
@@ -253,6 +329,7 @@ export function createSupervisor(options: SupervisorOptions) {
   function claim<Result>(label: string, work: () => Promise<Result>, hooks: { wanted?: () => void } = {}) {
     return serial(async () => {
       await release()
+      await dropSides()
       state.claim = { label, since: now() }
       state.wanted = hooks.wanted
       changed()
@@ -267,6 +344,8 @@ export function createSupervisor(options: SupervisorOptions) {
   async function close() {
     state.closed = true
     clearTimeout(state.idle)
+    clearTimeout(state.sideIdle)
+    state.sides.clear()
     state.drained.splice(0).forEach((resolve) => resolve())
     const loaded = state.loaded
     state.loaded = undefined
@@ -275,7 +354,7 @@ export function createSupervisor(options: SupervisorOptions) {
     await Promise.all(options.drivers.map((driver) => driver.stop().catch(() => undefined)))
   }
 
-  return { acquire, unload, claim, state: snapshot, close }
+  return { acquire, unload, claim, side, state: snapshot, close }
 }
 
 export type Supervisor = ReturnType<typeof createSupervisor>

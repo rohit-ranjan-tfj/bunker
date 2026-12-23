@@ -1,0 +1,6 @@
+export { chunkText } from "./chunk"
+export { extract, fileKind, htmlText, walk } from "./extract"
+export { conversationMarkdown, fileName, parseExport, type Conversation, type Export } from "./imports"
+export { createKnowledge, KnowledgeError, type Knowledge, type KnowledgeOptions } from "./knowledge"
+export { fuse, keywordQuery, nearest, normalize } from "./search"
+export type { Chunk, Converter, Embedder, Hit, Progress, Reranker, Source, SourceKind, SourceStatus } from "./types"

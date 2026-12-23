@@ -76,6 +76,20 @@ Not done yet
 
 - Test conversations from these checks are still in the history lists; the final pass removes them.
 
+## Milestone 7: previews, arena, knowledge (00:55 to 02:35, 24 Dec)
+
+Done
+
+- Previews beside the conversation (pages, drawings, diagrams, formulas, documents, pictures), served from their own address with their own rules; see D26.
+- Arena: one question to two to four models in turn, with speed figures, "Best answer" picks and a tally; see D27.
+- Knowledge: `packages/knowledge` (25 tests), helper models in the engine layer (5 new tests), hub routes and tools (7 tests), the Knowledge pane, memories with a "Remember this?" question, ChatGPT and Claude imports; see D28.
+- Downloaded for it and for voice: EmbeddingGemma 2 (1.27 GB), Qwen3 Reranker 0.6B (0.35 GB), Parakeet 0.6B v3 (2.51 GB), Kokoro 82M (0.39 GB). Weights on disk: 21 GB of the 30 GB cap; 27 GB free.
+
+Not done yet
+
+- Voice (the models are on disk), data analysis, the tier-4 extras.
+- The test folder `~/Bunker/files/work/knowledge-check`, the sample import and the test conversations are still there; the final pass removes them.
+
 Open
 
 - Commits use a local placeholder identity (`Bunker build <bunker@localhost>`) because this Mac has no git identity set. Change it with `git config user.name` and `git config user.email` in `bunker/` if you want your own on later commits.

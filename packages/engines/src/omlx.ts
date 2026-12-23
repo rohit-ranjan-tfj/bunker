@@ -152,16 +152,23 @@ export function createOmlx(options: OmlxOptions): Driver {
     throw new Error(`omlx does not see a model at ${model.path}.`)
   }
 
+  /** The engine's name for a model, rescanning the models folder when it was added after omlx started. */
+  function resolveName(url: string, model: ModelRef) {
+    return nameOf(url, model).catch(async () => {
+      await admin(url, "/admin/api/reload", { method: "POST", timeoutMs: 60_000 })
+      return nameOf(url, model)
+    })
+  }
+
+  // Helper models this driver has handed out, by model id, so they can be freed by name.
+  const sides = new Map<string, string>()
+
   return {
     kind: "omlx",
     formats: ["mlx"],
     async load(model, shape, report) {
       const url = await server(report)
-      // A model added after omlx started is only seen after a rescan.
-      const name = await nameOf(url, model).catch(async () => {
-        await admin(url, "/admin/api/reload", { method: "POST", timeoutMs: 60_000 })
-        return nameOf(url, model)
-      })
+      const name = await resolveName(url, model)
       const id = encodeURIComponent(name)
       await admin(url, `/admin/api/models/${id}/settings`, { method: "PUT", body: JSON.stringify(omlxSettings(shape)) })
       report("Loading weights")
@@ -179,7 +186,27 @@ export function createOmlx(options: OmlxOptions): Driver {
         timeoutMs: 60_000,
       }).catch(() => undefined)
     },
-    stop,
+    async side(model, report) {
+      const url = await server(report)
+      const name = await resolveName(url, model)
+      sides.set(model.id, name)
+      // omlx loads it at the first request and, when memory runs short, drops whichever model was used longest ago.
+      return { url: `${url}/v1`, model: name, headers: { authorization: `Bearer ${key}` } }
+    },
+    async sideUnload(model) {
+      const url = current.url
+      const name = sides.get(model.id)
+      sides.delete(model.id)
+      if (!url || !name || !current.process?.alive()) return
+      await admin(url, `/admin/api/models/${encodeURIComponent(name)}/unload`, {
+        method: "POST",
+        timeoutMs: 60_000,
+      }).catch(() => undefined)
+    },
+    async stop() {
+      sides.clear()
+      await stop()
+    },
     state(): EngineState {
       return {
         kind: "omlx",
