@@ -191,6 +191,17 @@ Measured on this Mac with FLUX 3 Image Klein at 4 bits, 16 steps, and about 9 GB
 
 Everything finished and the pictures are good, so FLUX 3 stays and the fallback to FLUX.2 klein was not needed. The plan's aim of no swap is not met at full size while other apps are open, so the form and the agents' tool start on 768 pixels, and each size says what it costs. Swap came back within seconds of releasing the image model.
 
+**A limit on what MLX keeps (added in the final pass).** The worker was holding far more than the model needs: MLX keeps freed memory for reuse and by default keeps all of it. During an edit of a 768 pixel picture the worker reached 12.3 GB on this 16 GB Mac. The worker already took a limit; the hub was not setting one. Measured with the same picture and the same edit, one after another:
+
+| What MLX may keep | Picture, 768 pixels: time, worker's peak | Edit, 768 pixels: time, worker's peak, pushed to swap |
+| ----------------- | ---------------------------------------- | ----------------------------------------------------- |
+| everything        | 43 s, 8.3 GB                             | 121 s, 12.3 GB, 3.4 GB                                |
+| 2 GB              | 46 s, 7.3 GB                             | 120 s, 8.3 GB, 0.3 GB                                 |
+| 1 GB              | 50 s, 6.8 GB                             | 125 s, 7.4 GB, 0.1 GB                                 |
+| 0.25 GB           | 54 s, 6.2 GB                             | 131 s, 6.8 GB, none                                   |
+
+The runs were back to back on a fanless Mac, so part of the slowdown down the table is heat. The hub now sets 1 GB, which is also what mflux's own low-memory mode uses. Through the app with that limit: a 1024 pixel picture took 98 s with the worker at 6.9 GB and nothing pushed to swap (before: 82 s and about 3.4 GB), and an edit of it took 264 s at 8.1 GB with 1.3 GB pushed to swap (before: 249 s and about 5 GB). The table above this paragraph is the earlier measurement, without the limit.
+
 One fault found and fixed: the image model stays warm for five minutes after a picture, and a language model request had to wait that out. A picture asked for in Chat took over four minutes to be answered. Now a waiting request tells the holder of the memory (`claim(..., { wanted })` in the supervisor); an idle image model leaves at once, a busy one finishes its queue and then leaves. The same request now takes 60 s.
 
 ### D25. Reminders and scheduled tasks: Bunker's own schedule, the harness's time reader

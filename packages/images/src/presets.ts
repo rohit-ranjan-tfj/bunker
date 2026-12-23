@@ -1,16 +1,16 @@
 // The sizes the app offers.
 //
 // Timed on a MacBook Air M5 with 16 GB (fanless), FLUX 3 Image Klein at 4 bits, 16 steps, mflux 0.25, with about
-// 9 GB already held by other apps (24 Dec 2026):
+// 9 GB already held by other apps (24 Dec 2026), and MLX allowed to keep 1 GB for reuse (the hub's setting):
 //
-//   512 x 512     20 s    about 0.4 to 0.9 GB pushed to swap
-//   768 x 768     45 s    about 1.5 GB pushed to swap
-//   1024 x 1024   82 s    about 3.4 GB pushed to swap
-//   an edit of a 1024 x 1024 picture: 249 s, about 5 GB pushed to swap
+//   512 x 512     20 s    (timed before the 1 GB limit)
+//   768 x 768     50 s    worker peaks at 6.8 GB, nothing pushed to swap
+//   1024 x 1024   98 s    worker peaks at 6.9 GB, nothing pushed to swap
+//   an edit of a 768 x 768 picture: 125 s, 7.4 GB;  of a 1024 x 1024 picture: 264 s, 8.1 GB, about 1.3 GB to swap
 //
-// Times include loading the model. Everything finished; the larger sizes lean on the disk while they run, and the
-// memory comes back when the image model is released. For comparison, mflux reports 7.0 s per step at
-// 1024 x 1024 on an M4 Pro with 64 GB (mflux/models/flux3/README.md); here a step takes about 4.7 s.
+// Times include loading the model. Without the limit the worker reached 12.3 GB in an edit and 2 to 5 GB of other
+// apps went to swap (docs/DECISIONS.md, D24). For comparison, mflux reports 7.0 s per step at 1024 x 1024 on an
+// M4 Pro with 64 GB (mflux/models/flux3/README.md); here a step takes about 5 s.
 // `pixels` is plain arithmetic, given as a guide to how the sizes compare.
 
 export type Preset = {
@@ -45,7 +45,7 @@ export const presets: readonly Preset[] = [
     height: 768,
     pixels: 0.5625,
     measured: true,
-    note: "About 45 seconds on a 16 GB MacBook Air, and it leaves room for your other apps.",
+    note: "About 50 seconds on a 16 GB MacBook Air.",
   },
   {
     id: "square",
@@ -54,7 +54,7 @@ export const presets: readonly Preset[] = [
     height: 1024,
     pixels: 1,
     measured: true,
-    note: "The size the models are made for. About 80 seconds on a 16 GB MacBook Air; with other apps open it borrows 3 to 5 GB from the disk while it runs.",
+    note: "The size the models are made for. About a minute and a half on a 16 GB MacBook Air.",
   },
   {
     id: "landscape",

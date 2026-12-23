@@ -426,8 +426,7 @@ export function ImagesPane(props: { onToggleSidebar: () => void }) {
                 {" · "}Making a picture moves the chat model out of memory; it loads again with your next message.
                 <Show when={editing()}>
                   {" "}
-                  An edit takes about two minutes and needs more memory than a new picture, so other apps may slow down
-                  while it runs.
+                  An edit takes two to four minutes, about three times as long as a new picture.
                 </Show>
               </p>
             </form>

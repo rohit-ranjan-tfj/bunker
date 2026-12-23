@@ -50,6 +50,13 @@ const uploads: Record<string, string> = { "image/png": ".png", "image/jpeg": ".j
 /** How long an idle image model stays in memory when nothing else wants it. */
 const IDLE_MS = 5 * 60_000
 
+/**
+ * How much memory MLX may keep for reuse between steps, in GB. Left to itself it keeps everything: the worker
+ * reached 12.3 GB during an edit on a 16 GB Mac and pushed other apps to the disk. With 1 GB it peaks at 7.4 GB
+ * and takes about as long (D24).
+ */
+const CACHE_GB = 1
+
 export function createImagesRoutes(options: ImagesOptions) {
   const wanted = { model: false }
   const python = options.python ?? path.join(options.home.tools, "mflux", "bin", "python")
@@ -57,6 +64,7 @@ export function createImagesRoutes(options: ImagesOptions) {
     home: options.home.root,
     python,
     worker: options.worker,
+    cacheLimitGb: CACHE_GB,
     emit: (event: ImagesEvent) => options.emit({ type: "images.updated", event }),
     // The claim is held for as long as the worker lives; the supervisor's job ends when it is released.
     claim: () =>
