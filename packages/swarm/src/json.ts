@@ -25,6 +25,14 @@ export function parseReply(text: string, schema: JsonSchema): Parsed {
   })
   const valid = candidates.find((candidate) => candidate.errors.length === 0)
   if (valid) return { ok: true, data: valid.value }
+  // Not every engine holds a model to the schema, so two more habits are mended here: a bare list where an
+  // object of lists was asked for, and a reply the token limit cut short.
+  const cut = balanced(bare, starts[0]) === undefined ? parse(cutShort(bare, starts[0])) : undefined
+  // The outermost reading first: a list inside a cut-off object is only part of what was said.
+  const mended = [...(cut === undefined ? [] : [cut]), ...candidates.map((candidate) => candidate.value)]
+    .map((value) => mend(schema, value))
+    .find((value) => validate(schema, value).length === 0)
+  if (mended !== undefined) return { ok: true, data: mended }
   if (candidates.length === 0) return { ok: false, error: "The JSON is cut off or malformed." }
   return { ok: false, error: candidates[0].errors.slice(0, 3).join(" ") }
 }
@@ -104,6 +112,48 @@ function balanced(text: string, start: number) {
     if (state.depth === 0) return text.slice(start, index + 1)
   }
   return undefined
+}
+
+/**
+ * JSON that the token limit cut short, made whole: everything after the last comma is dropped and whatever was
+ * still open is closed. Undefined when no complete item came before the cut.
+ */
+function cutShort(text: string, start: number) {
+  const state = { open: [] as string[], quoted: false, escaped: false, end: -1, closers: "" }
+  for (let index = start; index < text.length; index++) {
+    const char = text[index]
+    if (state.escaped) {
+      state.escaped = false
+      continue
+    }
+    if (state.quoted) {
+      state.escaped = char === "\\"
+      state.quoted = char !== '"'
+      continue
+    }
+    if (char === '"') state.quoted = true
+    if (char === "{") state.open.push("}")
+    if (char === "[") state.open.push("]")
+    if (char === "}" || char === "]") state.open.pop()
+    if (char === "," && state.open.length > 0) {
+      state.end = index
+      state.closers = state.open.toReversed().join("")
+    }
+  }
+  return state.end < 0 ? undefined : text.slice(start, state.end) + state.closers
+}
+
+/**
+ * Fits a near miss to a schema that asks for an object whose required parts are all lists: a bare list becomes
+ * the first of them, and lists that are missing become empty. Anything else is returned as it is.
+ */
+function mend(schema: JsonSchema, value: Json): Json {
+  const required = schema.required ?? []
+  const lists = required.filter((name) => schema.properties?.[name]?.type === "array")
+  if (schema.type !== "object" || lists.length === 0 || lists.length !== required.length) return value
+  const empty = Object.fromEntries(lists.map((name) => [name, [] as Json[]]))
+  if (Array.isArray(value)) return value.length === 0 ? value : { ...empty, [lists[0]]: value }
+  return isRecord(value) ? ({ ...empty, ...value } as Json) : value
 }
 
 function parse(text: string | undefined): Json | undefined {

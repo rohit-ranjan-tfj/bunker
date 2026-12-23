@@ -11,7 +11,46 @@ const BALLOT: JsonSchema = {
   required: ["answer", "confidence"],
 }
 
+const CRITIQUE: JsonSchema = {
+  type: "object",
+  properties: {
+    problems: { type: "array", items: { type: "string" } },
+    suggestions: { type: "array", items: { type: "string" } },
+  },
+  required: ["problems", "suggestions"],
+}
+
 describe("parseReply", () => {
+  test("a bare list becomes the first list of an object that is all lists", () => {
+    expect(parseReply('["too long", "no ending"]', CRITIQUE)).toEqual({
+      ok: true,
+      data: { problems: ["too long", "no ending"], suggestions: [] },
+    })
+    // An empty list says nothing, and a list of the wrong things is still wrong.
+    expect(parseReply("[]", CRITIQUE).ok).toBe(false)
+    expect(parseReply("[1, 2]", CRITIQUE).ok).toBe(false)
+    // Only where every required part is a list: a ballot is never guessed from one.
+    expect(parseReply('["yes"]', BALLOT).ok).toBe(false)
+  })
+
+  test("a reply cut short by the token limit keeps the items that were finished", () => {
+    expect(parseReply('{"problems": ["too long, really", "no ending", "the third one was not fin', CRITIQUE)).toEqual({
+      ok: true,
+      data: { problems: ["too long, really", "no ending"], suggestions: [] },
+    })
+    expect(parseReply('{"problems": ["a"], "suggestions": ["x", "y', CRITIQUE)).toEqual({
+      ok: true,
+      data: { problems: ["a"], suggestions: ["x"] },
+    })
+    expect(parseReply('["a", "b", "c', CRITIQUE)).toEqual({ ok: true, data: { problems: ["a", "b"], suggestions: [] } })
+    // Nothing finished before the cut, or a part that is not a list missing: still an error to retry on.
+    expect(parseReply('{"problems": ["only half of the fir', CRITIQUE).ok).toBe(false)
+    expect(parseReply('{"answer": "yes", "confid', BALLOT)).toEqual({
+      ok: false,
+      error: "The JSON is cut off or malformed.",
+    })
+  })
+
   test("reads plain JSON", () => {
     expect(parseReply('{"answer": "yes", "confidence": 0.5}', BALLOT)).toEqual({
       ok: true,
