@@ -16,6 +16,7 @@ import { Docks } from "./docks"
 import { FolderPicker } from "./folder-picker"
 import { createModelChoice, providerID } from "./model"
 import { ModelPicker } from "./model-picker"
+import { Workbench, type WorkbenchTab } from "./workbench"
 
 const starters: Record<SessionPane, readonly string[]> = {
   chat: [
@@ -62,6 +63,17 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
   const [picked, setPicked] = createSignal<Record<string, string | undefined>>({})
   const folder = () => picked()[pane()] ?? localStorage.getItem(folderKey()) ?? undefined
   const [choosing, setChoosing] = createSignal(false)
+  // The side panel with changes and files, for the panes that work in a folder.
+  const saved = localStorage.getItem("bunker.workbench")
+  const [bench, setBench] = createSignal<{ open: boolean; tab: WorkbenchTab }>(
+    saved ? (JSON.parse(saved) as { open: boolean; tab: WorkbenchTab }) : { open: false, tab: "changes" },
+  )
+  const [changed, setChanged] = createSignal(0)
+  function updateBench(next: Partial<{ open: boolean; tab: WorkbenchTab }>) {
+    setBench((value) => ({ ...value, ...next }))
+    localStorage.setItem("bunker.workbench", JSON.stringify(bench()))
+  }
+  const benchOpen = () => pane() !== "chat" && bench().open
   function chooseFolder(next: string) {
     localStorage.setItem(folderKey(), next)
     setPicked((value) => ({ ...value, [pane()]: next }))
@@ -244,8 +256,25 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
             </span>
           )}
         </Show>
+        <Show when={pane() !== "chat"}>
+          <button
+            type="button"
+            class="bk-icon-button bk-bench-toggle"
+            aria-label="Changes and files"
+            aria-pressed={benchOpen()}
+            title="Changes and files"
+            onClick={() => updateBench({ open: !bench().open })}
+          >
+            <Icon name="panel" />
+            <Show when={changed() > 0 && !benchOpen()}>
+              <span class="bk-count">{changed()}</span>
+            </Show>
+          </button>
+        </Show>
       </header>
 
+      <div class="bk-body">
+        <div class="bk-column">
       <Show
         when={sessionID()}
         fallback={
@@ -304,6 +333,22 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
           onSend={send}
           onStop={stop}
         />
+      </div>
+        </div>
+        <Show when={benchOpen()}>
+          <Workbench
+            session={session()}
+            directory={directory()}
+            home={home()}
+            stamp={`${messages().length}:${busy()}:${session()?.revert?.messageID ?? ""}`}
+            busy={busy()}
+            lastRequestID={turns().at(-1)?.id}
+            tab={bench().tab}
+            onTab={(tab) => updateBench({ tab })}
+            onClose={() => updateBench({ open: false })}
+            onCount={setChanged}
+          />
+        </Show>
       </div>
       <Show when={choosing()}>
         <FolderPicker current={directory()} onPick={chooseFolder} onClose={() => setChoosing(false)} />

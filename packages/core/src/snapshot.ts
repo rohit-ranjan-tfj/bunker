@@ -102,8 +102,11 @@ const layer = Layer.effect(
     const repositoryFiber = yield* Effect.cached(
       Effect.gen(function* () {
         const source = yield* git.repo.discover(location.project.directory)
-        if (!source) return yield* new Error({ operation: "capture", message: "Project is not a Git repository" })
-        const worktree = AbsolutePath.make(yield* fs.realPath(source.worktree).pipe(Effect.orDie))
+        // Bunker: a plain folder is snapshotted too, so changes can be reviewed and undone without the user
+        // setting up Git. The folder is the worktree, and with no repository there are no ignore rules.
+        const worktree = AbsolutePath.make(
+          yield* fs.realPath(source?.worktree ?? location.project.directory).pipe(Effect.orDie),
+        )
         const gitDirectory = AbsolutePath.make(
           path.join(global.data, "snapshot", location.project.id, Hash.fast(worktree)),
         )
@@ -128,7 +131,7 @@ const layer = Layer.effect(
       return RelativePath.make(path.relative(worktree, directory).replaceAll("\\", "/") || ".")
     })
 
-    const enabled = () => location.vcs?.type === "git" && state.get().enabled
+    const enabled = () => state.get().enabled
 
     // A home folder or the filesystem root, opened as a Git worktree (a dotfiles repository), would be copied into the
     // store on every turn, the store's own files included. Such a folder isn't snapshotted.
@@ -191,9 +194,10 @@ const layer = Layer.effect(
     // Snapshots track every scoped file; the source repository's ignore rules decide what callers see.
     const ignored = Effect.fnUntraced(function* (
       operation: "files" | "diff",
-      source: Git.Repository,
+      source: Git.Repository | undefined,
       paths: readonly RelativePath[],
     ) {
+      if (!source) return new Set<RelativePath>()
       return yield* git.index
         .ignored({ repository: source, paths })
         .pipe(Effect.mapError((cause) => failure(operation, cause)))

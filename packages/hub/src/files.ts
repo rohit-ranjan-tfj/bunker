@@ -4,7 +4,7 @@
 import { mkdir, readdir, realpath, stat } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import type { FolderListing } from "./api"
+import type { FileContent, FileEntry, FolderListing } from "./api"
 import type { Db } from "./db"
 import type { Home } from "./home"
 import { HttpError, invalid, type createRouter } from "./router"
@@ -51,7 +51,78 @@ export function createFiles(options: { home: Home; db: Db; router: ReturnType<ty
     }
   }
 
+  /** Everything directly inside one folder, folders first. Version-control internals are left out. */
+  async function tree(target: string): Promise<FileEntry[]> {
+    const folder = await inside(target)
+    const entries = await readdir(folder, { withFileTypes: true }).catch(() => [])
+    const listed = await Promise.all(
+      entries
+        .filter((entry) => entry.name !== ".git" && entry.name !== ".DS_Store")
+        .map(async (entry): Promise<FileEntry[]> => {
+          const full = path.join(folder, entry.name)
+          const info = await stat(full).catch(() => undefined)
+          if (!info) return []
+          return [
+            {
+              name: entry.name,
+              path: full,
+              kind: info.isDirectory() ? "folder" : "file",
+              bytes: info.isDirectory() ? 0 : info.size,
+              modified: Math.round(info.mtimeMs),
+            },
+          ]
+        }),
+    )
+    return listed
+      .flat()
+      .toSorted((a, b) =>
+        a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === "folder" ? -1 : 1,
+      )
+  }
+
+  const images: Record<string, string> = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".avif": "image/avif",
+  }
+  const textLimit = 1024 * 1024
+
+  async function read(target: string): Promise<FileContent> {
+    const file = await inside(target)
+    const info = await stat(file)
+    if (!info.isFile()) throw new HttpError(400, "That is not a file.", "not_file")
+    const base = { path: file, bytes: info.size, modified: Math.round(info.mtimeMs) }
+    const mime = images[path.extname(file).toLowerCase()]
+    if (mime) return { ...base, kind: "image", mime }
+    if (path.extname(file).toLowerCase() === ".pdf") return { ...base, kind: "pdf", mime: "application/pdf" }
+    if (info.size > textLimit) return { ...base, kind: "too-large" }
+    const bytes = new Uint8Array(await Bun.file(file).arrayBuffer())
+    // A zero byte in the first few kilobytes is the usual sign of a binary file.
+    if (bytes.subarray(0, 8192).includes(0)) return { ...base, kind: "binary" }
+    return { ...base, kind: "text", text: new TextDecoder().decode(bytes) }
+  }
+
   const router = options.router
+  router.get("/files/tree", ({ url }) => tree(url.searchParams.get("path") || options.home.work))
+  router.get("/files/read", ({ url }) => read(url.searchParams.get("path") ?? ""))
+  router.get("/files/raw", async ({ url }) => {
+    const file = await inside(url.searchParams.get("path") ?? "")
+    const mime = images[path.extname(file).toLowerCase()] ?? (file.toLowerCase().endsWith(".pdf") ? "application/pdf" : undefined)
+    // Only formats a browser shows as a picture or document; nothing here is ever run as a page.
+    if (!mime) throw new HttpError(415, "Only images and PDFs can be shown this way.", "unsupported")
+    return new Response(Bun.file(file), {
+      headers: {
+        "content-type": mime,
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "x-content-type-options": "nosniff",
+        "cache-control": "no-store",
+      },
+    })
+  })
   router.get("/files/folders", ({ url }) => list(url.searchParams.get("path") || options.home.work))
 
   router.post("/files/folders", async ({ body }) => {
@@ -82,5 +153,5 @@ export function createFiles(options: { home: Home; db: Db; router: ReturnType<ty
     return recent.get()
   })
 
-  return { list, inside }
+  return { list, tree, read, inside }
 }

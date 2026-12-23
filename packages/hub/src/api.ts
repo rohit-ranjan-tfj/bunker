@@ -70,6 +70,25 @@ export type FolderListing = {
   readonly files: number
 }
 
+/** One file or folder inside a working folder. */
+export type FileEntry = {
+  readonly name: string
+  readonly path: string
+  readonly kind: "folder" | "file"
+  readonly bytes: number
+  readonly modified: number
+}
+
+/** A file's content as the app can show it. Pictures and PDFs are fetched separately as raw bytes. */
+export type FileContent = {
+  readonly path: string
+  readonly bytes: number
+  readonly modified: number
+  readonly kind: "text" | "image" | "pdf" | "binary" | "too-large"
+  readonly text?: string
+  readonly mime?: string
+}
+
 /** One suggested model for a job, from Bunker's starting set. */
 export type CatalogEntry = {
   readonly repo: string
