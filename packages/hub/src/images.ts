@@ -228,7 +228,7 @@ export function createImagesRoutes(options: ImagesOptions) {
   const tool: HubTool = {
     name: "image_generate",
     description:
-      "Make a picture from a description. It takes about a minute. The picture is saved on this Mac and shown in the Images pane.",
+      "Make a picture (a photo, painting or illustration) from a description, and only when the user asks for a picture. Never for a web page, an app, code, a diagram or a chart: write those yourself. It takes about a minute. The picture is saved on this Mac and shown in the Images pane.",
     parameters: {
       type: "object",
       properties: {
