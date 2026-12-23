@@ -19,6 +19,8 @@ export function resolveHome(root = process.env.BUNKER_HOME ?? path.join(os.homed
     chat: path.join(root, "files", "chat"),
     /** The default folder for Work sessions until the user picks one. */
     work: path.join(root, "files", "work"),
+    /** Offline reference collections (ZIM files) the user puts here. */
+    reference: path.join(root, "reference"),
     logs: path.join(root, "logs"),
     /** The server's state and the files Bunker generates for it. */
     state: path.join(root, "state"),

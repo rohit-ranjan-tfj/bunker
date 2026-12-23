@@ -4,3 +4,4 @@ export { conversationMarkdown, fileName, parseExport, type Conversation, type Ex
 export { createKnowledge, KnowledgeError, type Knowledge, type KnowledgeOptions } from "./knowledge"
 export { fuse, keywordQuery, nearest, normalize } from "./search"
 export type { Chunk, Converter, Embedder, Hit, Progress, Reranker, Source, SourceKind, SourceStatus } from "./types"
+export { openZim, ZimError, type Zim, type ZimEntry } from "./zim"

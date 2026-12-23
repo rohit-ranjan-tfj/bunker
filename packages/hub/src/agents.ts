@@ -156,7 +156,12 @@ const withGuard = (prompt: string, guard?: Guard) => (guard?.confined ? `${promp
 
 /** Agent entries for the harness config. `source` is Bunker's own source folder; without it there is no Maintain. */
 /** What agents know about this user: whether there is anything to search, and what they asked to have remembered. */
-export type Personal = { readonly knowledge: boolean; readonly memories: readonly string[] }
+export type Personal = {
+  readonly knowledge: boolean
+  readonly memories: readonly string[]
+  /** An offline encyclopedia is installed. */
+  readonly reference?: boolean
+}
 
 /** The lines every agent that talks with the user gets about them. Empty when there is nothing to say. */
 export function personalNote(personal?: Personal) {
@@ -164,6 +169,9 @@ export function personalNote(personal?: Personal) {
   const parts = [
     personal.knowledge
       ? "The user's own notes, documents and past conversations can be searched with bunker_knowledge. Use it when a question may be answered there, and name the files you used."
+      : "",
+    personal.reference
+      ? "An offline encyclopedia is on this computer. For facts about the world (people, places, science, history), look the topic up with bunker_reference before answering from memory, and say that the answer comes from it."
       : "",
     "When the user tells you a lasting fact about themselves or how they like things done, save it with bunker_remember.",
     personal.memories.length > 0
@@ -187,7 +195,9 @@ export function bunkerAgents(
   analysis?: boolean,
 ) {
   const about = personalNote(personal)
-  const own = personal ? [allow("bunker_knowledge"), allow("bunker_remember")] : []
+  const own = personal
+    ? [allow("bunker_knowledge"), allow("bunker_remember"), ...(personal.reference ? [allow("bunker_reference")] : [])]
+    : []
   const closed = hiddenRules(guard)
   return {
     ...(source

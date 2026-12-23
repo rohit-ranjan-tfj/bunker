@@ -10,6 +10,7 @@ import { useClient } from "@/server/client"
 import { FolderPicker } from "@/session/folder-picker"
 import { Icon } from "@/shell/icons"
 import { navigate } from "@/shell/route"
+import { ReferenceSection } from "./reference"
 
 const since = (time: number | undefined, now = Date.now()) => {
   if (!time) return "never"
@@ -457,6 +458,8 @@ export function KnowledgePane(props: { onToggleSidebar: () => void }) {
               </ul>
             </Show>
           </section>
+
+          <ReferenceSection />
 
           <section>
             <div class="bk-know-title">

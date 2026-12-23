@@ -21,6 +21,7 @@ import { createImagesRoutes } from "./images"
 import { createLibrary } from "./library"
 import { createPreviews } from "./preview"
 import { createPrivacy } from "./privacy"
+import { createReference } from "./reference"
 import { createBrowserRoutes } from "./browser"
 import { createArena } from "./arena"
 import { createComplete, createStream } from "./complete"
@@ -141,6 +142,7 @@ export async function createHub(options: HubOptions = {}) {
 
   const fake = options.fake ?? process.env.BUNKER_FAKE_ENGINE === "1"
   const holder: {
+    reference?: ReturnType<typeof createReference>
     engines?: ReturnType<typeof createEngines>
     changed?: () => Promise<void>
     forget?: (id: string) => void
@@ -233,7 +235,11 @@ export async function createHub(options: HubOptions = {}) {
     tools,
     source,
     personal: () =>
-      holder.knowledge && { knowledge: holder.knowledge.hasSources(), memories: holder.knowledge.memories() },
+      holder.knowledge && {
+        knowledge: holder.knowledge.hasSources(),
+        memories: holder.knowledge.memories(),
+        reference: holder.reference?.ready() ?? false,
+      },
     analysis: () => holder.analysis?.ready() ?? false,
     guard: () => ({
       confined: sandbox.available && sandbox.info().confine,
@@ -258,6 +264,10 @@ export async function createHub(options: HubOptions = {}) {
   })
   holder.knowledge = knowledge
   knowledge.tools.forEach(tools.add)
+  const reference = createReference({ home, router, emit: events.emit, changed: () => engines.writeConfig() })
+  holder.reference = reference
+  tools.add(reference.tool)
+  void reference.scan()
   await knowledge.refresh()
   const voice = createVoice({
     home,
@@ -419,6 +429,7 @@ export async function createHub(options: HubOptions = {}) {
       automations.close()
       arena.close()
       knowledge.close()
+      await reference.close()
       await tools.close()
       await browser.close()
       await pictures.close()

@@ -480,6 +480,7 @@ export type HubEvent =
   | { readonly type: "automations.updated" }
   | { readonly type: "arena.updated"; readonly id: string }
   | { readonly type: "knowledge.updated" }
+  | { readonly type: "reference.updated" }
   | { readonly type: "inbox.updated"; readonly unread: number; readonly arrived?: InboxItem }
   | { readonly type: "engines.updated"; readonly state: SupervisorState }
   | { readonly type: "engines.usage"; readonly usage: Usage }
@@ -702,3 +703,20 @@ export type BackupInfo = {
   /** The fewest characters a passphrase may have. */
   readonly shortest: number
 }
+
+/** One offline reference collection in Bunker's `reference` folder. */
+export type ReferenceFile = {
+  readonly name: string
+  readonly bytes: number
+  readonly title: string
+  readonly language?: string
+  readonly date?: string
+  /** Titles indexed so far. */
+  readonly articles: number
+  readonly status: "indexing" | "ready" | "failed"
+  readonly error?: string
+}
+
+export type ReferenceInfo = { readonly folder: string; readonly files: readonly ReferenceFile[] }
+export type ReferenceHit = { readonly title: string; readonly file: string; readonly path: string }
+export type ReferenceArticle = ReferenceHit & { readonly text: string }

@@ -417,3 +417,20 @@ The file tools (read, edit, search) do not go through the shell, so every agent 
 **Limits, stated in the app.** It keeps other people and other devices out of the app. It does not hide `~/Bunker` from someone using this Mac account; FileVault and the Mac's own login do that. The password is kept as text in a file readable only by this account, because the server needs the password itself to check sign-ins; the page says not to reuse one from elsewhere. Only plain letters, digits and symbols are accepted, so the same password types identically on every keyboard.
 
 **Checked on a second Bunker.** Set a password containing a quote and a backslash, restarted from the page, landed on the sign-in page; a wrong password was refused, the new one accepted; `bin/bunker link` still made a link; "Lock" removed the stored sign-in and showed the sign-in page.
+
+## D38: The offline reference library reads ZIM files the user brings
+
+**Choice.** A `.zim` file (the format Kiwix publishes offline Wikipedia and other reference sites in) put in `~/Bunker/reference` becomes a reference library. Bunker reads its titles once into a search index, shows it in Knowledge with a title search and a plain-text reader, and gives agents `bunker_reference`: one call with a topic returns the opening of the best article and the other matching titles; `part: 2` reads on. Agents only see the tool, and the line telling them to prefer it for facts about the world, when a file is ready.
+
+**Why Bunker does not download the files.** They are large (English Wikipedia without pictures is about 50 GB; the 100,000-article selections are a few GB), come from a different place than the model library, and a browser downloads them as well as Bunker would. The plan's approved downloads did not include any, so none was fetched during the build.
+
+**Own reader.** The official library is a native add-on that downloads and compiles at install. The reader here is about 200 lines of TypeScript written from the published format: header, MIME list, path pointers, entries, clusters with zstd or no compression, 4- and 8-byte offsets, redirects, metadata.
+
+**What is and is not verified.** Thirteen tests, against files produced by a small writer that follows the same published format, and a 6,000-article file of that kind in the app: listed, searched, a redirect followed, the article read. **No real Kiwix file has been opened.** A misreading of the format on my part would pass these tests and fail on a real file. The first real file is the real test; if it fails, the error shows in Knowledge beside the file.
+
+**Limits.**
+
+- Search is over titles (and the other names that lead to a page), not the text of articles. The full-text index inside ZIM files is in Xapian's format, which is not read.
+- Files made before 2021 use xz compression and are refused with a message saying so.
+- Articles are shown as text. Pictures, tables, fact boxes and reference lists are left out.
+- The reference folder is not part of a backup.
