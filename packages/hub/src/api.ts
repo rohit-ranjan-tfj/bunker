@@ -677,3 +677,17 @@ export type UsageInfo = {
   /** The first day anything was recorded, whatever the span. */
   readonly since?: string
 }
+
+/** Whether other devices on the home network can reach Bunker. */
+export type AccessInfo = {
+  /** What the user chose. */
+  readonly lan: boolean
+  /** What the running server does. Differs from `lan` until Bunker is restarted. */
+  readonly active: boolean
+  readonly restartNeeded: boolean
+  /** Bunker can restart itself (it was started by its launcher). */
+  readonly canRestart: boolean
+  /** This Mac's addresses on the home network. */
+  readonly addresses: readonly string[]
+  readonly port: number
+}

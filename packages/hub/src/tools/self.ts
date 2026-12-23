@@ -59,7 +59,7 @@ const RESTART_AFTER_MS = 1_500
  * Runs the launcher's restart on its own, so it outlives the server it stops. It inherits this server's
  * settings, so the new server starts the same way.
  */
-function restartLater(script: string, cwd: string) {
+export function restartLater(script: string, cwd: string) {
   setTimeout(() => spawn(script, ["restart"], { cwd, detached: true, stdio: "ignore" }).unref(), RESTART_AFTER_MS)
 }
 

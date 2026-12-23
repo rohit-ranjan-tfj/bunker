@@ -1,6 +1,7 @@
 // The hub is Bunker's side of the server process: the model library, the engines, the governor and Bunker's
 // settings, behind one HTTP handler. The server mounts it under `/api/bunker` (see mount.ts).
 
+import { createAccess } from "./access"
 import { createAnalysis } from "./analysis"
 import os from "node:os"
 import path from "node:path"
@@ -162,6 +163,7 @@ export async function createHub(options: HubOptions = {}) {
     const message = (parsed as Partial<ErrorBody> | undefined)?.error?.message
     throw new Error(message ?? `The request failed (${response.status}).`)
   }
+  createAccess({ home, router, source })
   modelTools(ask).forEach(tools.add)
   selfTools({ root: source }).forEach(tools.add)
   const privacy = createPrivacy({

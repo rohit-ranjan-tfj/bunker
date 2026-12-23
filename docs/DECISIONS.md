@@ -359,3 +359,37 @@ The file tools (read, edit, search) do not go through the shell, so every agent 
 - A leftover is only cleaned up when Bunker next starts, not by `bin/bunker stop` after a crash.
 - The image worker is not in the file; it ends by itself when the server's end of its pipe closes.
 - Start at login is still left to the user (plan: it needs their click).
+
+## D33: "Send later" is the overnight queue, built on the schedule that already exists
+
+**Choice.** A message typed into a new conversation can be sent later: in an hour, overnight (the next 1:00), or in the morning (the next 9:00). It becomes an ordinary one-off task in Automations, with the pane's agent, folder and the model chosen in the message box, and up to eight hours to run. The answer lands in the Inbox with a link to the conversation. Several queued messages run one after another, because scheduled work already takes turns for the one model that fits in memory.
+
+**Why not a separate queue.** Automations already had everything a queue needs: run at a time, one heavy job at a time, refuse questions nobody is there to answer, keep the result. A second mechanism would have been the same thing with a different name. What was missing was a time limit longer than half an hour, so a task can now carry its own (`minutes`, at most 12 hours).
+
+**Limits.**
+
+- Only words can wait. A message with a picture or file attached must be sent now.
+- Only from a new conversation: a queued task starts a conversation of its own and knows nothing of an earlier one.
+- Bunker must be running at that time, and the Mac awake. A task that came due while Bunker was not running happens at the next start, and the Inbox says it was late.
+
+**Checked.** With the scripted model on a second, empty Bunker: queued for overnight from Chat, shown in Automations as "Fri 25 Dec, 1:00", run by hand, "Task finished" in the Inbox; the stored task carried the model and the 480-minute limit.
+
+## D34: Usage is a tally of counts, nothing else
+
+**Choice.** Every request the gateway serves adds to one row per day, model and kind of work (chat, work, code, maintain, housekeeping, features): requests, failures, tokens read and written, and model time. Settings shows it for 7 days, 30 days or a year. Nothing that was said is stored, and "Forget these counts" empties it. 400 days are kept.
+
+**Why.** The question it answers is "which models do I really use, and for what", which is what decides what to keep on a small disk. A full log of requests would answer more, at the cost of keeping a second copy of every conversation's size and timing.
+
+**Limits.** It starts counting on 24 December 2026; nothing earlier is known. Pictures, speech and search vectors are not counted. The scripted test models are left out.
+
+**Checked.** Six tests on the tally. The page was looked at on a second, empty Bunker filled with made-up numbers; on the real one it has only been seen empty so far.
+
+## D35: Phone access is a switch, off by default, with a code to scan
+
+**Choice.** Settings, "Other devices": one switch makes the server listen on every network the Mac is on, after a restart the page can do itself. "Pair a device" then shows a QR code holding a link with a one-time code (five minutes), so the password is never typed on the phone. The fork's server already had pairing codes and treats other machines as second-class until they present one.
+
+**What it is not.** The connection is plain HTTP. On a home network with a Wi-Fi password that is the usual trade for local tools; on a shared or public network it is not safe, and the page says so. A proper fix is HTTPS with a certificate the phone trusts, which needs the user to install a certificate on the phone. Not built.
+
+**Checked on a second Bunker, from this Mac only.** Through the Mac's own network address: no password gives 401, the password gives 200, the app page loads. The switch, the restart from the page, the code and its link were used in the app; the link's code was traded for a token. Only addresses in the private ranges are offered, and a code is only drawn for a link to one of them.
+
+**Not checked.** No phone was used. This Mac's firewall is on, so macOS may have asked (or may ask) whether `bun` may accept incoming connections; that is the user's click. Dictation will not work on a phone: browsers only give the microphone to pages loaded over HTTPS.

@@ -20,5 +20,9 @@ export BUNKER_SANDBOX_FILE="$STATE/sandbox.json"
 export OPENCODE_WEB_DIR="${OPENCODE_WEB_DIR:-$ROOT/packages/web/dist}"
 OPENCODE_PASSWORD="$(cat "$STATE/dev-password")"
 export OPENCODE_PASSWORD
+# Only this Mac can reach Bunker, unless the user switched on access from the home network in Settings.
+LISTEN=127.0.0.1
+if [ "$(cat "$STATE/listen" 2>/dev/null)" = "lan" ]; then LISTEN=0.0.0.0; fi
+export BUNKER_LISTEN="$LISTEN" BUNKER_PORT="${BUNKER_PORT:-4096}"
 cd "$ROOT"
-exec bun run --cwd packages/cli src/index.ts serve --hostname 127.0.0.1 --port "${BUNKER_PORT:-4096}" "$@"
+exec bun run --cwd packages/cli src/index.ts serve --hostname "$LISTEN" --port "$BUNKER_PORT" "$@"

@@ -24,6 +24,7 @@
     "@bunker/swarm": "workspace:*",
     "@opencode/core": "workspace:*",
     "@opencode/server": "workspace:*",
+    "@opencode/util": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
