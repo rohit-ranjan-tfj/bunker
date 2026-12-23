@@ -196,8 +196,7 @@ export function createSwarms(options: SwarmsOptions) {
     }
   })
 
-  router.post("/swarms", async ({ body }) => {
-    const input = await body<{ template?: string; input?: unknown; model?: string; title?: string }>()
+  async function start(input: { template?: string; input?: unknown; model?: string; title?: string }) {
     if (!input.template) invalid("Choose a template.")
     const model = await pick(input.model)
     planned.slots = model.shape.slots
@@ -207,7 +206,11 @@ export function createSwarms(options: SwarmsOptions) {
     return safely(
       Promise.resolve().then(() => swarm.start({ template, input: input.input, model: model.id, title: input.title })),
     )
-  })
+  }
+
+  router.post("/swarms", async ({ body }) =>
+    start(await body<{ template?: string; input?: unknown; model?: string; title?: string }>()),
+  )
 
   const act = (name: "cancel" | "resume") =>
     router.post(`/swarms/${name}`, async ({ body }) => {
@@ -223,5 +226,5 @@ export function createSwarms(options: SwarmsOptions) {
     return { ok: true }
   })
 
-  return { swarm, info, documents, complete }
+  return { swarm, info, documents, complete, start }
 }

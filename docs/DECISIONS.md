@@ -189,3 +189,25 @@ Measured on this Mac with FLUX 3 Image Klein at 4 bits, 16 steps, and about 9 GB
 Everything finished and the pictures are good, so FLUX 3 stays and the fallback to FLUX.2 klein was not needed. The plan's aim of no swap is not met at full size while other apps are open, so the form and the agents' tool start on 768 pixels, and each size says what it costs. Swap came back within seconds of releasing the image model.
 
 One fault found and fixed: the image model stays warm for five minutes after a picture, and a language model request had to wait that out. A picture asked for in Chat took over four minutes to be answered. Now a waiting request tells the holder of the memory (`claim(..., { wanted })` in the supervisor); an idle image model leaves at once, a busy one finishes its queue and then leaves. The same request now takes 60 s.
+
+### D25. Reminders and scheduled tasks: Bunker's own schedule, the harness's time reader
+
+The plan was to use the harness's automations. Reading them (`packages/core/src/automation.ts`) showed three things that do not fit a task that runs with nobody there:
+
+- A scheduled prompt can only go to an existing conversation, or start a child of the conversation that created it. There is no fresh conversation per run without a parent, and Bunker's agents are not allowed as children.
+- A run that asks for permission waits for an answer with no time limit.
+- What is kept afterwards is "Prompted ses\_...", not what the agent said, and nothing is announced when a run ends.
+
+So the schedule is Bunker's own (`packages/hub/src/automations.ts`, about 400 lines), and it reuses rather than rebuilds: calendar repeats are cron lines read by Effect's `Cron`, as in the harness; each task is an ordinary conversation started through the server's API (`sessions.ts`), so it has history and can be opened; and results go to an inbox in Bunker's database. Rules:
+
+- Three kinds: a reminder, a task for the Chat, Work or Code agent, and a swarm.
+- A task runs with every permission question answered no. The inbox lists what was refused.
+- Tasks that need a model run one at a time. A repeating task that runs past its next time skips to the one after.
+- What came due while Bunker was not running happens once at the next start, marked late.
+- Times are typed the way they are said ("in 20 minutes", "tomorrow 9am", "friday 17:30", "25 dec at 10am") and read by `when.ts`; the form shows what was understood before anything is saved, and a time that cannot be read comes back with the current time and examples, which is what lets a 4B model correct itself.
+- Agents get one tool, `bunker_remind` (set, list, cancel). Scheduled agent tasks are made in the Automations pane, scheduled swarms from the Swarms form ("Later…"); a swarm over a folder reads the folder again at each run.
+- Notifications on the Mac go through the system's `osascript`, with the text passed as arguments. A switch in Settings turns them off.
+
+Measured on this Mac: a reminder set in the pane fired within a second of its time; "Remind me in 2 minutes to check the oven" in Chat on the 4B set it in 10 s; a Work task scheduled a minute ahead ran on the 9B in 24 s; a scheduled map-and-reduce swarm on the 4B took 10 s.
+
+Not built: start at login. Reminders fire only while Bunker is running; one that was missed shows as late at the next start.

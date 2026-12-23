@@ -14,6 +14,8 @@ import { paneInfo, panes } from "./panes"
 import { isSessionPane, navigate, route, type PaneID } from "./route"
 import { Sidebar } from "./sidebar"
 import { BrowserPane, BrowserQuestions } from "@/browser/browser"
+import { AutomationsPane } from "@/automations/automations"
+import { InboxPane, InboxToast } from "@/inbox/inbox"
 import { SwarmsPane } from "@/swarms/swarms"
 import { Soon } from "./soon"
 
@@ -87,6 +89,9 @@ export function Shell() {
                       onClick={() => open(pane.id)}
                     >
                       <Icon name={pane.icon} size={18} />
+                      <Show when={pane.id === "inbox" && hub.inbox().unread > 0}>
+                        <span class="bk-count">{hub.inbox().unread > 99 ? "99+" : hub.inbox().unread}</span>
+                      </Show>
                     </button>
                   </TooltipV2>
                 )}
@@ -128,6 +133,12 @@ export function Shell() {
           <Match when={route().pane === "swarms"}>
             <SwarmsPane onToggleSidebar={toggleSidebar} />
           </Match>
+          <Match when={route().pane === "automations"}>
+            <AutomationsPane onToggleSidebar={toggleSidebar} />
+          </Match>
+          <Match when={route().pane === "inbox"}>
+            <InboxPane onToggleSidebar={toggleSidebar} open={route().id} />
+          </Match>
           <Match when={route().pane === "images"}>
             <ImagesPane onToggleSidebar={toggleSidebar} />
           </Match>
@@ -139,6 +150,7 @@ export function Shell() {
           </Match>
         </Switch>
       </main>
+      <InboxToast />
       <Palette open={palette()} onClose={() => setPalette(false)} />
     </div>
   )

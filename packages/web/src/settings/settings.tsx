@@ -2,7 +2,7 @@
 
 import { useTheme } from "@bunker/kit/theme/context"
 import { createSignal, For, Show } from "solid-js"
-import type { WebAccess } from "@/hub/client"
+import type { NotificationSettings, WebAccess } from "@/hub/client"
 import { useHub } from "@/hub/store"
 import { bytes, describeError, memory, tildePath } from "@/lib/format"
 import { Icon } from "@/shell/icons"
@@ -32,6 +32,11 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
   const hub = useHub()
   const theme = useTheme()
   const [problem, setProblem] = createSignal<string>()
+  const [notifications, setNotifications] = createSignal<NotificationSettings>()
+  void hub.api.notifications
+    .get()
+    .then(setNotifications)
+    .catch(() => undefined)
   const guard = (work: Promise<unknown>) => {
     setProblem(undefined)
     void work.catch((cause: unknown) => setProblem(describeError(cause)))
@@ -164,6 +169,28 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
               </div>
               <code class="bk-setting-value">{tildePath(hub.status.home, home())}</code>
             </div>
+          </section>
+
+          <section class="bk-setting-group" aria-labelledby="set-notify">
+            <h2 id="set-notify">Notifications</h2>
+            <label class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Notifications on this Mac</span>
+                <span class="bk-setting-help">
+                  Reminders and finished tasks appear as Mac notifications, as well as in the Inbox. They come from the
+                  Mac itself, so they show even when this page is closed, as long as Bunker is running.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                class="bk-switch"
+                role="switch"
+                checked={notifications()?.mac ?? true}
+                onChange={(event) =>
+                  guard(hub.api.notifications.set({ mac: event.currentTarget.checked }).then(setNotifications))
+                }
+              />
+            </label>
           </section>
 
           <section class="bk-setting-group" aria-labelledby="set-models">

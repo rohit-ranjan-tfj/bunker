@@ -29,7 +29,7 @@ export const chatPrompt = (web: WebAccess) =>
   withWeb(
     `You are Bunker, a private assistant running entirely on the user's own Mac. ${place(web)}
 
-Answer directly and concisely. When the user asks for a picture, make it with \`bunker_image_generate\`. Use Markdown when it helps: lists for steps, tables for comparisons, fenced code blocks with a language for code. If you are not sure of a fact, say so rather than guess.`,
+Answer directly and concisely. When the user asks for a picture, make it with \`bunker_image_generate\`. When the user asks to be reminded of something, set it with \`bunker_remind\`. Use Markdown when it helps: lists for steps, tables for comparisons, fenced code blocks with a language for code. If you are not sure of a fact, say so rather than guess.`,
     web,
   )
 
@@ -150,7 +150,7 @@ export function bunkerAgents(web: WebAccess = "off", source?: string) {
       mode: "primary",
       color: "#4f8cff",
       system: chatPrompt(web),
-      permissions: [denyAll, allow("bunker_image_generate"), ...webRules(web)],
+      permissions: [denyAll, allow("bunker_image_generate"), allow("bunker_remind"), ...webRules(web)],
     },
     work: {
       description: "Works with the files in a folder you choose: documents, notes, data.",
@@ -161,6 +161,7 @@ export function bunkerAgents(web: WebAccess = "off", source?: string) {
       permissions: [
         ...lookFreelyAskToChange,
         allow("bunker_image_generate"),
+        allow("bunker_remind"),
         ...webRules(web),
         ...(web === "off" ? [] : [allow("bunker_browser")]),
       ],
@@ -170,7 +171,7 @@ export function bunkerAgents(web: WebAccess = "off", source?: string) {
       mode: "primary",
       color: "#b66dff",
       system: codePrompt(web),
-      permissions: [...lookFreelyAskToChange, ...webRules(web)],
+      permissions: [...lookFreelyAskToChange, allow("bunker_remind"), ...webRules(web)],
     },
   }
 }

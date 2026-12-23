@@ -1,5 +1,6 @@
 // The shapes Bunker's own API sends and receives. The web app imports these as types only.
 
+import type { Schedule } from "./when"
 import type { ApprovalRequest as BrowserApprovalRequest, UserInput as BrowserInput } from "@bunker/browser"
 import type {
   AgentState as SwarmAgent,
@@ -370,6 +371,100 @@ export type Privacy = { readonly offline: boolean; readonly web: WebAccess; read
 export type SearchService = { readonly id: string; readonly name: string; readonly summary: string }
 export type PrivacyInfo = Privacy & { readonly services: readonly SearchService[] }
 
+/** What an automation does when its time comes. */
+export type AutomationAction =
+  | { readonly type: "remind"; readonly text: string }
+  | {
+      readonly type: "prompt"
+      /** The agent that does the task, with that agent's own tools and limits. */
+      readonly agent: "chat" | "work" | "code"
+      readonly prompt: string
+      /** The folder it works in. Chat and Work have their own when none is given. */
+      readonly directory?: string
+      /** The model, or the default one when none is given. */
+      readonly model?: string
+    }
+  | {
+      readonly type: "swarm"
+      readonly template: string
+      readonly input: unknown
+      readonly model?: string
+      /** Form fields that are folders of documents, by field name: read again at every run. */
+      readonly folders?: Readonly<Record<string, string>>
+    }
+
+export type AutomationRun = {
+  readonly at: number
+  readonly outcome: "done" | "failed"
+  /** One line about how it went. */
+  readonly note?: string
+  readonly seconds?: number
+}
+
+/** A reminder or a task that happens at a time, once or again and again. */
+export type Automation = {
+  readonly id: string
+  readonly name: string
+  readonly schedule: Schedule
+  /** The schedule in words: "Once", "Every weekday at 09:00". */
+  readonly scheduleText: string
+  /** What was typed for when and how often, so the form can show it again. */
+  readonly asked: { readonly when: string; readonly repeat: string }
+  readonly action: AutomationAction
+  /** `done`: it happened and will not happen again. */
+  readonly status: "active" | "paused" | "done"
+  readonly nextDue?: number
+  readonly runs: number
+  readonly last?: AutomationRun
+  readonly created: number
+  /** Who made it: the user in the app, or an agent asked to in a conversation. */
+  readonly by: "user" | "agent"
+}
+
+export type AutomationsInfo = {
+  readonly automations: readonly Automation[]
+  /** Ids of the ones at work right now. */
+  readonly running: readonly string[]
+  /** The time zone schedules are read in: this Mac's. */
+  readonly zone: string
+}
+
+/** What a "when" and a "how often" would mean, before anything is saved. */
+export type AutomationPreview = {
+  readonly first: number
+  readonly scheduleText: string
+  /** The first few times it would happen. */
+  readonly times: readonly number[]
+}
+
+export type InboxItem = {
+  readonly id: string
+  readonly at: number
+  readonly kind: "reminder" | "result" | "failure"
+  readonly title: string
+  /** Markdown. */
+  readonly body?: string
+  readonly read: boolean
+  readonly automation?: { readonly id: string; readonly name: string }
+  /** The conversation a task ran in, to open it. */
+  readonly session?: { readonly id: string; readonly agent: string }
+  /** The swarm run a task started, to open it. */
+  readonly swarm?: string
+  /** What the agent asked for and was refused, because nobody was there to say yes. */
+  readonly refused?: readonly string[]
+  /** How late it was, in milliseconds, when it could not happen on time. */
+  readonly late?: number
+}
+
+export type InboxInfo = { readonly items: readonly InboxItem[]; readonly unread: number }
+
+export type NotificationSettings = {
+  /** Show reminders and finished tasks as notifications on the Mac. */
+  readonly mac: boolean
+}
+
+export type { Schedule }
+
 export type HubEvent =
   | { readonly type: "hub.connected" }
   | { readonly type: "system.sample"; readonly sample: SystemSample; readonly disk: DiskUsage }
@@ -380,6 +475,8 @@ export type HubEvent =
   | { readonly type: "browser.updated" }
   /** A newer picture of a tab's live view is ready. */
   | { readonly type: "browser.frame"; readonly session: string; readonly at: number }
+  | { readonly type: "automations.updated" }
+  | { readonly type: "inbox.updated"; readonly unread: number; readonly arrived?: InboxItem }
   | { readonly type: "engines.updated"; readonly state: SupervisorState }
   | { readonly type: "engines.usage"; readonly usage: Usage }
   | { readonly type: "models.updated" }

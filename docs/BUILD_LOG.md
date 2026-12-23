@@ -64,6 +64,14 @@ Done so far
 - Browser: hub routes, live view with take-over, site rules, questions on every pane, task runner, and the `bunker_browser` tool. The Work agent on the 4B opened a page through it after the "Open example.org?" question was answered in the app: 36 s.
 - Browser tasks on real models: MolmoWeb 2 4B (llama.cpp, 41 tokens/s) searched a local test catalogue by sight (click, type, Enter, answer) after the form question was allowed in the app; Qwen3.5 9B answered a question from a Wikipedia page by text in 30 s. Take-over tried in the live view: click, type, Enter all reached the page.
 
+## Milestone 6: Automations, reminders, inbox (00:30 to 00:55, 24 Dec)
+
+Done
+
+- `when.ts` (times and repeats as they are said, 18 tests), `automations.ts` (schedule, runs, the `bunker_remind` tool), `inbox.ts`, `notify.ts`, with 15 tests on a fake clock.
+- The Automations pane (reminder or agent task, a live line saying what the time means, run now, pause, change, delete), the Inbox pane (grouped by day, opens to the result with a way back to the conversation or swarm run), an unread count on the rail, a passing note when something arrives, "Later…" in the Swarms form, and a notifications switch in Settings.
+- Seen working in the app on real models: a reminder from the pane, a reminder asked for in Chat, a scheduled Work task, and a scheduled swarm over a folder. Details in D25.
+
 Not done yet
 
 - Test conversations from these checks are still in the history lists; the final pass removes them.

@@ -19,6 +19,8 @@ import {
   type Download,
   type EngineSettings,
   type HubEvent,
+  type InboxInfo,
+  type InboxItem,
   type LocalModel,
   type Notice,
   type Privacy,
@@ -49,6 +51,9 @@ function create(status: Status) {
   })
   const [benchmarks, setBenchmarks] = createSignal<BenchmarksInfo>({ results: [] })
   const [notice, setNotice] = createSignal<Notice | undefined>(status.notice)
+  const [inbox, setInbox] = createSignal<InboxInfo>({ items: [], unread: 0 })
+  const [arrived, setArrived] = createSignal<InboxItem>()
+  const [automationsTick, setAutomationsTick] = createSignal(0)
   const listeners = new Set<(event: HubEvent) => void>()
 
   function apply(event: HubEvent) {
@@ -62,6 +67,14 @@ function create(status: Status) {
     if (event.type === "engines.usage" && event.usage.kind !== "title" && event.usage.completionTokens >= 16)
       setUsage(event.usage)
     if (event.type === "models.updated") void refetchModels()
+    if (event.type === "automations.updated") setAutomationsTick((value) => value + 1)
+    if (event.type === "inbox.updated") {
+      void api.inbox
+        .info()
+        .then(setInbox)
+        .catch(() => undefined)
+      if (event.arrived) setArrived(event.arrived)
+    }
     if (event.type === "benchmarks.updated") setBenchmarks(event.info)
     if (event.type === "downloads.updated")
       setDownloads((current) =>
@@ -81,6 +94,7 @@ function create(status: Status) {
     setDownloads(await api.library.downloads.list())
     setPrivacy(await api.privacy.get())
     setBenchmarks(await api.benchmarks.info())
+    setInbox(await api.inbox.info())
   }
 
   // One event stream for the app's lifetime; after a drop, state is read again so nothing is missed.
@@ -141,6 +155,14 @@ function create(status: Status) {
     },
     /** Something about the machine the user should know right now, such as a model unloaded for lack of memory. */
     notice,
+    /** Reminders that came due and results of tasks that ran by themselves, newest first. */
+    inbox,
+    setInbox,
+    /** The item that just arrived, for a passing note on screen; cleared by whoever showed it. */
+    arrived,
+    clearArrived: () => setArrived(undefined),
+    /** Changes whenever a reminder or scheduled task is made, changed, started or finished. */
+    automationsTick,
     /** What may leave this Mac: the offline lock, what agents may do on the web, and the search service. */
     privacy,
     async setPrivacy(patch: Partial<Privacy>) {

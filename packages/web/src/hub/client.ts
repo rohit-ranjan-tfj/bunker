@@ -35,6 +35,13 @@ import type {
   SwarmField,
   SwarmRun,
   SwarmRunSummary,
+  Automation,
+  AutomationAction,
+  AutomationPreview,
+  AutomationsInfo,
+  InboxInfo,
+  InboxItem,
+  NotificationSettings,
   SwarmsInfo,
   SwarmTemplate,
   WebAccess,
@@ -74,9 +81,24 @@ export type {
   SwarmField,
   SwarmRun,
   SwarmRunSummary,
+  Automation,
+  AutomationAction,
+  AutomationPreview,
+  AutomationsInfo,
+  InboxInfo,
+  InboxItem,
+  NotificationSettings,
   SwarmsInfo,
   SwarmTemplate,
   WebAccess,
+}
+
+/** What the form sends to make or change an automation: when, how often, and what happens. */
+export type AutomationInput = {
+  name?: string
+  when: string
+  repeat: string
+  action: AutomationAction
 }
 
 export type BrowserActionResult = { ok: boolean; message: string; urlChanged: boolean; code?: string }
@@ -244,6 +266,28 @@ export function createHubClient(fetcher: Fetcher) {
       cancel: (id: string) => call<SwarmRun>("POST", "/swarms/cancel", { id }),
       resume: (id: string) => call<SwarmRun>("POST", "/swarms/resume", { id }),
       remove: (id: string) => call<{ ok: boolean }>("DELETE", "/swarms", { id }),
+    },
+    automations: {
+      info: () => call<AutomationsInfo>("GET", "/automations"),
+      create: (input: AutomationInput) => call<Automation>("POST", "/automations", input),
+      update: (id: string, input: AutomationInput) => call<Automation>("PUT", "/automations", { id, ...input }),
+      preview: (input: { when: string; repeat: string }) =>
+        call<AutomationPreview>("POST", "/automations/preview", input),
+      pause: (id: string) => call<Automation>("POST", "/automations/pause", { id }),
+      resume: (id: string) => call<Automation>("POST", "/automations/resume", { id }),
+      run: (id: string) => call<Automation>("POST", "/automations/run", { id }),
+      remove: (id: string) => call<{ ok: boolean }>("DELETE", "/automations", { id }),
+    },
+    inbox: {
+      info: () => call<InboxInfo>("GET", "/inbox"),
+      read: (input: { id?: string; all?: boolean; read?: boolean }) => call<InboxInfo>("POST", "/inbox/read", input),
+      /** Removes one item, or with `read: true` everything that has been read. */
+      remove: (input: { id?: string; read?: boolean }) => call<InboxInfo>("DELETE", "/inbox", input),
+    },
+    notifications: {
+      get: () => call<NotificationSettings>("GET", "/settings/notifications"),
+      set: (patch: Partial<NotificationSettings>) =>
+        call<NotificationSettings>("PUT", "/settings/notifications", patch),
     },
     privacy: {
       get: () => call<PrivacyInfo>("GET", "/settings/privacy"),

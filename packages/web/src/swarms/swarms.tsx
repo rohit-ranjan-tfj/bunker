@@ -87,6 +87,10 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
   const [picking, setPicking] = createSignal<string>()
   const [estimate, setEstimate] = createSignal<SwarmEstimate>()
   const [starting, setStarting] = createSignal(false)
+  const [later, setLater] = createSignal(false)
+  const [laterWhen, setLaterWhen] = createSignal("")
+  const [laterRepeat, setLaterRepeat] = createSignal("")
+  const [scheduled, setScheduled] = createSignal<string>()
   const [run, setRun] = createStore<{ current?: SwarmRun }>({})
   const [expanded, setExpanded] = createSignal<string>()
   const [now, setNow] = createSignal(Date.now())
@@ -214,6 +218,45 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
     setStarting(false)
     if (!started) return
     navigate({ pane: "swarms", id: started.id })
+  }
+
+  /** The same run, at a time: saved as an automation. Folders of documents are read again when it runs. */
+  async function schedule() {
+    const current = template()
+    if (!current || missing().length > 0) return
+    const fromFolders = Object.fromEntries(
+      current.fields.flatMap((field) => {
+        const folder = field.type === "documents" ? folders[field.name] : undefined
+        return folder ? [[field.name, folder.path] as const] : []
+      }),
+    )
+    const whole = input(current.fields) as Record<string, unknown>
+    const light = Object.fromEntries(Object.entries(whole).filter(([name]) => !(name in fromFolders)))
+    const made = await guard(
+      hub.api.automations.create({
+        name: titleOf(values, current.fields),
+        when: laterWhen().trim(),
+        repeat: laterRepeat().trim(),
+        action: {
+          type: "swarm",
+          template: current.name,
+          input: light,
+          ...(model() ? { model: model() } : {}),
+          ...(Object.keys(fromFolders).length > 0 ? { folders: fromFolders } : {}),
+        },
+      }),
+    )
+    if (!made) return
+    setLater(false)
+    setScheduled(
+      new Date(made.nextDue ?? Date.now()).toLocaleString([], {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    )
   }
 
   const interrupted = (id: string, status: string) =>
@@ -408,10 +451,63 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
                               )}
                             </Show>
                           </span>
+                          <button
+                            type="button"
+                            class="bk-button"
+                            data-variant="quiet"
+                            aria-expanded={later()}
+                            onClick={() => setLater((value) => !value)}
+                          >
+                            Later…
+                          </button>
                           <button type="submit" class="bk-button" disabled={starting() || missing().length > 0}>
                             Start
                           </button>
                         </div>
+                        <Show when={later()}>
+                          <div class="bk-swarm-later">
+                            <label class="bk-swarm-field">
+                              <span>When</span>
+                              <input
+                                type="text"
+                                value={laterWhen()}
+                                placeholder="tonight, or tomorrow 7am"
+                                autocomplete="off"
+                                onInput={(event) => setLaterWhen(event.currentTarget.value)}
+                              />
+                            </label>
+                            <label class="bk-swarm-field">
+                              <span>
+                                Repeat <em>optional</em>
+                              </span>
+                              <input
+                                type="text"
+                                value={laterRepeat()}
+                                placeholder="daily, weekdays, every 6 hours"
+                                autocomplete="off"
+                                onInput={(event) => setLaterRepeat(event.currentTarget.value)}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              class="bk-button"
+                              disabled={!laterWhen().trim() || missing().length > 0}
+                              onClick={() => void schedule()}
+                            >
+                              Schedule
+                            </button>
+                          </div>
+                        </Show>
+                        <Show when={scheduled()}>
+                          {(time) => (
+                            <p class="bk-faint bk-swarm-scheduled">
+                              Scheduled for {time()}. The result will arrive in the Inbox.{" "}
+                              <button type="button" class="bk-link" onClick={() => navigate({ pane: "automations" })}>
+                                See it in Automations
+                              </button>
+                            </p>
+                          )}
+                        </Show>
                       </form>
                     </section>
                   )}

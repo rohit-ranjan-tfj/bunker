@@ -6,6 +6,7 @@ import { budget, machine } from "@bunker/governor/fit"
 import { initial as initialGuard, step as guardStep, type GuardState } from "@bunker/governor/guard"
 import { disk, facts, sample, type SystemSample } from "@bunker/governor/system"
 import type { ErrorBody, HubEvent, Notice, Status } from "./api"
+import { createAutomations } from "./automations"
 import { createBenchmarks } from "./bench"
 import { createDb } from "./db"
 import { availableEngines, createEngines } from "./engines"
@@ -16,6 +17,8 @@ import { createLibrary } from "./library"
 import { createPrivacy } from "./privacy"
 import { createBrowserRoutes } from "./browser"
 import { createComplete } from "./complete"
+import { createInbox } from "./inbox"
+import { createNotifier } from "./notify"
 import { createSessions, type SessionsServer } from "./sessions"
 import { createSwarms } from "./swarms"
 import { modelTools, type Ask } from "./tools/models"
@@ -45,6 +48,12 @@ export type HubOptions = {
   readonly images?: { readonly python?: string; readonly worker?: string }
   /** `headed` shows the browser's window, for debugging. */
   readonly browser?: { readonly headed?: boolean }
+  /** Replaces notifications on the Mac, for tests. */
+  readonly notify?: (title: string, body: string) => void
+  /** A different clock for scheduled things, for tests. */
+  readonly now?: () => number
+  /** The longest one scheduled task may take. */
+  readonly taskTimeoutMs?: number
 }
 
 export type Hub = Awaited<ReturnType<typeof createHub>>
@@ -219,6 +228,38 @@ export async function createHub(options: HubOptions = {}) {
     ...options.images,
   })
   tools.add(pictures.tool)
+  const notifier = createNotifier({ db, router, send: options.notify })
+  const inbox = createInbox({ db, router, emit: events.emit, notify: notifier.send })
+  const automations = createAutomations({
+    home,
+    db,
+    router,
+    emit: events.emit,
+    inbox,
+    sessions,
+    defaultModel: engines.defaultModel,
+    templates: () => swarms.swarm.templates.map((template) => template.name),
+    async swarm(request) {
+      // Folders of documents are read now, so a repeating swarm sees what the folder holds today.
+      const read = await Promise.all(
+        Object.entries(request.folders ?? {}).map(
+          async ([field, folder]) => [field, (await swarms.documents(folder)).documents] as const,
+        ),
+      )
+      const filled = { ...(request.input as Record<string, unknown>), ...Object.fromEntries(read) }
+      const run = await swarms.start({
+        template: request.template,
+        input: filled,
+        model: request.model,
+        title: request.title,
+      })
+      const done = await swarms.swarm.wait(run.id)
+      return { id: run.id, status: done.status, text: done.result?.text, error: done.error }
+    },
+    now: options.now,
+    taskTimeoutMs: options.taskTimeoutMs,
+  })
+  tools.add(automations.tool)
   const benchmarks = createBenchmarks({ db, models, engines, emit: events.emit, router, sample })
 
   /** Call after anything about installed models or their settings changes. */
@@ -270,12 +311,17 @@ export async function createHub(options: HubOptions = {}) {
     /** Tells the hub where the server it lives in listens, once that is known. */
     attach(server: SessionsServer) {
       attached.server = server
+      // Scheduled tasks start conversations through that server, so the clock starts with it.
+      automations.start()
     },
     sessions,
     tools,
     swarms,
+    automations,
+    inbox,
     async close() {
       clearInterval(sampler)
+      automations.close()
       await tools.close()
       await browser.close()
       await pictures.close()
