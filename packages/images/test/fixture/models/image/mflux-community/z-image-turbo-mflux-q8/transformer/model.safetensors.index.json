@@ -1,0 +1,9 @@
+{
+  "metadata": {
+    "quantization_level": "8",
+    "mflux_version": "0.24.1"
+  },
+  "weight_map": {
+    "x_embedder.weight": "0.safetensors"
+  }
+}

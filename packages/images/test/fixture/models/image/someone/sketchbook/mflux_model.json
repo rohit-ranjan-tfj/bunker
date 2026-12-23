@@ -1,0 +1,13 @@
+{
+  "format_version": 1,
+  "mflux_version": "0.25.0",
+  "created_at": "2026-12-01T10:00:00+00:00",
+  "updated_at": "2026-12-01T10:00:00+00:00",
+  "model_name": "someone/sketchbook-finetune",
+  "base_model": "flux2-klein-4b",
+  "quantize": 4,
+  "size_gb": 4.1,
+  "upstream": null,
+  "text_encoders": [],
+  "loras": []
+}

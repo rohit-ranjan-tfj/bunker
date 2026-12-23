@@ -1,0 +1,651 @@
+{
+  "about": [
+    "What the Bunker image worker can run, shared by worker/worker.py and src/families.ts.",
+    "registry: every model mflux knows, copied from the installed package by worker/check.py --registry.",
+    "models: the ones the worker has an adapter for. references is the most reference images an edit takes",
+    "(0: none): 10 is mflux's own limit for FLUX 3, while 4 (FLUX.2) and 3 (Qwen Image Edit) are Bunker's",
+    "limits for a 16 GB Mac, since mflux sets none. guidance is the default when the model has a guidance",
+    "setting, null when it has none. worker/check.py compares all of this with the installed mflux."
+  ],
+  "mflux": "0.25.0",
+  "models": [
+    {
+      "key": "flux3-image-klein",
+      "family": "flux3",
+      "label": "FLUX 3 Image Klein",
+      "generate": true,
+      "references": 10,
+      "strength": false,
+      "negative": false,
+      "guidance": null,
+      "upscale": false
+    },
+    {
+      "key": "flux3-image-klein-base",
+      "family": "flux3",
+      "label": "FLUX 3 Image Klein Base",
+      "generate": true,
+      "references": 10,
+      "strength": false,
+      "negative": false,
+      "guidance": 3.5,
+      "upscale": false
+    },
+    {
+      "key": "flux2-klein-4b",
+      "family": "flux2",
+      "label": "FLUX.2 Klein 4B",
+      "generate": true,
+      "references": 4,
+      "strength": true,
+      "negative": false,
+      "guidance": null,
+      "upscale": false
+    },
+    {
+      "key": "flux2-klein-9b",
+      "family": "flux2",
+      "label": "FLUX.2 Klein 9B",
+      "generate": true,
+      "references": 4,
+      "strength": true,
+      "negative": false,
+      "guidance": null,
+      "upscale": false
+    },
+    {
+      "key": "flux2-klein-9b-kv",
+      "family": "flux2",
+      "label": "FLUX.2 Klein 9B KV",
+      "generate": true,
+      "references": 4,
+      "strength": true,
+      "negative": false,
+      "guidance": null,
+      "upscale": false
+    },
+    {
+      "key": "flux2-klein-base-4b",
+      "family": "flux2",
+      "label": "FLUX.2 Klein Base 4B",
+      "generate": true,
+      "references": 4,
+      "strength": true,
+      "negative": false,
+      "guidance": 1.0,
+      "upscale": false
+    },
+    {
+      "key": "flux2-klein-base-9b",
+      "family": "flux2",
+      "label": "FLUX.2 Klein Base 9B",
+      "generate": true,
+      "references": 4,
+      "strength": true,
+      "negative": false,
+      "guidance": 1.0,
+      "upscale": false
+    },
+    {
+      "key": "z-image-turbo",
+      "family": "z-image",
+      "label": "Z-Image Turbo",
+      "generate": true,
+      "references": 0,
+      "strength": true,
+      "negative": false,
+      "guidance": null,
+      "upscale": false
+    },
+    {
+      "key": "z-image",
+      "family": "z-image",
+      "label": "Z-Image",
+      "generate": true,
+      "references": 0,
+      "strength": true,
+      "negative": true,
+      "guidance": 4.0,
+      "upscale": false
+    },
+    {
+      "key": "qwen-image",
+      "family": "qwen",
+      "label": "Qwen Image",
+      "generate": true,
+      "references": 0,
+      "strength": true,
+      "negative": true,
+      "guidance": 3.5,
+      "upscale": false
+    },
+    {
+      "key": "qwen-image-edit",
+      "family": "qwen",
+      "label": "Qwen Image Edit",
+      "generate": false,
+      "references": 3,
+      "strength": false,
+      "negative": true,
+      "guidance": 2.5,
+      "upscale": false
+    },
+    {
+      "key": "qwen-image-edit-2511",
+      "family": "qwen",
+      "label": "Qwen Image Edit 2511",
+      "generate": false,
+      "references": 3,
+      "strength": false,
+      "negative": true,
+      "guidance": 2.5,
+      "upscale": false
+    },
+    {
+      "key": "seedvr2-3b",
+      "family": "seedvr2",
+      "label": "SeedVR2 3B upscaler",
+      "generate": false,
+      "references": 0,
+      "strength": false,
+      "negative": false,
+      "guidance": null,
+      "upscale": true
+    },
+    {
+      "key": "seedvr2-7b",
+      "family": "seedvr2",
+      "label": "SeedVR2 7B upscaler",
+      "generate": false,
+      "references": 0,
+      "strength": false,
+      "negative": false,
+      "guidance": null,
+      "upscale": true
+    }
+  ],
+  "registry": [
+    {
+      "key": "krea-2",
+      "repo": "krea/Krea-2-Turbo",
+      "stem": "krea-2-turbo",
+      "aliases": ["krea-2", "krea2"],
+      "steps": 8,
+      "cfg": true
+    },
+    {
+      "key": "krea-2-raw",
+      "repo": "krea/Krea-2-Raw",
+      "stem": "krea-2-raw",
+      "aliases": ["krea-2-raw", "krea2-raw"],
+      "steps": null,
+      "cfg": true
+    },
+    {
+      "key": "krea-2-controlnet-depth",
+      "repo": "krea/Krea-2-Turbo",
+      "stem": null,
+      "aliases": ["krea-2-controlnet-depth", "krea-2-controlnet", "krea2-controlnet"],
+      "steps": 8,
+      "cfg": true
+    },
+    {
+      "key": "dev",
+      "repo": "black-forest-labs/FLUX.1-dev",
+      "stem": "flux-1-dev",
+      "aliases": ["dev"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "schnell",
+      "repo": "black-forest-labs/FLUX.1-schnell",
+      "stem": "flux-1-schnell",
+      "aliases": ["schnell"],
+      "steps": 4,
+      "cfg": false
+    },
+    {
+      "key": "dev-kontext",
+      "repo": "black-forest-labs/FLUX.1-Kontext-dev",
+      "stem": "flux-1-dev-kontext",
+      "aliases": ["dev-kontext"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "dev-fill",
+      "repo": "black-forest-labs/FLUX.1-Fill-dev",
+      "stem": "flux-1-dev-fill",
+      "aliases": ["dev-fill"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "dev-redux",
+      "repo": "black-forest-labs/FLUX.1-Redux-dev",
+      "stem": null,
+      "aliases": ["dev-redux"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "dev-depth",
+      "repo": "black-forest-labs/FLUX.1-Depth-dev",
+      "stem": "flux-1-dev-depth",
+      "aliases": ["dev-depth"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "dev-controlnet-canny",
+      "repo": "black-forest-labs/FLUX.1-dev",
+      "stem": null,
+      "aliases": ["dev-controlnet-canny"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "schnell-controlnet-canny",
+      "repo": "black-forest-labs/FLUX.1-schnell",
+      "stem": null,
+      "aliases": ["schnell-controlnet-canny"],
+      "steps": 4,
+      "cfg": false
+    },
+    {
+      "key": "dev-controlnet-upscaler",
+      "repo": "black-forest-labs/FLUX.1-dev",
+      "stem": null,
+      "aliases": ["dev-controlnet-upscaler"],
+      "steps": 25,
+      "cfg": false
+    },
+    {
+      "key": "dev-fill-catvton",
+      "repo": "black-forest-labs/FLUX.1-Fill-dev",
+      "stem": null,
+      "aliases": ["dev-fill-catvton"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "krea-dev",
+      "repo": "black-forest-labs/FLUX.1-Krea-dev",
+      "stem": "flux-1-krea-dev",
+      "aliases": ["krea-dev", "dev-krea"],
+      "steps": 25,
+      "cfg": true
+    },
+    {
+      "key": "flux2-klein-4b",
+      "repo": "black-forest-labs/FLUX.2-klein-4B",
+      "stem": "flux2-klein-4b",
+      "aliases": ["flux2-klein-4b", "flux2-klein-4B", "flux2-klein", "klein-4b", "klein-4B"],
+      "steps": 4,
+      "cfg": true
+    },
+    {
+      "key": "flux3-image-klein",
+      "repo": "black-forest-labs/flux-3-image-klein",
+      "stem": "flux-3-image-klein",
+      "aliases": ["flux3-image-klein", "flux3-klein", "flux3", "flux-3-image-klein"],
+      "steps": 16,
+      "cfg": false
+    },
+    {
+      "key": "flux3-image-klein-base",
+      "repo": "black-forest-labs/flux-3-image-klein-base",
+      "stem": "flux-3-image-klein-base",
+      "aliases": ["flux3-image-klein-base", "flux3-klein-base", "flux3-base", "flux-3-image-klein-base"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "iris-3b",
+      "repo": "speridlabs/iris-3b",
+      "stem": null,
+      "aliases": ["iris-3b", "iris-3b-turbo", "iris-turbo", "iris"],
+      "steps": 4,
+      "cfg": false
+    },
+    {
+      "key": "iris-3b-base",
+      "repo": "speridlabs/iris-3b",
+      "stem": null,
+      "aliases": ["iris-3b-base", "iris-base"],
+      "steps": 100,
+      "cfg": true
+    },
+    {
+      "key": "sensenova-u1.5",
+      "repo": "sensenova/SenseNova-U1.5-8B-MoT",
+      "stem": null,
+      "aliases": ["sensenova-u1.5", "sensenova-u1.5-8b-mot", "sensenova"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "dreamlite",
+      "repo": "carlofkl/DreamLite-base",
+      "stem": null,
+      "aliases": ["dreamlite", "dreamlite-base"],
+      "steps": 28,
+      "cfg": true
+    },
+    {
+      "key": "dreamlite-mobile",
+      "repo": "carlofkl/DreamLite-mobile",
+      "stem": null,
+      "aliases": ["dreamlite-mobile"],
+      "steps": 4,
+      "cfg": false
+    },
+    {
+      "key": "flux2-klein-9b",
+      "repo": "black-forest-labs/FLUX.2-klein-9B",
+      "stem": "flux2-klein-9b",
+      "aliases": ["flux2-klein-9b", "flux2-klein-9B", "klein-9b", "klein-9B"],
+      "steps": 4,
+      "cfg": true
+    },
+    {
+      "key": "flux2-klein-9b-kv",
+      "repo": "black-forest-labs/FLUX.2-klein-9b-kv",
+      "stem": "flux2-klein-9b-kv",
+      "aliases": ["flux2-klein-9b-kv", "flux2-klein-9B-kv", "flux2-klein-9b-KV", "klein-9b-kv", "klein-9B-kv"],
+      "steps": 4,
+      "cfg": true
+    },
+    {
+      "key": "flux2-klein-base-4b",
+      "repo": "black-forest-labs/FLUX.2-klein-base-4B",
+      "stem": "flux-2-klein-base-4b",
+      "aliases": [
+        "flux2-klein-base-4b",
+        "flux2-klein-base-4B",
+        "flux2-base-4b",
+        "flux2-base-4B",
+        "klein-base-4b",
+        "klein-base-4B"
+      ],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "flux2-klein-base-9b",
+      "repo": "black-forest-labs/FLUX.2-klein-base-9B",
+      "stem": "flux-2-klein-base-9b",
+      "aliases": [
+        "flux2-klein-base-9b",
+        "flux2-klein-base-9B",
+        "flux2-base-9b",
+        "flux2-base-9B",
+        "klein-base-9b",
+        "klein-base-9B"
+      ],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "qwen-image",
+      "repo": "Qwen/Qwen-Image-2512",
+      "stem": "qwen-image-2512",
+      "aliases": ["qwen-image", "qwen", "qwen-image-2512", "qwen-2512"],
+      "steps": 20,
+      "cfg": true
+    },
+    {
+      "key": "qwen-image-edit",
+      "repo": "Qwen/Qwen-Image-Edit-2509",
+      "stem": "qwen-image-edit-2509",
+      "aliases": ["qwen-image-edit", "qwen-edit", "qwen-edit-plus", "qwen-edit-2509"],
+      "steps": 20,
+      "cfg": true
+    },
+    {
+      "key": "qwen-image-edit-2511",
+      "repo": "Qwen/Qwen-Image-Edit-2511",
+      "stem": "qwen-image-edit-2511",
+      "aliases": ["qwen-image-edit-2511", "qwen-edit-2511"],
+      "steps": 20,
+      "cfg": true
+    },
+    {
+      "key": "fibo",
+      "repo": "briaai/FIBO",
+      "stem": null,
+      "aliases": ["fibo"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "fibo-lite",
+      "repo": "briaai/Fibo-lite",
+      "stem": null,
+      "aliases": ["fibo-lite", "fibo_lite"],
+      "steps": 8,
+      "cfg": true
+    },
+    {
+      "key": "fibo-edit",
+      "repo": "briaai/Fibo-Edit",
+      "stem": null,
+      "aliases": ["fibo-edit", "fiboedit"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "fibo-edit-rmbg",
+      "repo": "briaai/Fibo-Edit-RMBG",
+      "stem": null,
+      "aliases": ["fibo-edit-rmbg", "fiboedit-rmbg"],
+      "steps": 10,
+      "cfg": true
+    },
+    {
+      "key": "fibo2",
+      "repo": "briaai/Fibo-2.0-dev",
+      "stem": "fibo-2-0-dev",
+      "aliases": ["fibo2", "fibo-2.0-dev", "fibo-2-0-dev"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "fibo2-edit-turbo",
+      "repo": "briaai/Fibo-2.0-edit-turbo",
+      "stem": "fibo-2-0-edit-turbo",
+      "aliases": ["fibo2-edit-turbo", "fibo-2-edit-turbo", "fibo-2.0-edit-turbo", "fibo-2-0-edit-turbo"],
+      "steps": 4,
+      "cfg": false
+    },
+    {
+      "key": "z-image",
+      "repo": "Tongyi-MAI/Z-Image",
+      "stem": "z-image-base",
+      "aliases": ["z-image", "zimage"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "ming-image-design",
+      "repo": "inclusionAI/Ming-Image-0.1-Design",
+      "stem": null,
+      "aliases": ["ming-image-design", "ming-image", "ming-design", "ming"],
+      "steps": 12,
+      "cfg": true
+    },
+    {
+      "key": "lens-turbo",
+      "repo": "Comfy-Org/Lens",
+      "stem": null,
+      "aliases": ["lens-turbo", "lens"],
+      "steps": 4,
+      "cfg": false
+    },
+    {
+      "key": "z-image-turbo-controlnet-union-2.1",
+      "repo": "Tongyi-MAI/Z-Image-Turbo",
+      "stem": null,
+      "aliases": [
+        "z-image-turbo-controlnet-union-2.1",
+        "z-image-controlnet-union-2.1",
+        "z-image-controlnet",
+        "z-image-turbo-controlnet"
+      ],
+      "steps": 8,
+      "cfg": false
+    },
+    {
+      "key": "z-image-turbo",
+      "repo": "Tongyi-MAI/Z-Image-Turbo",
+      "stem": "z-image-turbo",
+      "aliases": ["z-image-turbo", "zimage-turbo"],
+      "steps": 9,
+      "cfg": false
+    },
+    {
+      "key": "seedvr2-3b",
+      "repo": "numz/SeedVR2_comfyUI",
+      "stem": null,
+      "aliases": ["seedvr2-3b", "seedvr2"],
+      "steps": null,
+      "cfg": true
+    },
+    {
+      "key": "ernie-image",
+      "repo": "baidu/ERNIE-Image",
+      "stem": "ernie-image-base",
+      "aliases": ["ernie-image"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "ernie-image-turbo",
+      "repo": "baidu/ERNIE-Image-Turbo",
+      "stem": "ernie-image-turbo",
+      "aliases": ["ernie-image-turbo"],
+      "steps": 8,
+      "cfg": false
+    },
+    {
+      "key": "qwen-image-2.1-turbo-controlnet-union",
+      "repo": "Qwen/Qwen-Image-2.1-Turbo",
+      "stem": null,
+      "aliases": [
+        "qwen-image-2.1-turbo-controlnet-union",
+        "qwen-image-2.1-turbo-controlnet",
+        "qwen-2.1-turbo-controlnet"
+      ],
+      "steps": 8,
+      "cfg": false
+    },
+    {
+      "key": "seedvr2-7b",
+      "repo": "numz/SeedVR2_comfyUI",
+      "stem": null,
+      "aliases": ["seedvr2-7b", "seedvr2-7B"],
+      "steps": null,
+      "cfg": true
+    },
+    {
+      "key": "ideogram-4-fp8",
+      "repo": "ideogram-ai/ideogram-4-fp8",
+      "stem": null,
+      "aliases": ["ideogram-4-fp8", "ideogram4-fp8", "ideogram4", "ideogram-4", "ideogram"],
+      "steps": 20,
+      "cfg": true
+    },
+    {
+      "key": "ideogram-4.6-dev",
+      "repo": "ideogram-ai/Ideogram-4.6-dev",
+      "stem": null,
+      "aliases": ["ideogram-4.6-dev", "ideogram4.6-dev", "ideogram-4.6", "ideogram4.6"],
+      "steps": 12,
+      "cfg": false
+    },
+    {
+      "key": "boogu-image-turbo",
+      "repo": "Boogu/Boogu-Image-0.1-Turbo",
+      "stem": "boogu-image-turbo",
+      "aliases": ["boogu-image-turbo", "boogu-turbo", "boogu-image", "boogu"],
+      "steps": 4,
+      "cfg": false
+    },
+    {
+      "key": "moss-image-sft",
+      "repo": "OpenMOSS-Team/MOSS-Image-SFT",
+      "stem": "moss-image-sft",
+      "aliases": ["moss-image-sft", "moss-image", "moss"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "moss-image-base",
+      "repo": "OpenMOSS-Team/MOSS-Image-Base",
+      "stem": null,
+      "aliases": ["moss-image-base", "moss-base"],
+      "steps": 50,
+      "cfg": true
+    },
+    {
+      "key": "qwen-image-2.1",
+      "repo": "Qwen/Qwen-Image-2.1",
+      "stem": null,
+      "aliases": ["qwen-image-2.1", "qwen-2.1", "qwen-image-21", "qwen-image-2-1"],
+      "steps": 40,
+      "cfg": true
+    },
+    {
+      "key": "qwen-image-2.1-turbo",
+      "repo": "Qwen/Qwen-Image-2.1-Turbo",
+      "stem": null,
+      "aliases": [
+        "qwen-image-2.1-turbo",
+        "qwen-2.1-turbo",
+        "qwen-image-21-turbo",
+        "qwen-image-turbo-21",
+        "qwen-image-2-1-turbo"
+      ],
+      "steps": 8,
+      "cfg": false
+    },
+    {
+      "key": "qwen-image-2.1-controlnet-union",
+      "repo": "Qwen/Qwen-Image-2.1",
+      "stem": null,
+      "aliases": [
+        "qwen-image-2.1-controlnet-union",
+        "qwen-image-2.1-controlnet",
+        "qwen-2.1-controlnet",
+        "qwen-image-2-1-controlnet-union"
+      ],
+      "steps": 40,
+      "cfg": true
+    },
+    {
+      "key": "anima-turbo",
+      "repo": "circlestone-labs/Anima",
+      "stem": "anima-turbo",
+      "aliases": ["anima-turbo", "anima"],
+      "steps": 10,
+      "cfg": true
+    },
+    {
+      "key": "anima-aesthetic",
+      "repo": "circlestone-labs/Anima",
+      "stem": "anima-aesthetic",
+      "aliases": ["anima-aesthetic"],
+      "steps": 30,
+      "cfg": true
+    },
+    {
+      "key": "anima-base",
+      "repo": "circlestone-labs/Anima",
+      "stem": "anima-base",
+      "aliases": ["anima-base"],
+      "steps": 30,
+      "cfg": true
+    }
+  ]
+}
