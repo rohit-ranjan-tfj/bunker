@@ -31,7 +31,7 @@ const starters: Record<SessionPane, readonly string[]> = {
     "List what is in this folder and what each file is for",
     "Summarise every document here in one paragraph each",
     "Find the notes that mention deadlines",
-    "Turn the newest notes file into a tidy checklist",
+    "Analyse the spreadsheet here and chart what stands out",
   ],
   code: [
     "Explain how this project is organised",

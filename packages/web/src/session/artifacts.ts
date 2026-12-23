@@ -3,7 +3,7 @@
 
 import type { Message, Part } from "@bunker/compat/v1"
 
-export type ArtifactKind = "page" | "drawing" | "diagram" | "formula" | "document" | "picture"
+export type ArtifactKind = "page" | "drawing" | "diagram" | "formula" | "document" | "picture" | "table"
 
 export type Artifact = {
   /** Stays the same while the conversation grows. */
@@ -27,6 +27,7 @@ export const kindLabel: Record<ArtifactKind, string> = {
   formula: "Formulas",
   document: "Document",
   picture: "Picture",
+  table: "Table",
 }
 
 type Block = { readonly lang: string; readonly code: string; readonly open: boolean }
@@ -84,6 +85,7 @@ const extensions: Record<ArtifactKind, string> = {
   formula: "tex",
   document: "md",
   picture: "png",
+  table: "csv",
 }
 
 const diagramNames: readonly (readonly [RegExp, string])[] = [
@@ -131,6 +133,8 @@ const fileKinds: Record<string, ArtifactKind> = {
   jpeg: "picture",
   webp: "picture",
   gif: "picture",
+  csv: "table",
+  tsv: "table",
 }
 
 const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1)
@@ -171,7 +175,52 @@ function fromTool(part: Extract<Part, { type: "tool" }>, directory: string): Art
       },
     ]
   }
+  if (part.tool === "bunker_python") {
+    // The analysis tool lists what a run saved, one full path to a line.
+    const saved = Array.from(part.state.output.matchAll(/^- (\/.+?) \([\d,]+ (?:bytes|KB)\)$/gm), (match) => match[1])
+    return saved.flatMap((file) => fromFile(file, directory) ?? [])
+  }
   return []
+}
+
+/**
+ * A table of text as rows of cells: the first `most` rows after the header. Quoted cells may hold the separator,
+ * line breaks and doubled quotes. The separator is whichever of tab, semicolon and comma the first line uses most.
+ */
+export function parseTable(text: string, most = 200) {
+  const end = text.indexOf("\n")
+  const firstLine = end === -1 ? text : text.slice(0, end)
+  const count = (mark: string) => firstLine.split(mark).length - 1
+  const separator = ["\t", ";", ","].reduce((best, mark) => (count(mark) > count(best) ? mark : best), ",")
+  const rows: string[][] = []
+  const state = { row: [] as string[], cell: "", quoted: false }
+  const endCell = () => {
+    state.row.push(state.cell)
+    state.cell = ""
+  }
+  const endRow = () => {
+    endCell()
+    if (state.row.length > 1 || state.row[0] !== "") rows.push(state.row)
+    state.row = []
+  }
+  // One row more than asked for is read, to know whether there are more.
+  for (let index = 0; index < text.length && rows.length < most + 2; index++) {
+    const char = text[index]
+    if (state.quoted) {
+      const doubled = char === '"' && text[index + 1] === '"'
+      if (doubled) index++
+      if (char !== '"' || doubled) state.cell += char
+      else state.quoted = false
+      continue
+    }
+    if (char === '"' && state.cell === "") state.quoted = true
+    else if (char === separator) endCell()
+    else if (char === "\n") endRow()
+    else if (char !== "\r") state.cell += char
+  }
+  if (rows.length < most + 2 && (state.cell !== "" || state.row.length > 0)) endRow()
+  const [header = [], ...body] = rows
+  return { header, rows: body.slice(0, most), more: body.length > most }
 }
 
 /** Everything in a conversation worth opening beside it, oldest first. A file written twice is listed once. */

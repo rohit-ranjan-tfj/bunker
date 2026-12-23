@@ -3847,6 +3847,7 @@
   .bk-preview-formulas,
   .bk-preview-doc,
   .bk-preview-picture,
+  .bk-preview-table,
   .bk-preview-problem {
     flex: 1;
     min-height: 0;
@@ -3882,6 +3883,38 @@
     padding: 22px 26px;
     font-size: 14px;
     line-height: 1.65;
+  }
+
+  .bk-preview-table {
+    padding: 0 0 16px;
+  }
+
+  .bk-preview-table table {
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .bk-preview-table th,
+  .bk-preview-table td {
+    max-width: 320px;
+    padding: 6px 12px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--v2-border-border-muted);
+    text-align: left;
+    text-overflow: ellipsis;
+  }
+
+  .bk-preview-table th {
+    position: sticky;
+    top: 0;
+    background: var(--v2-background-bg-layer-01);
+    font-weight: 600;
+  }
+
+  .bk-preview-table p {
+    padding: 12px;
   }
 
   .bk-preview-picture {

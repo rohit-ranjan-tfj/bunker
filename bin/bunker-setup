@@ -1,0 +1,108 @@
+#!/bin/sh
+# Sets up the programs Bunker runs beside itself, all under the Bunker data folder (~/Bunker/tools).
+# Nothing here needs an administrator password, and nothing is installed system-wide except llama.cpp, which
+# comes from Homebrew. Every part is skipped when it is already there, so running this again is safe.
+#
+#   bin/bunker-setup            what is installed and what is missing
+#   bin/bunker-setup all        everything below
+#   bin/bunker-setup engine     the MLX model server (omlx 0.8.9, from its tagged source) and llama.cpp
+#   bin/bunker-setup voice      what the speech models need inside the engine
+#   bin/bunker-setup images     the image generator (mflux)
+#   bin/bunker-setup browser    the browser agents drive (Chromium, through Playwright)
+#   bin/bunker-setup analysis   Python with pandas and matplotlib for data analysis
+#
+# Model weights are not installed here: download them in the app, under Models.
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+HOME_DIR="${BUNKER_HOME:-$HOME/Bunker}"
+TOOLS="$HOME_DIR/tools"
+OMLX_VERSION="0.8.9"
+MFLUX_VERSION="0.25.0"
+SPACY_MODEL="https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+
+say() { printf '%s\n' "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+need_uv() {
+  have uv && return 0
+  say "uv is needed to set up Python tools. Install it with: brew install uv"
+  exit 1
+}
+
+mark() { if [ "$2" = yes ]; then say "  ready    $1"; else say "  missing  $1   ($3)"; fi; }
+present() { if [ -e "$1" ]; then echo yes; else echo no; fi; }
+imports() { if [ -x "$1" ] && "$1" -c "import $2" >/dev/null 2>&1; then echo yes; else echo no; fi; }
+
+check() {
+  say "Bunker tools in $TOOLS"
+  mark "MLX model server (omlx)" "$(present "$TOOLS/omlx/bin/omlx")" "bin/bunker-setup engine"
+  mark "llama.cpp server" "$(if have llama-server; then echo yes; else echo no; fi)" "bin/bunker-setup engine"
+  mark "speech packages" "$(imports "$TOOLS/omlx/bin/python" "misaki, en_core_web_sm")" "bin/bunker-setup voice"
+  mark "image generator (mflux)" "$(present "$TOOLS/mflux/bin/python")" "bin/bunker-setup images"
+  mark "browser for agents" "$(if ls "$TOOLS/browsers" 2>/dev/null | grep -q '^chromium-'; then echo yes; else echo no; fi)" "bin/bunker-setup browser"
+  mark "data analysis" "$(imports "$TOOLS/analysis/bin/python" "pandas, matplotlib, openpyxl")" "bin/bunker-setup analysis"
+}
+
+engine() {
+  need_uv
+  mkdir -p "$TOOLS/src"
+  if [ ! -x "$TOOLS/omlx/bin/omlx" ]; then
+    if [ ! -d "$TOOLS/src/omlx-$OMLX_VERSION" ]; then
+      say "Fetching omlx $OMLX_VERSION source"
+      curl -fsSL "https://github.com/jundot/omlx/archive/refs/tags/v$OMLX_VERSION.tar.gz" | tar -xz -C "$TOOLS/src"
+    fi
+    uv venv --python 3.11 "$TOOLS/omlx"
+    uv pip install --python "$TOOLS/omlx/bin/python" "$TOOLS/src/omlx-$OMLX_VERSION"
+  fi
+  if ! have llama-server; then
+    if have brew; then brew install llama.cpp; else say "Homebrew is needed for llama.cpp: https://brew.sh"; fi
+  fi
+}
+
+voice() {
+  need_uv
+  [ -x "$TOOLS/omlx/bin/python" ] || engine
+  if [ "$(imports "$TOOLS/omlx/bin/python" "misaki, en_core_web_sm")" = no ]; then
+    # The engine's own "audio" extra, without the engine's pinned copy of mlx-audio, which is already installed.
+    uv pip install --python "$TOOLS/omlx/bin/python" \
+      "cn2an>=0.5.24" "espeakng-loader>=0.2.4" "jieba>=0.42.1" "librosa==0.11.0" "misaki>=0.9.4" \
+      "num2words>=0.5.14" "numba>=0.60.0" "ordered-set>=4.1.0" "phonemizer-fork>=3.3.2" "pyloudnorm>=0.2.0" \
+      "pypinyin>=0.55.0" "spacy>=3.8.4"
+    # Kokoro otherwise tries to download this at first use, and fails.
+    uv pip install --python "$TOOLS/omlx/bin/python" "$SPACY_MODEL"
+  fi
+}
+
+images() {
+  need_uv
+  if [ ! -x "$TOOLS/mflux/bin/python" ]; then
+    uv venv --python 3.12 "$TOOLS/mflux"
+    uv pip install --python "$TOOLS/mflux/bin/python" "mflux==$MFLUX_VERSION"
+  fi
+}
+
+browser() {
+  if ! ls "$TOOLS/browsers" 2>/dev/null | grep -q '^chromium-'; then
+    [ -x "$ROOT/packages/browser/node_modules/.bin/playwright-core" ] || (cd "$ROOT" && bun install)
+    PLAYWRIGHT_BROWSERS_PATH="$TOOLS/browsers" "$ROOT/packages/browser/node_modules/.bin/playwright-core" install chromium
+  fi
+}
+
+analysis() {
+  need_uv
+  if [ "$(imports "$TOOLS/analysis/bin/python" "pandas, matplotlib, openpyxl")" = no ]; then
+    [ -x "$TOOLS/analysis/bin/python" ] || uv venv --python 3.12 "$TOOLS/analysis"
+    uv pip install --python "$TOOLS/analysis/bin/python" pandas matplotlib openpyxl xlrd scipy
+  fi
+}
+
+mkdir -p "$TOOLS"
+case "${1:-check}" in
+  check) check ;;
+  engine) engine; check ;;
+  voice) voice; check ;;
+  images) images; check ;;
+  browser) browser; check ;;
+  analysis) analysis; check ;;
+  all) engine; voice; images; browser; analysis; check ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

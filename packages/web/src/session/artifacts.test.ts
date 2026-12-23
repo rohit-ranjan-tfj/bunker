@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { Message, Part } from "@bunker/compat/v1"
-import { fencedBlocks, findArtifacts, formulas, kindOf, outsideFiles } from "./artifacts"
+import { fencedBlocks, findArtifacts, formulas, kindOf, outsideFiles, parseTable } from "./artifacts"
 
 const page = `<!doctype html>
 <html><head><title>Tip calculator</title></head>
@@ -121,5 +121,59 @@ describe("helpers", () => {
       "\\begin{aligned}x &= 1 \\\\ y &= 2\\end{aligned}",
     )
     expect(formulas("E = mc^2")).toEqual(["E = mc^2"])
+  })
+})
+
+describe("tables", () => {
+  test("a saved table is found in what the analysis tool reports", () => {
+    const output = [
+      "rows 5",
+      "",
+      "Saved for the user:",
+      "- /Users/me/data/analysis/clean.csv (2 KB)",
+      "- /Users/me/data/analysis/sales-by-region.png (41 KB)",
+      "- /Users/me/data/analysis/book.xlsx (812 bytes)",
+    ].join("\n")
+    const found = findArtifacts(
+      [{ id: "m1", role: "assistant" } as never],
+      {
+        m1: [
+          {
+            id: "p1",
+            type: "tool",
+            tool: "bunker_python",
+            state: { status: "completed", input: { folder: "/Users/me/data", code: "…" }, output },
+          } as never,
+        ],
+      },
+      "/Users/me/data",
+    )
+    expect(found.map((item) => [item.kind, item.title])).toEqual([
+      ["table", "clean.csv"],
+      ["picture", "sales-by-region.png"],
+    ])
+    expect(found[0].file).toBe("/Users/me/data/analysis/clean.csv")
+  })
+
+  test("cells are split on the separator the file uses, and quotes are honoured", () => {
+    const parsed = parseTable('name;note;amount\r\n"Lee; Ann";"said ""hi""\nand left";3,5\nBo;;7\n')
+    expect(parsed.header).toEqual(["name", "note", "amount"])
+    expect(parsed.rows).toEqual([
+      ["Lee; Ann", 'said "hi"\nand left', "3,5"],
+      ["Bo", "", "7"],
+    ])
+    expect(parsed.more).toBe(false)
+    expect(parseTable("a,b\n1,2").rows).toEqual([["1", "2"]])
+    expect(parseTable("a\tb\n1\t2").header).toEqual(["a", "b"])
+    expect(parseTable("")).toEqual({ header: [], rows: [], more: false })
+  })
+
+  test("only the first rows are kept, and it says when there are more", () => {
+    const text = ["n", ...Array.from({ length: 50 }, (_, index) => String(index))].join("\n")
+    const parsed = parseTable(text, 10)
+    expect(parsed.rows.length).toBe(10)
+    expect(parsed.rows.at(-1)).toEqual(["9"])
+    expect(parsed.more).toBe(true)
+    expect(parseTable(text, 50).more).toBe(false)
   })
 })

@@ -83,23 +83,26 @@ export function createSandbox(options: {
   })
 
   /**
-   * A command of the hub's own, confined more tightly than an agent's: it may read only `read` (and the system),
-   * write only `write` and temporary folders, and reach nothing on the network. Used where code a model wrote is
-   * run without asking.
+   * A command of the hub's own, confined far more tightly than an agent's: it may read only `read` and the
+   * system, write only `write`, and reach nothing on the network, not even this Mac. Used where code a model
+   * wrote is run without asking. Later rules win, which is why the order below matters.
    */
   function strict(command: readonly string[], rules: { read: readonly string[]; write: readonly string[] }) {
     if (!available) return [...command]
-    const base = ShellSandbox.profile({ confine: true, network: "local", write: [], hidden, env: [] }, rules.write)
-    const user = ShellSandbox.real(os.homedir())
-    const readable = [...rules.read, ...rules.write].map((folder) => `(subpath "${ShellSandbox.real(folder)}")`)
+    const paths = (folders: readonly string[]) =>
+      folders.map((folder) => `(subpath ${JSON.stringify(ShellSandbox.real(folder))})`).join(" ")
+    // Where people's files are, and the temporary folders other programs use.
+    const private_ = ["/Users", "/Volumes", "/private/tmp", "/private/var/tmp", "/private/var/folders"]
     const profile = [
-      base,
-      // Nothing of the user's is readable except what was named. The system stays readable, or nothing runs.
-      `(deny file-read* (subpath "${user}") (subpath "/Volumes"))`,
-      `(allow file-read* ${readable.join(" ")})`,
+      "(version 1)",
+      "(allow default)",
+      "(deny file-write*)",
+      `(allow file-write* ${paths(rules.write)} (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr"))`,
+      `(deny file-read* ${paths(private_)})`,
       // Programs look at each folder on the way to their files.
-      `(allow file-read-metadata (subpath "${user}"))`,
-      ...hidden.map((folder) => `(deny file-read* file-write* (subpath "${ShellSandbox.real(folder)}"))`),
+      `(allow file-read-metadata ${paths(private_)})`,
+      `(allow file-read* ${paths([...rules.read, ...rules.write])})`,
+      `(deny file-read* file-write* ${paths(hidden)})`,
       "(deny network*)",
     ].join("\n")
     return ["/usr/bin/sandbox-exec", "-p", profile, ...command]

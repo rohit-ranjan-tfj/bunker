@@ -312,3 +312,29 @@ The file tools (read, edit, search) do not go through the shell, so every agent 
 - If you choose `~/Bunker` itself as a conversation's folder, the file tools name the hidden folders by a path the rules do not cover. Commands are still blocked by the sandbox.
 - The terminal panel in Code is your own shell and is not confined.
 - `sandbox-exec` is marked deprecated by Apple but ships with macOS 26 and is what other agent tools use. If it disappears, the switch reports "not available" and approvals remain.
+
+## D31: Data analysis is model-written Python in a sandbox that can only read one folder
+
+**Choice.** Two tools for Work and Code: `bunker_table` describes a table file (size, every column with type, gaps, range or most common values, the first rows, and the exact pandas line that reads it), and `bunker_python` runs code on the files of a folder. They run without asking. That is safe because of where the code runs: a fresh Python process inside the macOS sandbox that can read the given folder and Python itself, write only to that folder's `analysis` subfolder, and reach no network at all, not even this Mac. The folder must be one a conversation already uses (or a folder inside one), so an agent cannot point the tool at somewhere new.
+
+**Why Python and pandas.** Small models write pandas far more reliably than anything else; it is what they have seen most. The environment is Bunker's own (`~/Bunker/tools/analysis`: Python 3.12, pandas 3.1, matplotlib 3.11, openpyxl, xlrd, scipy; 200 MB), installed with `uv`, never the system's Python.
+
+**Made for small models.**
+
+- Each run is one notebook cell: the value of the last line is printed.
+- Charts left open are saved automatically, named after their title. Nothing needs `plt.show()` or `savefig`.
+- A file saved under a plain name (`df.to_csv("clean.csv")`) goes to the `analysis` subfolder instead of failing.
+- Errors come back as the failing line and Python's own message, without the library's frames, plus a hint for the common ones: wrong column name, missing file (with the folder's file list), writing where it may not.
+- Each run starts fresh. Keeping variables between runs would be friendlier but needs a long-lived process per conversation; not built.
+
+**Measured (Qwen3.5 4B, a 400-row sales file with known totals).** First version: right answer (North, $26,717.50, exact) after two failed runs, 77 s. The first failure was using a text column as dates, so the description now marks such columns and its reading line parses them (`parse_dates=[...]`). Second run of the test, new question: the first Python attempt succeeded, the saved monthly table matched the known totals to the cent, 56 s. In that run the model reported three row counts from the description as unit totals; the description now says "in 113 rows" instead of "×113". The model's own arithmetic was right wherever it used the tool.
+
+**In the app.** Charts and CSV files a run saves appear under Previews beside the conversation; a CSV shows as a table of its first 200 rows.
+
+**Limits.**
+
+- 120 seconds a run; output is cut to about 12,000 characters, keeping the start and the end.
+- Memory is not capped. A table that does not fit in memory beside the loaded model will make the Mac swap.
+- Excel files are read and written but only previewed as tables when saved as CSV.
+- Chat has no folder, so it has no data tools. Use Work.
+- The tools need a Mac: the sandbox is what makes running without asking acceptable. Elsewhere they are not offered safely and should be switched to "ask"; not built, since Bunker targets this Mac.

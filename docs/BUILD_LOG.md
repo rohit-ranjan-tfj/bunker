@@ -111,10 +111,24 @@ Found while planning data analysis: the sandbox for agent commands (D4) had been
 - New: `packages/core/src/shell/sandbox.ts` (8 tests that run real commands under the sandbox), `packages/hub/src/sandbox.ts` (6 tests, including the real permission rules), a "Confine commands" switch in Settings.
 - Checks: hub tests 132 pass; the harness's own 27 shell test files pass (3,498 tests); through the running server an agent's command saw no password, could not write outside its folder and could not read the key folder.
 
+## Milestone 9: data analysis (02:40 to 03:25, 24 Dec)
+
+Done and checked
+
+- `bunker_table` and `bunker_python` for Work and Code, running in a sandbox that reads one folder, writes only its `analysis` subfolder and has no network (D31). Charts and saved tables show under Previews; a new "table" preview draws CSV files.
+- `bin/bunker-setup`: one script that reports and installs everything under `~/Bunker/tools` (engine, speech packages, image generator, browser, analysis). Until now those were installed by hand during the build and nothing recorded how.
+- Checks: hub tests 140 pass (8 new run real Python inside the real sandbox: results, saved files, and refusals to change data, read elsewhere or use the network); web tests 20 pass (3 new).
+- Real run with Qwen3.5 4B on a 400-row sales file: correct region and amount, a chart and a monthly table that match the known totals exactly. Details and the two prompt-side fixes it led to are in D31.
+- `bin/bunker-setup` with no argument reports all six parts ready on this Mac. Its `analysis` part was run in an empty folder and built a working environment (200 MB).
+
+Not checked
+
+- The other parts of `bin/bunker-setup` (engine, voice, images, browser) are written from the commands used during the build and from the installed versions; they were not run again, because that would download several gigabytes a second time.
+
 Not done yet
 
-- Data analysis, the tier-4 extras.
-- The test folders `~/Bunker/files/work/knowledge-check` and `voice-check`, the sample import and the test conversations are still there; the final pass removes them.
+- The tier-4 extras.
+- The test folders under `~/Bunker/files/work` (`knowledge-check`, `voice-check`, `sandbox-check`, `data-check`), the sample import and the test conversations are still there; the final pass removes them.
 
 Open
 

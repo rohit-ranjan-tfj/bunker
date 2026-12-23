@@ -38,6 +38,8 @@ export type EnginesOptions = {
   readonly source?: string
   /** What agents are told about the user. Read every time the config is written. */
   readonly personal?: () => Personal | undefined
+  /** Whether the data-analysis tools can be offered. */
+  readonly analysis?: () => boolean
   /** How agents are kept from Bunker's own keys; see `Guard`. */
   readonly guard?: () => Guard | undefined
   /** Memory a model may use on this machine, from the governor. */
@@ -226,7 +228,7 @@ export function createEngines(options: EnginesOptions) {
       },
       ...(first ? { model: `${providerID}/${first.id}` } : {}),
       default_agent: "chat",
-      agents: bunkerAgents(web, options.source, options.personal?.(), options.guard?.()),
+      agents: bunkerAgents(web, options.source, options.personal?.(), options.guard?.(), options.analysis?.()),
       ...(options.tools ? { mcp: { servers: { [serverName]: options.tools.config() } } } : {}),
       // The plan tool (todowrite) is opt-in upstream. Every Bunker agent that works in a folder uses it.
       experimental: { todo: true },

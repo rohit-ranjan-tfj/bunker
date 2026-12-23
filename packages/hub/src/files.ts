@@ -162,5 +162,5 @@ export function createFiles(options: {
     return recent.get()
   })
 
-  return { list, tree, read, inside }
+  return { list, tree, read, inside, recent: () => recent.get() }
 }

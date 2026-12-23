@@ -23,7 +23,7 @@ import { describeError } from "@/lib/format"
 import { useClient } from "@/server/client"
 import { Icon } from "@/shell/icons"
 import { navigate } from "@/shell/route"
-import { formulas, kindLabel, outsideFiles, type Artifact } from "./artifacts"
+import { formulas, kindLabel, outsideFiles, parseTable, type Artifact } from "./artifacts"
 
 /** While a reply is still being written the frame is redrawn this often, not at every word. */
 const REDRAW_MS = 1500
@@ -77,6 +77,9 @@ export function Preview(props: {
     },
   )
   const text = createMemo(() => current()?.source ?? onDisk.latest?.text ?? "")
+  const table = createMemo(() =>
+    current()?.kind === "table" ? parseTable(text()) : { header: [], rows: [], more: false },
+  )
   const missing = () => !!current()?.file && current()?.kind !== "picture" && !onDisk.loading && !onDisk.latest?.text
 
   // What the preview draws: the text itself once it is finished, a recent copy of it while it is being written.
@@ -371,6 +374,29 @@ export function Preview(props: {
                 <Markdown text={drawn()} />
               </div>
             </Match>
+            <Match when={item().kind === "table"}>
+              <div class="bk-preview-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <For each={table().header}>{(name) => <th>{name}</th>}</For>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={table().rows}>
+                      {(row) => (
+                        <tr>
+                          <For each={row}>{(cell) => <td>{cell}</td>}</For>
+                        </tr>
+                      )}
+                    </For>
+                  </tbody>
+                </table>
+                <Show when={table().more}>
+                  <p class="bk-faint">The first {table().rows.length} rows. The file has more.</p>
+                </Show>
+              </div>
+            </Match>
             <Match when={item().kind === "picture"}>
               <div class="bk-preview-picture">
                 <Show
@@ -383,9 +409,11 @@ export function Preview(props: {
                 >
                   {(shown) => <img src={shown().url} alt={item().title} />}
                 </Show>
-                <button type="button" class="bk-link" onClick={() => navigate({ pane: "images" })}>
-                  Open Images to edit it or make more
-                </button>
+                <Show when={item().file?.includes("/files/images/")}>
+                  <button type="button" class="bk-link" onClick={() => navigate({ pane: "images" })}>
+                    Open Images to edit it or make more
+                  </button>
+                </Show>
               </div>
             </Match>
           </Switch>

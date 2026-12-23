@@ -87,6 +87,8 @@ describe("the hub's own runners", () => {
     expect(wrapped.slice(0, 2)).toEqual(["/usr/bin/sandbox-exec", "-p"])
     expect(wrapped.at(-1)).toBe("/usr/bin/true")
     expect(wrapped[2]).toContain('(allow file-read* (subpath "/data/in") (subpath "/data/out"))')
+    expect(wrapped[2]).toContain('(allow file-write* (subpath "/data/out") (literal "/dev/null")')
+    expect(wrapped[2]).toContain('(deny file-read* (subpath "/Users")')
     expect(wrapped[2]).toContain("(deny network*)")
     expect(wrapped[2].trimEnd().endsWith("(deny network*)")).toBe(true)
   })

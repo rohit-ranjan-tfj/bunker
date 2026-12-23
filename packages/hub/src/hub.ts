@@ -1,6 +1,7 @@
 // The hub is Bunker's side of the server process: the model library, the engines, the governor and Bunker's
 // settings, behind one HTTP handler. The server mounts it under `/api/bunker` (see mount.ts).
 
+import { createAnalysis } from "./analysis"
 import os from "node:os"
 import path from "node:path"
 import { budget, machine } from "@bunker/governor/fit"
@@ -137,6 +138,7 @@ export async function createHub(options: HubOptions = {}) {
     forget?: (id: string) => void
     knowledge?: ReturnType<typeof createKnowledgeRoutes>
     sandbox?: ReturnType<typeof createSandbox>
+    analysis?: ReturnType<typeof createAnalysis>
   } = {}
   // Where Bunker's own source is: the folder the Maintain agent works in.
   const source = options.source ?? path.resolve(import.meta.dir, "../../..")
@@ -214,6 +216,7 @@ export async function createHub(options: HubOptions = {}) {
     source,
     personal: () =>
       holder.knowledge && { knowledge: holder.knowledge.hasSources(), memories: holder.knowledge.memories() },
+    analysis: () => holder.analysis?.ready() ?? false,
     guard: () => ({
       confined: sandbox.available && sandbox.info().confine,
       hidden: sandbox.policy().hidden,
@@ -247,6 +250,15 @@ export async function createHub(options: HubOptions = {}) {
     inside: files.inside,
   })
   tools.add(voice.tool)
+  const analysis = createAnalysis({
+    home,
+    router,
+    inside: files.inside,
+    roots: async () => [...files.recent(), ...(await sessions.directories())],
+    strict: sandbox.strict,
+  })
+  analysis.tools.forEach(tools.add)
+  holder.analysis = analysis
   const swarms = createSwarms({
     home,
     router,

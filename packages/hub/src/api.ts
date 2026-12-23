@@ -629,3 +629,25 @@ export type SandboxInfo = {
   /** "local" when commands can reach only this Mac, which follows the web setting. */
   readonly network: "all" | "local"
 }
+
+// Data analysis: confined Python over the user's tables.
+
+export type AnalysisInfo = {
+  /** Bunker's own Python environment for analysis is installed. */
+  readonly ready: boolean
+  /** The subfolder of a data folder that results are written to. */
+  readonly output: string
+}
+
+export type AnalysisRun = {
+  readonly ok: boolean
+  /** What the code printed. */
+  readonly output: string
+  /** Why it failed, in Python's own words with a hint where there is one. */
+  readonly error?: string
+  /** Files the run created or changed, charts included. */
+  readonly files: readonly { readonly path: string; readonly name: string; readonly bytes: number }[]
+  /** The folder it ran in. */
+  readonly folder: string
+  readonly ms: number
+}

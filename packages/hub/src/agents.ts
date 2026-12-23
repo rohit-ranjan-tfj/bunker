@@ -171,7 +171,19 @@ export function personalNote(personal?: Personal) {
   return `\n\n${parts.join("\n\n")}`
 }
 
-export function bunkerAgents(web: WebAccess = "off", source?: string, personal?: Personal, guard?: Guard) {
+const dataNote =
+  "For data files (CSV, Excel, JSON): look at the file with bunker_table first, then work the numbers out with bunker_python, starting from the reading line bunker_table gave you. Keep each run short: one question, a few lines. Never calculate in your head, and never invent a figure. Charts and files the code saves are shown to the user, so say what each one shows."
+
+const dataTools = (analysis?: boolean): Rule[] => (analysis ? [allow("bunker_table"), allow("bunker_python")] : [])
+const withData = (prompt: string, analysis?: boolean) => (analysis ? `${prompt}\n\n${dataNote}` : prompt)
+
+export function bunkerAgents(
+  web: WebAccess = "off",
+  source?: string,
+  personal?: Personal,
+  guard?: Guard,
+  analysis?: boolean,
+) {
   const about = personalNote(personal)
   const own = personal ? [allow("bunker_knowledge"), allow("bunker_remember")] : []
   const closed = hiddenRules(guard)
@@ -216,13 +228,14 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
       description: "Works with the files in a folder you choose: documents, notes, data.",
       mode: "primary",
       color: "#35a66f",
-      system: withGuard(workPrompt(web), guard) + about,
+      system: withData(withGuard(workPrompt(web), guard), analysis) + about,
       // The browser asks the user itself before a new site, a form or a download, so the tool needs no second question.
       permissions: [
         ...lookFreelyAskToChange,
         allow("bunker_image_generate"),
         allow("bunker_remind"),
         allow("bunker_transcribe"),
+        ...dataTools(analysis),
         ...own,
         ...webRules(web),
         ...(web === "off" ? [] : [allow("bunker_browser")]),
@@ -233,11 +246,12 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
       description: "Builds and changes software in a project folder, and runs its commands.",
       mode: "primary",
       color: "#b66dff",
-      system: withGuard(codePrompt(web), guard) + about,
+      system: withData(withGuard(codePrompt(web), guard), analysis) + about,
       permissions: [
         ...lookFreelyAskToChange,
         allow("bunker_remind"),
         allow("bunker_transcribe"),
+        ...dataTools(analysis),
         ...own,
         ...webRules(web),
         ...closed,

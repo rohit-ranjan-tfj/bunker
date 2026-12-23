@@ -121,7 +121,19 @@ export function createSessions(options: { server: () => SessionsServer | undefin
     return { sessionID: session.id, text, rejected, seconds: Math.round((Date.now() - started) / 1000) }
   }
 
-  return { run, ready: () => options.server() !== undefined }
+  /** The folders of recent conversations: the places the user has chosen to let agents work in. */
+  async function directories(limit = 200): Promise<string[]> {
+    if (!options.server()) return []
+    const listed = (await call("GET", `/api/session?limit=${limit}&order=desc`).catch(() => undefined)) as
+      | { data?: { location?: { directory?: string } }[] }
+      | undefined
+    const found = (listed?.data ?? []).flatMap((session) =>
+      typeof session.location?.directory === "string" ? [session.location.directory] : [],
+    )
+    return [...new Set(found)]
+  }
+
+  return { run, directories, ready: () => options.server() !== undefined }
 }
 
 export type Sessions = ReturnType<typeof createSessions>
