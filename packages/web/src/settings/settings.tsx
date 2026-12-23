@@ -7,6 +7,8 @@ import { useHub } from "@/hub/store"
 import { bytes, describeError, memory, tildePath } from "@/lib/format"
 import { Icon } from "@/shell/icons"
 import { shortcuts } from "@/shell/palette"
+import { navigate } from "@/shell/route"
+import { useVoice } from "@/voice/voice"
 
 const schemes = [
   { id: "system", label: "Match the Mac" },
@@ -30,6 +32,7 @@ const webHelp: Record<WebAccess, string> = {
 
 export function SettingsPane(props: { onToggleSidebar: () => void }) {
   const hub = useHub()
+  const voice = useVoice()
   const theme = useTheme()
   const [problem, setProblem] = createSignal<string>()
   const [notifications, setNotifications] = createSignal<NotificationSettings>()
@@ -191,6 +194,107 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
                 }
               />
             </label>
+          </section>
+
+          <section class="bk-setting-group" aria-labelledby="set-voice">
+            <h2 id="set-voice">Voice</h2>
+            <div class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Dictation</span>
+                <span class="bk-setting-help">
+                  <Show
+                    when={voice.info()?.listen}
+                    fallback="Needs a speech-to-text model. Parakeet 0.6B (2.5 GB) is in Models."
+                  >
+                    {(model) => (
+                      <>
+                        {model().name} turns what you say into text on this Mac. Press the microphone in any message
+                        box; attach a recording to have it written out.
+                      </>
+                    )}
+                  </Show>
+                </span>
+              </div>
+              <Show when={!voice.info()?.listen}>
+                <button
+                  type="button"
+                  class="bk-button"
+                  data-variant="quiet"
+                  onClick={() => navigate({ pane: "library" })}
+                >
+                  Open Models
+                </button>
+              </Show>
+            </div>
+            <div class="bk-setting">
+              <div>
+                <span class="bk-setting-name">Reading aloud</span>
+                <span class="bk-setting-help">
+                  <Show
+                    when={voice.info()?.speak}
+                    fallback="Needs a text-to-speech model. Kokoro 82M (0.4 GB) is in Models."
+                  >
+                    {(model) => <>{model().name} reads an answer when you press the speaker under it.</>}
+                  </Show>
+                </span>
+              </div>
+              <Show
+                when={voice.info()?.speak}
+                fallback={
+                  <button
+                    type="button"
+                    class="bk-button"
+                    data-variant="quiet"
+                    onClick={() => navigate({ pane: "library" })}
+                  >
+                    Open Models
+                  </button>
+                }
+              >
+                <div class="bk-voice-row">
+                  <select
+                    class="bk-select"
+                    aria-label="Voice"
+                    value={voice.info()?.settings.voice ?? ""}
+                    onChange={(event) => guard(voice.saveSettings({ voice: event.currentTarget.value }))}
+                  >
+                    <For each={voice.info()?.voices}>{(item) => <option value={item.id}>{item.label}</option>}</For>
+                  </select>
+                  <button
+                    type="button"
+                    class="bk-button"
+                    data-variant="quiet"
+                    onClick={() =>
+                      voice.speaking() === "sample"
+                        ? voice.stop()
+                        : void voice.speak("sample", "Hello. This is how I sound when I read an answer to you.")
+                    }
+                  >
+                    {voice.speaking() === "sample" ? "Stop" : "Play a sample"}
+                  </button>
+                </div>
+              </Show>
+            </div>
+            <Show when={voice.info()?.speak}>
+              <label class="bk-setting">
+                <div>
+                  <span class="bk-setting-name">Reading speed</span>
+                  <span class="bk-setting-help">
+                    {(voice.info()?.settings.speed ?? 1).toFixed(1)} times the voice's own pace.
+                  </span>
+                </div>
+                <div class="bk-voice-row">
+                  <input
+                    type="range"
+                    min="0.7"
+                    max="1.6"
+                    step="0.1"
+                    value={voice.info()?.settings.speed ?? 1}
+                    onChange={(event) => guard(voice.saveSettings({ speed: Number(event.currentTarget.value) }))}
+                  />
+                </div>
+              </label>
+            </Show>
           </section>
 
           <section class="bk-setting-group" aria-labelledby="set-models">

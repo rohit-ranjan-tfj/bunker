@@ -44,6 +44,12 @@ type Data = {
 
 export type NavigateToSessionFn = (sessionID: string) => void
 
+export type SpeechControls = {
+  readonly speaking: () => string | undefined
+  readonly speak: (id: string, text: string) => void
+  readonly stop: () => void
+}
+
 export type SessionHrefFn = (sessionID: string) => string
 
 export const { use: useData, provider: DataProvider } = createSimpleContext({
@@ -56,8 +62,13 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
     onSessionHref?: SessionHrefFn
     /** The name to show for a model, where the host knows a friendlier one than its id. */
     modelName?: (providerID: string, modelID: string) => string | undefined
+    /** Reading answers aloud, where the host can. `speaking` is the id of the part being read. */
+    speech?: SpeechControls
   }) => {
     return {
+      get speech() {
+        return props.speech
+      },
       modelName: (providerID: string, modelID: string) => props.modelName?.(providerID, modelID),
       get store() {
         return props.data

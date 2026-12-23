@@ -7,6 +7,7 @@ import { createResource, createSignal, ErrorBoundary, Match, Show, Switch } from
 import { HubProvider, useHub } from "@/hub/store"
 import { resolveAuth, signIn } from "@/server/auth"
 import { baseUrl, ClientProvider } from "@/server/client"
+import { VoiceProvider } from "@/voice/voice"
 import { DataProvider } from "@/server/data"
 import { Shell } from "@/shell/shell"
 
@@ -70,7 +71,9 @@ function Mounted() {
   const hub = useHub()
   return (
     <DataProvider directory={hub.status.folders.chat}>
-      <Shell />
+      <VoiceProvider>
+        <Shell />
+      </VoiceProvider>
     </DataProvider>
   )
 }

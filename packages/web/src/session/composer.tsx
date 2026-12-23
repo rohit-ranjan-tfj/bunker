@@ -1,6 +1,8 @@
 // The message box: text, attachments, file mentions, slash commands, and send or stop.
 
 import { createMemo, createResource, createSignal, For, Show, type JSX } from "solid-js"
+import { isRecording } from "@/voice/speech"
+import { useVoice } from "@/voice/voice"
 import { bytes } from "@/lib/format"
 import { Icon, type IconName } from "@/shell/icons"
 
@@ -65,6 +67,8 @@ export function Composer(props: {
   const [dragging, setDragging] = createSignal(false)
   const [popup, setPopup] = createSignal<Popup>()
   const [cursor, setCursor] = createSignal(0)
+  const [hearing, setHearing] = createSignal<string>()
+  const voice = useVoice()
   let input: HTMLTextAreaElement | undefined
   let picker: HTMLInputElement | undefined
 
@@ -74,20 +78,73 @@ export function Composer(props: {
     input.style.height = `${Math.min(input.scrollHeight, 260)}px`
   }
 
+  /** Puts words where the caret is, with a space on either side where one is needed. */
+  function insert(words: string) {
+    const said = words.trim()
+    if (!said) return
+    const at = input?.selectionStart ?? text().length
+    const before = text().slice(0, at)
+    const after = text().slice(input?.selectionEnd ?? at)
+    const lead = before && !/\s$/.test(before) ? " " : ""
+    const trail = after && !/^\s/.test(after) ? " " : ""
+    setText(`${before}${lead}${said}${trail}${after}`)
+    queueMicrotask(() => {
+      resize()
+      input?.focus()
+      const caret = before.length + lead.length + said.length
+      input?.setSelectionRange(caret, caret)
+    })
+  }
+
+  /** The microphone button: the first press starts recording, the second writes what was said into the box. */
+  async function dictate() {
+    setNote(undefined)
+    if (voice.listening() === "transcribing") return
+    const work = voice.listening() === "recording" ? voice.finish().then(insert) : voice.listen()
+    await work.catch((cause: unknown) => setNote(cause instanceof Error ? cause.message : String(cause)))
+  }
+
+  /** A recording becomes its words, attached as a text file the model can read. */
+  async function hear(file: File): Promise<Attachment[]> {
+    if (!voice.info()?.listen) {
+      setNote(`${file.name} was not attached: transcribing recordings needs the speech-to-text model from Models.`)
+      return []
+    }
+    setHearing(file.name)
+    const result = await voice
+      .transcribe(file)
+      .catch((cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))))
+      .finally(() => setHearing(undefined))
+    if (result instanceof Error || !result.text) {
+      setNote(`${file.name} was not attached: ${result instanceof Error ? result.message : "nothing was said in it."}`)
+      return []
+    }
+    const words = new TextEncoder().encode(`Transcript of the recording ${file.name}:\n\n${result.text}\n`)
+    const uri = `data:text/plain;charset=utf-8;base64,${btoa(Array.from(words, (byte) => String.fromCharCode(byte)).join(""))}`
+    const name = `${file.name.replace(/\.[^.]+$/, "")} transcript.txt`
+    return [{ id: crypto.randomUUID(), name, uri, kind: "text", bytes: words.length }]
+  }
+
   async function add(list: File[]) {
     setNote(undefined)
-    const accepted = list.flatMap((file) => {
-      const kind = kindOf(file)
-      if (!kind) {
-        setNote(`${file.name} was not attached: only pictures and text files can be sent for now.`)
-        return []
-      }
-      if (file.size > maxBytes) {
-        setNote(`${file.name} was not attached: it is larger than ${bytes(maxBytes)}.`)
-        return []
-      }
-      return [{ file, kind }]
-    })
+    const recordings = list.filter((file) => !kindOf(file) && isRecording(file))
+    const heard: Attachment[] = []
+    for (const file of recordings) heard.push(...(await hear(file)))
+    if (heard.length > 0) setFiles((current) => [...current, ...heard])
+    const accepted = list
+      .filter((file) => !recordings.includes(file))
+      .flatMap((file) => {
+        const kind = kindOf(file)
+        if (!kind) {
+          setNote(`${file.name} was not attached: only pictures, text files and recordings can be sent for now.`)
+          return []
+        }
+        if (file.size > maxBytes) {
+          setNote(`${file.name} was not attached: it is larger than ${bytes(maxBytes)}.`)
+          return []
+        }
+        return [{ file, kind }]
+      })
     const read = await Promise.all(
       accepted.map(async ({ file, kind }): Promise<Attachment[]> => {
         const uri = await dataURL(file).catch(() => undefined)
@@ -342,12 +399,37 @@ export function Composer(props: {
           <button
             type="button"
             class="bk-icon-button"
-            aria-label="Attach pictures or text files"
-            title="Attach pictures or text files"
+            aria-label="Attach pictures, text files or recordings"
+            title="Attach pictures, text files or recordings"
             onClick={() => picker?.click()}
           >
             <Icon name="attach" />
           </button>
+          <Show when={voice.info()?.listen}>
+            <button
+              type="button"
+              class="bk-icon-button bk-mic"
+              data-state={voice.listening()}
+              aria-label={voice.listening() === "recording" ? "Stop and write what I said" : "Dictate"}
+              aria-pressed={voice.listening() === "recording"}
+              title={
+                voice.listening() === "recording"
+                  ? "Stop and write what I said"
+                  : "Dictate. Your voice is turned into text on this Mac."
+              }
+              disabled={voice.listening() === "transcribing"}
+              onClick={() => void dictate()}
+            >
+              <Show when={voice.listening() !== "transcribing"} fallback={<span class="bk-spinner" />}>
+                <Icon name="mic" />
+              </Show>
+              <Show when={voice.listening() === "recording"}>
+                <span class="bk-mic-time">
+                  {Math.floor(voice.seconds() / 60)}:{String(voice.seconds() % 60).padStart(2, "0")}
+                </span>
+              </Show>
+            </button>
+          </Show>
           <input
             ref={picker}
             type="file"
@@ -375,7 +457,12 @@ export function Composer(props: {
       </div>
       <Show
         when={
-          note() ?? (blind() ? "This model cannot look at pictures. Pick one marked Vision to use them." : undefined)
+          note() ??
+          (hearing() ? `Writing out what is said in ${hearing()}…` : undefined) ??
+          (voice.listening() === "recording"
+            ? "Listening. Press the microphone again when you are done."
+            : undefined) ??
+          (blind() ? "This model cannot look at pictures. Pick one marked Vision to use them." : undefined)
         }
         fallback={<p class="bk-composer-note">Runs on this Mac. Small models make mistakes; check what matters.</p>}
       >

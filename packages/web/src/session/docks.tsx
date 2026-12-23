@@ -395,14 +395,27 @@ function PlanCard(props: { sessionID: string }) {
 }
 
 /** Everything the session is blocked on, oldest first. */
+// A new conversation is shown before the server has it. Asking for its approvals in that moment only
+// earns a "not found", so the first look waits for the request that creates it.
+const creating = new Map<string, Promise<unknown>>()
+
+export function whileCreating(id: string, request: Promise<unknown>) {
+  creating.set(
+    id,
+    request.catch(() => undefined).finally(() => creating.delete(id)),
+  )
+}
+
 export function Docks(props: { sessionID: string }) {
   const data = useData()
   createEffect(
     on(
       () => props.sessionID,
       (sessionID) => {
-        void data.session.permission.sync(sessionID).catch(() => undefined)
-        void data.session.form.sync(sessionID).catch(() => undefined)
+        void (creating.get(sessionID) ?? Promise.resolve()).then(() => {
+          void data.session.permission.sync(sessionID).catch(() => undefined)
+          void data.session.form.sync(sessionID).catch(() => undefined)
+        })
       },
     ),
   )

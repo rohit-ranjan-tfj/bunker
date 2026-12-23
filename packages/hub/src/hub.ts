@@ -24,6 +24,7 @@ import { createKnowledgeRoutes } from "./knowledge"
 import { createNotifier } from "./notify"
 import { createSessions, type SessionsServer } from "./sessions"
 import { createSwarms } from "./swarms"
+import { createVoice } from "./voice"
 import { modelTools, type Ask } from "./tools/models"
 import { selfTools } from "./tools/self"
 import { createToolServer } from "./tools/server"
@@ -213,6 +214,15 @@ export async function createHub(options: HubOptions = {}) {
   holder.knowledge = knowledge
   knowledge.tools.forEach(tools.add)
   await knowledge.refresh()
+  const voice = createVoice({
+    home,
+    db,
+    router,
+    models: () => models.list(),
+    side: (id) => engines.supervisor.side(id),
+    inside: files.inside,
+  })
+  tools.add(voice.tool)
   const swarms = createSwarms({
     home,
     router,

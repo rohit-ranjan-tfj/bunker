@@ -11,9 +11,10 @@ import { useData } from "@/server/data"
 import { Icon } from "@/shell/icons"
 import { paneAgent, paneInfo } from "@/shell/panes"
 import { navigate, route, type SessionPane } from "@/shell/route"
+import { useVoice } from "@/voice/voice"
 import { findArtifacts } from "./artifacts"
 import { Composer, type Attachment, type Command } from "./composer"
-import { Docks } from "./docks"
+import { Docks, whileCreating } from "./docks"
 import { FolderPicker } from "./folder-picker"
 import { createModelChoice, providerID } from "./model"
 import { ModelPicker } from "./model-picker"
@@ -57,6 +58,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
   const client = useClient()
   const data = useData()
   const hub = useHub()
+  const voice = useVoice()
   const pane = () => route().pane as SessionPane
   const sessionID = () => route().id
   const session = createMemo(() => {
@@ -174,6 +176,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
       location: { directory: directory() },
       ...(model ? { model: { providerID, id: model.id } } : {}),
     })
+    whileCreating(created.id, created.request)
     navigate({ pane: pane(), id: created.id }, { replace: true })
     return created.request
       .then((info) => info.id)
@@ -443,6 +446,15 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
                       const model = hub.model(modelID)
                       return model ? [model.name, model.quant].filter(Boolean).join(" ") : undefined
                     }}
+                    speech={
+                      voice.info()?.speak
+                        ? {
+                            speaking: voice.speaking,
+                            speak: (part, words) => void voice.speak(part, words),
+                            stop: voice.stop,
+                          }
+                        : undefined
+                    }
                   >
                     <For each={turns()}>
                       {(message) => (

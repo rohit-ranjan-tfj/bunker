@@ -207,7 +207,7 @@ export interface MessagePartProps {
 
 function MessageActionButton(
   props: Pick<ComponentProps<"button">, "disabled" | "onMouseDown" | "onClick" | "aria-label"> & {
-    icon: "check" | "copy" | "reset"
+    icon: "check" | "copy" | "reset" | "speaker" | "stop"
     label: JSX.Element
     useV2?: boolean
   },
@@ -1667,7 +1667,9 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
     if (props.message.role !== "assistant") return ""
     const message = props.message as AssistantMessage
     const match = data.store.provider?.all?.get(message.providerID)
-    return data.modelName(message.providerID, message.modelID) ?? match?.models?.[message.modelID]?.name ?? message.modelID
+    return (
+      data.modelName(message.providerID, message.modelID) ?? match?.models?.[message.modelID]?.name ?? message.modelID
+    )
   })
 
   const duration = createMemo(() => {
@@ -1746,6 +1748,21 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
               onClick={handleCopy}
               aria-label={copied() ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyResponse")}
             />
+            <Show when={props.message.role === "assistant" && !streaming() ? data.speech : undefined}>
+              {(speech) => {
+                const reading = () => speech().speaking() === part().id
+                return (
+                  <MessageActionButton
+                    icon={reading() ? "stop" : "speaker"}
+                    label={reading() ? "Stop reading" : "Read aloud"}
+                    useV2={props.useV2Actions}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => (reading() ? speech().stop() : speech().speak(part().id, text()))}
+                    aria-label={reading() ? "Stop reading" : "Read aloud"}
+                  />
+                )
+              }}
+            </Show>
             <Show when={meta()}>
               <span data-slot="text-part-meta" class="text-12-regular text-text-weak cursor-default">
                 {meta()}
@@ -1801,7 +1818,14 @@ PART_MAPPING["reasoning"] = function ReasoningPartDisplay(props) {
         >
           <TextShimmer text={label()} active={active()} />
           <svg data-slot="reasoning-chevron" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path
+              d="M4 6l4 4 4-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
           </svg>
         </button>
         <Show when={glimpse()}>

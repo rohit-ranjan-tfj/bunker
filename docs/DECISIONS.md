@@ -265,3 +265,21 @@ Chosen 2026-12-24.
 - Scanned PDFs have no text and are listed as left out; there is no OCR step yet (the vision model could do it).
 - Folders are read when added, when "Read again" is pressed, and after a search if the last read was over an hour ago. Nothing watches the disk.
 - Pictures are not indexed, although EmbeddingGemma 2 can embed them.
+
+## D29: Voice runs on the same engine as chat, and the browser does the audio conversion
+
+**Choice.** Parakeet 0.6B v3 writes speech out and Kokoro 82M speaks, both served by the MLX engine as helper models beside the chat model (the same path knowledge uses, D28). The hub adds four routes under `/api/bunker/voice` and one agent tool. Read-aloud is a button, never automatic.
+
+**Why these models.** Parakeet v3 is the current small multilingual transcriber on MLX and runs far faster than real time here (10.6 s of speech in 1.8 s). Kokoro is 0.4 GB and makes speech about ten times faster than it plays. Whisper stays the fallback named in the plan; it was not needed.
+
+**Why the browser converts audio.** The engine reads only WAV, MP3, FLAC and Ogg without `ffmpeg`, and browsers record WebM or MP4. Rather than install `ffmpeg` (a large tool for one job), the page decodes whatever it recorded with the browser's own audio decoder and sends a plain 16 kHz WAV. Files chosen from disk that the Mac can read are converted on the server by `afconvert`, which ships with macOS.
+
+**Installed for Kokoro.** The engine's Homebrew build does not include its `audio` extra. Those packages were added to Bunker's private copy of the engine only (`~/Bunker/tools/omlx`), with `uv pip install`: misaki 0.9.4, espeakng-loader, phonemizer-fork, spaCy 3.8, num2words, librosa and their dependencies, plus spaCy's `en_core_web_sm` 3.8.0 wheel from spaCy's GitHub releases. Without the last one, Kokoro tries to download it at first use and fails.
+
+**Limits.**
+
+- Japanese and Chinese voices are hidden: they need two more language packages that are not installed.
+- One request speaks at most 3,000 characters; the app sends long answers in pieces of about 360.
+- A transcript handed to an agent is cut at 60,000 characters (roughly an hour of speech).
+- Speech models are freed with the other helpers when a large model needs the memory, so the first sentence after a long answer can take a few seconds to start.
+- Live conversation (speaking and listening in turns without pressing anything) is not built.

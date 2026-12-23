@@ -76,7 +76,7 @@ Not done yet
 
 - Test conversations from these checks are still in the history lists; the final pass removes them.
 
-## Milestone 7: previews, arena, knowledge (00:55 to 02:35, 24 Dec)
+## Milestone 7: previews, arena, knowledge (00:55 to 01:41, 24 Dec)
 
 Done
 
@@ -85,10 +85,29 @@ Done
 - Knowledge: `packages/knowledge` (25 tests), helper models in the engine layer (5 new tests), hub routes and tools (7 tests), the Knowledge pane, memories with a "Remember this?" question, ChatGPT and Claude imports; see D28.
 - Downloaded for it and for voice: EmbeddingGemma 2 (1.27 GB), Qwen3 Reranker 0.6B (0.35 GB), Parakeet 0.6B v3 (2.51 GB), Kokoro 82M (0.39 GB). Weights on disk: 21 GB of the 30 GB cap; 27 GB free.
 
+## Milestone 8: voice (01:41 to 02:00, 24 Dec)
+
+Done and checked
+
+- Dictation: a microphone button in every message box. The browser records, turns the sound into a 16 kHz WAV file itself, and Parakeet on this Mac writes it out at the caret. Nothing is sent anywhere else.
+- Recordings: attach an audio or video file and its words are attached as a text file, so "summarise this" works with any model. Formats the Mac reads (m4a, mp3, wav, aiff, mp4 and others) are converted with the Mac's own `afconvert`; Ogg, Opus and WebM are decoded in the browser. Work and Code agents have a `bunker_transcribe` tool for recordings in their folder.
+- Read aloud: a speaker button under every answer. Markdown marks, code blocks and link addresses are taken out first; the text is spoken a few sentences at a time, the next piece fetched while the current one plays; pressing again stops it.
+- Settings has a Voice section: 41 voices (American, British, Spanish, French, Hindi, Italian, Portuguese), reading speed, and a sample.
+- Checks: hub tests 126 pass (6 new); web tests 17 pass (9 new for the speech text and WAV helpers).
+- Measured through Bunker's own routes: 10.6 s of speech made in 9.5 s the first time (with the model loading) and about 1 s after; the same 10.6 s written back out in 1.8 s, with one place name misspelt ("Balem" for "Belem"). A Hindi sentence in a Hindi voice was spoken in 0.9 s; nobody listened to it, so its quality is unchecked.
+- In the app: an m4a voice memo attached in Chat became "tram-memo transcript.txt" and Qwen3.5 4B summarised it correctly; an Ogg-named file went through the browser's own decoder and came back transcribed; Read aloud fetched two pieces of speech, showed Stop while playing and returned to Read aloud at the end; the Work agent found a voice memo in its folder, transcribed it with the tool and wrote `notes.md` from it in 15 s.
+- Installed into Bunker's own copy of the MLX engine (`~/Bunker/tools/omlx`, now 1.5 GB) so Kokoro can speak: the packages the engine lists as its `audio` extra (misaki, espeakng-loader, phonemizer-fork, spaCy, num2words and their dependencies) and spaCy's small English model (12 MB, from spaCy's own releases). See D29.
+- Also fixed: opening a new conversation asked the server for its approvals before the server knew the conversation, which left two "not found" lines in the browser console each time.
+
+Not checked
+
+- The microphone itself. The built-in browser used for these checks blocks it, and the plan leaves the permission click to you. What was seen: with the microphone blocked, the box says so in plain words. Everything after the recording (conversion, transcription, insertion) was exercised with files.
+- No person has listened to the speech. It was verified by transcribing it back.
+
 Not done yet
 
-- Voice (the models are on disk), data analysis, the tier-4 extras.
-- The test folder `~/Bunker/files/work/knowledge-check`, the sample import and the test conversations are still there; the final pass removes them.
+- Data analysis, the tier-4 extras.
+- The test folders `~/Bunker/files/work/knowledge-check` and `voice-check`, the sample import and the test conversations are still there; the final pass removes them.
 
 Open
 

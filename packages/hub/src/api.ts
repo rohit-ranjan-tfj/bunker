@@ -592,3 +592,30 @@ export type KnowledgeSearch = {
   readonly ms: number
   readonly reranked: boolean
 }
+
+// Voice: speech to text and text to speech, both on this Mac.
+
+export type VoiceSettings = {
+  /** The voice answers are read in, such as `af_heart`. */
+  readonly voice: string
+  /** 1 is the voice's own pace. */
+  readonly speed: number
+}
+
+export type VoiceInfo = {
+  /** The installed speech-to-text model. Without it there is no dictation or transcription. */
+  readonly listen?: { readonly id: string; readonly name: string }
+  /** The installed text-to-speech model. Without it nothing is read aloud. */
+  readonly speak?: { readonly id: string; readonly name: string }
+  readonly voices: readonly { readonly id: string; readonly label: string }[]
+  readonly settings: VoiceSettings
+}
+
+export type Transcript = {
+  readonly text: string
+  /** How long the recording is. */
+  readonly seconds?: number
+  readonly language?: string
+  /** How long transcribing took. */
+  readonly ms: number
+}

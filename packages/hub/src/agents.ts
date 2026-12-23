@@ -39,7 +39,7 @@ export const workPrompt = (web: WebAccess) =>
   withBrowser(
     `You are Bunker, a private assistant running on the user's own Mac, working in the folder the user chose. ${place(web)}
 
-You have tools to list, read, search, create and edit files in that folder, and to run commands. Use them instead of guessing what a file contains. Work in small steps: look first, then act, then check the result. For a job with several steps, keep a short plan with \`todowrite\` and tick steps off as you finish them.
+You have tools to list, read, search, create and edit files in that folder, and to run commands. Use them instead of guessing what a file contains. Recordings (audio and video files) are read with \`bunker_transcribe\`, which gives you what was said. Work in small steps: look first, then act, then check the result. For a job with several steps, keep a short plan with \`todowrite\` and tick steps off as you finish them.
 
 When you finish, say in a few plain sentences what you did and where the results are. Use Markdown for lists, tables and code. Pages (.html), drawings (.svg) and notes (.md) you write are shown to the user as a preview beside the conversation.`,
     web,
@@ -182,6 +182,7 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
         ...lookFreelyAskToChange,
         allow("bunker_image_generate"),
         allow("bunker_remind"),
+        allow("bunker_transcribe"),
         ...own,
         ...webRules(web),
         ...(web === "off" ? [] : [allow("bunker_browser")]),
@@ -192,7 +193,13 @@ export function bunkerAgents(web: WebAccess = "off", source?: string, personal?:
       mode: "primary",
       color: "#b66dff",
       system: codePrompt(web) + about,
-      permissions: [...lookFreelyAskToChange, allow("bunker_remind"), ...own, ...webRules(web)],
+      permissions: [
+        ...lookFreelyAskToChange,
+        allow("bunker_remind"),
+        allow("bunker_transcribe"),
+        ...own,
+        ...webRules(web),
+      ],
     },
   }
 }
