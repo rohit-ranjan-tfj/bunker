@@ -81,8 +81,14 @@ export function createStore(options: { root: string; freeBytes?: (path: string) 
     (await repos(kind)).flatMap((entry) => (kind === "gguf" ? ggufModels(entry) : folderModel(kind, entry)))
 
   /** Removes `folder` if it is empty, then its parents likewise, stopping short of `root`. */
+  // Download tools leave bookkeeping behind (`.cache`, `.DS_Store`); a folder holding nothing else is empty.
+  const leftovers = new Set([".cache", ".DS_Store"])
   const prune = async (folder: string): Promise<void> => {
     if (!folder.startsWith(root + path.sep)) return
+    const entries = await readdir(folder).catch(() => undefined)
+    if (!entries) return
+    if (entries.some((name) => !leftovers.has(name))) return
+    await Promise.all(entries.map((name) => rm(path.join(folder, name), { recursive: true, force: true })))
     const removed = await rmdir(folder).then(
       () => true,
       () => false,

@@ -209,6 +209,11 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
               <Icon name="warning" size={12} /> Slower right now
             </span>
           </Show>
+          <Show when={model().purpose === "browser"}>
+            <span class="bk-badge" title="Trained to operate web pages from screenshots. Used by the Browser pane.">
+              <Icon name="globe" size={12} /> Browser agent
+            </span>
+          </Show>
           <Show when={model().vision}>
             <span class="bk-badge">Sees images</span>
           </Show>

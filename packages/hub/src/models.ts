@@ -39,6 +39,7 @@ export function displayName(repo: string, inspected?: Inspected) {
     .replace(/[-_.](\d+(\.\d+)?bit|q\d+|bf16|fp16|f16|mxfp\d|dwq|qat)\b/gi, "")
     .replace(/^allenai_/i, "")
     .replace(/[-_]+/g, " ")
+    .replace(/^molmoweb(\d)/i, "MolmoWeb $1")
     .trim()
   return cleaned || inspected?.name || leaf
 }
@@ -71,14 +72,21 @@ export function createModels(options: ModelsOptions) {
     return fresh
   }
 
+  // A vision projector is loaded with its model, so it counts toward both disk and memory.
+  async function companionBytes(installed: InstalledModel) {
+    const sizes = await Promise.all(installed.companions.map((file) => Bun.file(file).size))
+    return sizes.reduce((sum, size) => sum + size, 0)
+  }
+
   async function describe(installed: InstalledModel): Promise<LocalModel> {
     const inspected = await inspect(installed)
+    const extraBytes = await companionBytes(installed)
     const id = modelID(installed)
     const role = roleOf(installed, inspected)
     const facts: ModelFacts = {
       id,
       kind: role === "image" ? "image" : role === "embedding" ? "embedding" : role === "chat" ? (inspected.vision ? "vision" : "chat") : "audio",
-      weightsBytes: installed.bytes,
+      weightsBytes: installed.bytes + extraBytes,
       params: inspected.params,
       layers: inspected.layers,
       kvHeads: inspected.kvHeads,
@@ -101,7 +109,7 @@ export function createModels(options: ModelsOptions) {
       role,
       purpose: role === "chat" && /molmoweb|ui-tars|fara-/i.test(installed.repo) ? ("browser" as const) : undefined,
       quant: installed.quant,
-      bytes: installed.bytes,
+      bytes: installed.bytes + extraBytes,
       path: installed.path,
       modified: installed.modified,
       vision: inspected.vision,

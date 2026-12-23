@@ -119,6 +119,13 @@ describe("remove", () => {
     expect(await readdir(path.join(context.root, "gguf"))).toEqual(["unsloth"])
   })
 
+  test("download bookkeeping left beside a removed model goes with it", async () => {
+    const context = await prepare()
+    await Bun.write(path.join(context.root, "gguf/acme/Solo-GGUF/.cache/huggingface/CACHEDIR.TAG"), "tag")
+    await context.store.remove("gguf/acme/Solo-GGUF/solo-iq4_xs.gguf")
+    expect(await readdir(path.join(context.root, "gguf"))).toEqual(["unsloth"])
+  })
+
   test("refuses anything outside the root", async () => {
     const context = await prepare()
     const outside = path.join(context.dir, "outside")
