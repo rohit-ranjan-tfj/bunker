@@ -76,7 +76,8 @@ export function variants(info: RepoInfo): Variant[] {
  * so the installed-model scan shares it with the repository listing.
  */
 export function ggufSets<File extends { readonly path: string }>(files: readonly File[]) {
-  const gguf = files.filter((file) => GGUF.test(file.path))
+  // An importance matrix is calibration data saved in GGUF form; it is not a model and nothing loads it.
+  const gguf = files.filter((file) => GGUF.test(file.path) && !/imatrix\.gguf$/i.test(file.path))
   return {
     companions: gguf.filter((file) => projector(file.path)),
     sets: [

@@ -1763,11 +1763,53 @@ PART_MAPPING["reasoning"] = function ReasoningPartDisplay(props) {
     () => props.message.role === "assistant" && typeof (props.message as AssistantMessage).time.completed !== "number",
   )
   const text = () => readPartText(data.store.part_text_accum_delta, part())
+  // The model is still thinking while this part has no end time and the message is still coming in.
+  const active = createMemo(() => streaming() && part().time.end === undefined)
+  const [open, setOpen] = createSignal(false)
+  const seconds = createMemo(() => {
+    const end = part().time.end
+    if (end === undefined) return undefined
+    return Math.max(1, Math.round((end - part().time.start) / 1000))
+  })
+  const label = createMemo(() => {
+    if (active()) return "Thinking"
+    const took = seconds()
+    if (took === undefined) return "Thought it through"
+    if (took < 60) return `Thought for ${took} s`
+    return `Thought for ${Math.floor(took / 60)} min ${took % 60} s`
+  })
+  // One line of what the model is working through right now, so a long think does not look stalled.
+  const glimpse = createMemo(() => {
+    if (!active() || open()) return ""
+    const lines = text()
+      .split("\n")
+      .map((line) => line.replace(/[*_`#>]/g, "").trim())
+      .filter(Boolean)
+    return lines.at(-1)?.slice(-140) ?? ""
+  })
 
   return (
     <Show when={text()}>
-      <div data-component="reasoning-part" data-timeline-part-id={part().id}>
-        <PacedMarkdown text={text()} cacheKey={part().id} streaming={streaming()} />
+      <div data-component="reasoning-part" data-timeline-part-id={part().id} data-open={open() ? "" : undefined}>
+        <button
+          type="button"
+          data-slot="reasoning-toggle"
+          aria-expanded={open()}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <TextShimmer text={label()} active={active()} />
+          <svg data-slot="reasoning-chevron" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <Show when={glimpse()}>
+          <p data-slot="reasoning-glimpse">{glimpse()}</p>
+        </Show>
+        <Show when={open()}>
+          <div data-slot="reasoning-body">
+            <PacedMarkdown text={text()} cacheKey={part().id} streaming={streaming()} />
+          </div>
+        </Show>
       </div>
     </Show>
   )

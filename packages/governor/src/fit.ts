@@ -82,10 +82,10 @@ export function cacheBytesPerToken(model: ModelFacts, cacheBits: RunShape["cache
     // Keys and values, two bytes each at 16-bit, for every layer.
     return 2 * model.layers * model.kvHeads * model.headDim * 2 * scale
   }
-  // Without a config, scale from parameter count. Fitted to common 4B to 30B decoders:
-  // about 60 KB per token at 4B, 110 KB at 9B, 200 KB at 27B.
-  const billions = (model.params ?? model.weightsBytes / 0.6e9) / 1e9
-  return 30_000 * Math.sqrt(Math.max(billions, 0.5)) * 1.2 * scale
+  // Without a config, scale from size. Current decoders share keys and values across heads, so the cache
+  // grows slowly with model size. Fitted to Qwen3.5 4B, measured at 131 KB per token on this Mac.
+  const billions = model.params !== undefined ? model.params / 1e9 : model.weightsBytes / 0.6e9
+  return 90_000 * Math.max(billions, 0.5) ** 0.25 * scale
 }
 
 export function estimate(model: ModelFacts, shape: RunShape): Estimate {

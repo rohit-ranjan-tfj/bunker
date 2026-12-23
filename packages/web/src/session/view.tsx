@@ -43,7 +43,6 @@ const headings: Record<SessionPane, string> = {
   code: "What are we building?",
 }
 
-const thinkingLabel = { auto: "Thinking: auto", on: "Thinking: on", off: "Thinking: off" } as const
 
 export function SessionView(props: { onToggleSidebar: () => void }) {
   const client = useClient()
@@ -156,21 +155,34 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
       .catch((cause: unknown) => setError(describeError(cause)))
   }
 
-  function cycleThinking() {
+  // Left on automatic, Chat answers at once and Work and Code think first. The chip shows what will happen
+  // here and flips it for this model.
+  const thinkingOn = () => {
+    const setting = choice.current()?.settings.thinking ?? "auto"
+    return setting === "on" || (setting === "auto" && pane() !== "chat")
+  }
+  function toggleThinking() {
     const model = choice.current()
     if (!model) return
-    const order = ["auto", "on", "off"] as const
-    const next = order[(order.indexOf(model.settings.thinking ?? "auto") + 1) % order.length]
-    void hub.updateModel(model.id, { thinking: next }).catch((cause: unknown) => setError(describeError(cause)))
+    void hub
+      .updateModel(model.id, { thinking: thinkingOn() ? "off" : "on" })
+      .catch((cause: unknown) => setError(describeError(cause)))
   }
 
   const tools = () => (
     <>
       <ModelPicker current={choice.current()} onPick={pick} />
       <Show when={choice.current()?.reasoning}>
-        <button type="button" class="bk-chip" data-quiet="" onClick={cycleThinking} title="Whether the model reasons before answering">
+        <button
+          type="button"
+          class="bk-chip"
+          data-quiet=""
+          aria-pressed={thinkingOn()}
+          onClick={toggleThinking}
+          title="Thinking first gives better answers to hard questions, and slower replies"
+        >
           <Icon name="brain" size={14} />
-          {thinkingLabel[choice.current()?.settings.thinking ?? "auto"]}
+          {thinkingOn() ? "Thinking: on" : "Thinking: off"}
         </button>
       </Show>
       <Show when={pane() !== "chat"}>

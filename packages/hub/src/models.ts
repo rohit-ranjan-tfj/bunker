@@ -99,6 +99,7 @@ export function createModels(options: ModelsOptions) {
       format: installed.format,
       engine: role === "chat" || role === "embedding" ? (options.engines[installed.format] ?? "none") : installed.format === "mflux" ? "mflux" : "none",
       role,
+      purpose: role === "chat" && /molmoweb|ui-tars|fara-/i.test(installed.repo) ? ("browser" as const) : undefined,
       quant: installed.quant,
       bytes: installed.bytes,
       path: installed.path,

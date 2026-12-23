@@ -4,8 +4,9 @@ import type { Usage } from "@bunker/engines/gateway"
 import type { SupervisorState } from "@bunker/engines/supervisor"
 import type { Plan, RunShape } from "@bunker/governor/fit"
 import type { DiskUsage, SystemFacts, SystemSample } from "@bunker/governor/system"
+import type { Download } from "@bunker/library/downloads"
 
-export type { DiskUsage, Plan, RunShape, SupervisorState, SystemFacts, SystemSample, Usage }
+export type { DiskUsage, Download, Plan, RunShape, SupervisorState, SystemFacts, SystemSample, Usage }
 
 export type ModelRole = "chat" | "embedding" | "image" | "speech-to-text" | "text-to-speech" | "other"
 export type ModelFormat = "mlx" | "gguf" | "mflux" | "other"
@@ -40,6 +41,8 @@ export type LocalModel = {
   /** Which engine runs it; `none` when nothing here can. */
   readonly engine: "omlx" | "llamacpp" | "mflux" | "fake" | "none"
   readonly role: ModelRole
+  /** Set for models trained for one job: "browser" for models that operate web pages from screenshots. */
+  readonly purpose?: "browser"
   readonly quant?: string
   readonly bytes: number
   readonly path: string
@@ -54,6 +57,58 @@ export type LocalModel = {
   readonly recommended: RunShape
   readonly plan: Plan
   readonly speed?: ModelSpeed
+}
+
+/** One suggested model for a job, from Bunker's starting set. */
+export type CatalogEntry = {
+  readonly repo: string
+  readonly title: string
+  readonly role: ModelRole | "browser"
+  /** A short label for what it is for: Fast, Balanced, Images. */
+  readonly tier: string
+  readonly why: string
+  readonly approxBytes: number
+  /** The variant to take from a repository that holds several. */
+  readonly variant?: string
+  readonly installed: boolean
+}
+
+export type SearchResult = {
+  readonly id: string
+  readonly author: string
+  readonly downloads: number
+  readonly likes: number
+  readonly lastModified: string
+  readonly gated: boolean
+  readonly format: ModelFormat
+  /** From a conversion group or model author Bunker recognises. */
+  readonly known: boolean
+  readonly installed: boolean
+}
+
+/** One downloadable form of a repository: a quantization, with what it costs to store and run. */
+export type RemoteVariant = {
+  readonly id: string
+  readonly label: string
+  readonly format: ModelFormat
+  readonly quant?: string
+  readonly bits?: number
+  readonly bytes: number
+  readonly files: number
+  /** Optional extras, such as a GGUF model's vision projector. */
+  readonly companions: readonly { readonly path: string; readonly bytes: number }[]
+  readonly fit: Plan["fit"]
+  /** Memory it would need with the recommended context. */
+  readonly estimateBytes: number
+  readonly contextTokens: number
+  readonly installed: boolean
+  /** The unfinished download of this variant, if there is one. */
+  readonly downloadID?: string
+}
+
+export type RemoteRepo = Omit<SearchResult, "installed"> & {
+  readonly license?: string
+  readonly variants: readonly RemoteVariant[]
 }
 
 export type EngineSettings = {
@@ -90,5 +145,7 @@ export type HubEvent =
   | { readonly type: "engines.updated"; readonly state: SupervisorState }
   | { readonly type: "engines.usage"; readonly usage: Usage }
   | { readonly type: "models.updated" }
+  | { readonly type: "downloads.updated"; readonly download: Download }
+  | { readonly type: "downloads.removed"; readonly id: string }
 
 export type ErrorBody = { readonly error: { readonly message: string; readonly code: string } }

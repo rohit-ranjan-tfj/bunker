@@ -31,6 +31,32 @@ export function seconds(ms: number) {
   return `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`
 }
 
+/** 2314043 as 2.3M. */
+export function count(value: number) {
+  if (value >= 1e6) return `${(value / 1e6).toFixed(1)}M`
+  if (value >= 1e3) return `${Math.round(value / 1e3)}K`
+  return String(value)
+}
+
+/** Time left, coarse: "40 s", "12 min", "3 h 10 min". */
+export function remaining(totalSeconds: number | undefined) {
+  if (totalSeconds === undefined || !Number.isFinite(totalSeconds)) return undefined
+  if (totalSeconds < 60) return `${Math.max(1, Math.round(totalSeconds))} s`
+  if (totalSeconds < 3600) return `${Math.round(totalSeconds / 60)} min`
+  return `${Math.floor(totalSeconds / 3600)} h ${Math.round((totalSeconds % 3600) / 60)} min`
+}
+
+/** An ISO date as "3 days ago", "Nov 2026". */
+export function ago(iso: string, now = Date.now()) {
+  const time = Date.parse(iso)
+  if (!Number.isFinite(time)) return ""
+  const days = Math.floor((now - time) / 86_400_000)
+  if (days <= 0) return "today"
+  if (days === 1) return "yesterday"
+  if (days < 30) return `${days} days ago`
+  return new Date(time).toLocaleDateString([], { month: "short", year: "numeric" })
+}
+
 const dayMs = 86_400_000
 
 function startOfDay(time: number) {

@@ -1,16 +1,33 @@
 // Bunker's own API, served by the hub under /api/bunker in the same server as the harness API.
 
 import type {
+  CatalogEntry,
+  Download,
   EngineSettings,
   EnginesInfo,
   ErrorBody,
   HubEvent,
   LocalModel,
   ModelSettings,
+  RemoteRepo,
+  RemoteVariant,
+  SearchResult,
   Status,
 } from "@bunker/hub/api"
 
-export type { EngineSettings, EnginesInfo, HubEvent, LocalModel, ModelSettings, Status }
+export type {
+  CatalogEntry,
+  Download,
+  EngineSettings,
+  EnginesInfo,
+  HubEvent,
+  LocalModel,
+  ModelSettings,
+  RemoteRepo,
+  RemoteVariant,
+  SearchResult,
+  Status,
+}
 
 export class HubError extends Error {
   constructor(
@@ -55,6 +72,29 @@ export function createHubClient(fetcher: Fetcher) {
       load: (id: string) => call<EnginesInfo>("POST", "/engines/load", { id }),
       unload: () => call<EnginesInfo>("POST", "/engines/unload"),
       update: (patch: Partial<EngineSettings>) => call<EnginesInfo>("PUT", "/engines/settings", patch),
+    },
+    library: {
+      catalog: () => call<CatalogEntry[]>("GET", "/library/catalog"),
+      search: (input: { query: string; format: "all" | "mlx" | "gguf"; sort: "downloads" | "recent" }) =>
+        call<SearchResult[]>(
+          "GET",
+          `/library/search?${new URLSearchParams({ q: input.query, format: input.format, sort: input.sort })}`,
+        ),
+      repo: (id: string) => call<RemoteRepo>("GET", `/library/repo?${new URLSearchParams({ id })}`),
+      remove: (installedID: string) => call<{ freedBytes: number }>("DELETE", "/library/installed", { id: installedID }),
+      downloads: {
+        list: () => call<Download[]>("GET", "/library/downloads"),
+        start: (input: { repo: string; variant?: string; companions?: string[] }) =>
+          call<Download>("POST", "/library/downloads", input),
+        pause: (id: string) => call<Download[]>("POST", "/library/downloads/pause", { id }),
+        resume: (id: string) => call<Download[]>("POST", "/library/downloads/resume", { id }),
+        cancel: (id: string) => call<Download[]>("POST", "/library/downloads/cancel", { id }),
+        clear: (id: string) => call<Download[]>("POST", "/library/downloads/clear", { id }),
+      },
+    },
+    privacy: {
+      get: () => call<{ offline: boolean }>("GET", "/settings/privacy"),
+      set: (patch: { offline: boolean }) => call<{ offline: boolean }>("PUT", "/settings/privacy", patch),
     },
     /**
      * Reads the hub's event stream until it ends or `signal` aborts. Resolves either way; the caller decides

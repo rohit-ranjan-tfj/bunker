@@ -2,7 +2,7 @@
 
 import type { SessionInfo } from "@opencode/client"
 import { createMemo, createSignal } from "solid-js"
-import type { Hub, LocalModel } from "@/hub/store"
+import { needNowBytes, type Hub, type LocalModel } from "@/hub/store"
 import type { SessionPane } from "@/shell/route"
 
 /** The provider id local models are served under. */
@@ -10,12 +10,22 @@ export const providerID = "bunker"
 
 const key = (pane: SessionPane) => `bunker.model.${pane}`
 
-/** The model to start with when the user has not chosen: their default, else the largest that fits in memory. */
+/**
+ * The model to start with when the user has not chosen: their default; else the one already in memory, which
+ * answers with no wait; else the largest that fits in the memory other apps leave free right now.
+ */
 export function fallbackModel(hub: Hub): LocalModel | undefined {
-  const usable = hub.chatModels()
+  const all = hub.chatModels()
+  const real = all.filter((model) => model.engine !== "fake")
+  const usable = real.length > 0 ? real : all
+  const roomy = usable.filter((model) => needNowBytes(model) <= hub.freeNowBytes())
+  const bySize = (list: LocalModel[]) => list.toSorted((a, b) => b.bytes - a.bytes)
   return (
     usable.find((model) => model.id === hub.settings().defaultModel) ??
-    usable.filter((model) => model.plan.fit === "fits").toSorted((a, b) => b.bytes - a.bytes)[0] ??
+    usable.find((model) => model.id === hub.loaded()?.id) ??
+    bySize(roomy.filter((model) => model.engine === "omlx"))[0] ??
+    bySize(roomy)[0] ??
+    bySize(usable.filter((model) => model.plan.fit === "fits")).at(-1) ??
     usable[0]
   )
 }

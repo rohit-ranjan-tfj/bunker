@@ -2,10 +2,12 @@
 
 import { createMemo, createSignal, For, Show } from "solid-js"
 import type { ModelSettings } from "@/hub/client"
-import { useHub, type LocalModel } from "@/hub/store"
+import { needNowBytes, useHub, type LocalModel } from "@/hub/store"
 import { bytes, describeError, memory, speed, tokens } from "@/lib/format"
 import { FitBadge } from "@/session/model-picker"
 import { Icon } from "@/shell/icons"
+import { Discover } from "./discover"
+import { DownloadList } from "./downloads"
 
 const contextSteps = [4096, 8192, 16384, 32768, 65536, 131072, 262144]
 
@@ -37,6 +39,16 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
   const disk = () => hub.disk()
   const reserve = () => hub.status.reserveBytes
   const spare = () => Math.max(0, disk().freeBytes - reserve())
+  const [tab, setTab] = createSignal<"installed" | "discover">("installed")
+  const loadedBytes = () => {
+    const current = hub.loaded()
+    return current ? needNowBytes(current) : 0
+  }
+  const crowdedCount = () =>
+    hub
+      .models()
+      .filter((model) => model.engine !== "none" && model.engine !== "mflux" && model.engine !== "fake")
+      .filter((model) => needNowBytes(model) > hub.freeNowBytes()).length
 
   return (
     <>
@@ -79,28 +91,61 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
             </div>
           </Show>
 
-          <section>
-            <div class="bk-section-head">
-              <h2>Installed</h2>
-              <label class="bk-inline-field">
-                Free memory after
-                <select
-                  value={String(hub.settings().idleUnloadMinutes)}
-                  onChange={(event) => void guard(hub.updateEngines({ idleUnloadMinutes: Number(event.currentTarget.value) }))}
+          <DownloadList guard={guard} />
+
+          <div class="bk-tabs" role="tablist" aria-label="Models">
+            <button type="button" role="tab" aria-selected={tab() === "installed"} onClick={() => setTab("installed")}>
+              On this Mac
+              <span class="bk-tab-count">{hub.models().length}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={tab() === "discover"} onClick={() => setTab("discover")}>
+              Discover
+            </button>
+          </div>
+
+          <Show when={tab() === "installed"} fallback={<Discover guard={guard} />}>
+            <section>
+              <div class="bk-section-head">
+                <h2>Installed</h2>
+                <label class="bk-inline-field">
+                  Free memory after
+                  <select
+                    value={String(hub.settings().idleUnloadMinutes)}
+                    onChange={(event) =>
+                      void guard(hub.updateEngines({ idleUnloadMinutes: Number(event.currentTarget.value) }))
+                    }
+                  >
+                    <option value="5">5 minutes idle</option>
+                    <option value="15">15 minutes idle</option>
+                    <option value="60">1 hour idle</option>
+                    <option value="0">Never</option>
+                  </select>
+                </label>
+              </div>
+              <Show when={crowdedCount() > 0}>
+                <p class="bk-card-warn bk-gap">
+                  <Icon name="warning" size={13} />
+                  Other apps are using {memory(hub.sample().usedBytes - loadedBytes())} of this Mac's{" "}
+                  {memory(hub.status.system.memoryBytes, 0)} right now. Larger models will run slower until some are closed.
+                </p>
+              </Show>
+              <div class="bk-cards">
+                <For
+                  each={hub.models()}
+                  fallback={
+                    <div class="bk-empty">
+                      <p>No models are installed yet.</p>
+                      <button type="button" class="bk-button" onClick={() => setTab("discover")}>
+                        <Icon name="download" size={14} /> Find a model
+                      </button>
+                    </div>
+                  }
                 >
-                  <option value="5">5 minutes idle</option>
-                  <option value="15">15 minutes idle</option>
-                  <option value="60">1 hour idle</option>
-                  <option value="0">Never</option>
-                </select>
-              </label>
-            </div>
-            <div class="bk-cards">
-              <For each={hub.models()} fallback={<p class="bk-faint">No models are installed yet.</p>}>
-                {(model) => <ModelCard model={model} guard={guard} />}
-              </For>
-            </div>
-          </section>
+                  {(model) => <ModelCard model={model} guard={guard} />}
+                </For>
+              </div>
+            </section>
+          </Show>
         </div>
       </div>
     </>
@@ -111,7 +156,11 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
   const hub = useHub()
   const [open, setOpen] = createSignal(false)
   const [pending, setPending] = createSignal(false)
+  const [confirming, setConfirming] = createSignal(false)
   const model = () => props.model
+  const removable = () => model().engine !== "fake"
+  const crowded = () =>
+    runnable() && model().engine !== "fake" && !loaded() && needNowBytes(model()) > hub.freeNowBytes()
   const loaded = () => hub.engines()?.loaded?.id === model().id
   const loading = () => hub.engines()?.loading?.id === model().id
   const runnable = () => model().engine !== "none" && model().engine !== "mflux"
@@ -154,6 +203,11 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
               {model().shape.slots} at once
             </span>
             <FitBadge model={model()} />
+          </Show>
+          <Show when={crowded()}>
+            <span class="bk-badge" data-fit="tight" title="Other apps hold most of the memory right now">
+              <Icon name="warning" size={12} /> Slower right now
+            </span>
           </Show>
           <Show when={model().vision}>
             <span class="bk-badge">Sees images</span>
@@ -201,7 +255,44 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
             <Icon name="chevron" size={12} classList={{ "bk-flip": open() }} />
           </button>
         </Show>
+        <Show when={removable()}>
+          <button
+            type="button"
+            class="bk-icon-button"
+            aria-label={`Delete ${model().name}`}
+            title="Delete from this Mac"
+            disabled={pending()}
+            onClick={() => setConfirming(true)}
+          >
+            <Icon name="trash" size={15} />
+          </button>
+        </Show>
       </div>
+
+      <Show when={confirming()}>
+        <div class="bk-confirm" role="alertdialog" aria-label={`Delete ${model().name}`}>
+          <span>
+            Delete <strong>{model().name}</strong> and free {bytes(model().bytes)}? You can download it again later.
+          </span>
+          <span class="bk-confirm-actions">
+            <button type="button" class="bk-button" data-variant="quiet" onClick={() => setConfirming(false)}>
+              Keep
+            </button>
+            <button
+              type="button"
+              class="bk-button"
+              data-variant="danger"
+              disabled={pending()}
+              onClick={() => {
+                setConfirming(false)
+                run(hub.api.library.remove(model().installedID))
+              }}
+            >
+              <Icon name="trash" size={14} /> Delete
+            </button>
+          </span>
+        </div>
+      </Show>
 
       <Show when={open()}>
         <div class="bk-tune">
@@ -268,7 +359,7 @@ function ModelCard(props: { model: LocalModel; guard: (work: Promise<unknown>) =
                   disabled={pending()}
                   onChange={(event) => update({ thinking: event.currentTarget.value as "auto" | "on" | "off" })}
                 >
-                  <option value="auto">Model decides</option>
+                  <option value="auto">Automatic: off in Chat, on in Work and Code</option>
                   <option value="on">Always</option>
                   <option value="off">Never, fastest</option>
                 </select>

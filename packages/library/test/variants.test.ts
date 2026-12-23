@@ -225,3 +225,13 @@ test("a repository with nothing to download has no variants", () => {
   expect(variants(repo("acme/empty", [[".gitattributes", 10]]))).toEqual([])
   expect(variants(repo("acme/projector-only-GGUF", [["mmproj-F16.gguf", GB]]))).toEqual([])
 })
+
+test("an importance matrix file is not offered as a model", () => {
+  const found = variants(
+    repo("acme/tiny-GGUF", [
+      ["acme_tiny-imatrix.gguf", 0.01 * GB],
+      ["acme_tiny-Q4_K_M.gguf", 2 * GB],
+    ]),
+  )
+  expect(found.map((variant) => variant.id)).toEqual(["Q4_K_M"])
+})

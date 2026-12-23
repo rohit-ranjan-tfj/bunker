@@ -16,6 +16,7 @@
   "dependencies": {
     "@bunker/engines": "workspace:*",
     "@bunker/governor": "workspace:*",
+    "@bunker/library": "workspace:*",
     "@opencode/server": "workspace:*",
     "effect": "catalog:"
   },

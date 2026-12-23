@@ -7,7 +7,7 @@ import { createLlamaCpp } from "@bunker/engines/llamacpp"
 import { createOmlx, omlxBinary } from "@bunker/engines/omlx"
 import { createSupervisor } from "@bunker/engines/supervisor"
 import { existsSync } from "node:fs"
-import { chmod, rename, writeFile } from "node:fs/promises"
+import { chmod, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { bunkerAgents } from "./agents"
 import type { EngineSettings, EnginesInfo, HubEvent, LocalModel } from "./api"
@@ -93,9 +93,11 @@ export function createEngines(options: EnginesOptions) {
         return { ...body, max_tokens: 40, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
       if (context.kind === "compaction" || context.agent === "summary")
         return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: false } }
-      // The per-model thinking switch wins unless the caller already chose for this request.
-      const choice = thinking.get(model)
-      if (choice === undefined || "enable_thinking" in kwargs) return body
+      if ("enable_thinking" in kwargs) return body
+      // The per-model switch decides. Left on automatic, Chat answers at once and the agents that plan and
+      // use tools keep the model's own default, which is to think first.
+      const choice = thinking.get(model) ?? (context.agent === "chat" ? false : undefined)
+      if (choice === undefined) return body
       return { ...body, chat_template_kwargs: { ...kwargs, enable_thinking: choice } }
     },
     onUsage(usage) {
@@ -161,8 +163,11 @@ export function createEngines(options: EnginesOptions) {
   /** Writes the config file the harness watches. The gateway key in it is only good on this machine. */
   async function writeConfig() {
     thinking.clear()
+    const next = JSON.stringify(await harnessConfig(), null, 2)
+    // The harness reloads on every change to the file, so leave it alone when nothing in it changed.
+    if ((await readFile(configPath, "utf8").catch(() => "")) === next) return
     const temporary = `${configPath}.tmp`
-    await writeFile(temporary, JSON.stringify(await harnessConfig(), null, 2), { mode: 0o600 })
+    await writeFile(temporary, next, { mode: 0o600 })
     await chmod(temporary, 0o600)
     await rename(temporary, configPath)
   }

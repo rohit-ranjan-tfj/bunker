@@ -7,10 +7,10 @@ import type { HubEvent, Status } from "./api"
 import { createDb } from "./db"
 import { availableEngines, createEngines } from "./engines"
 import { createEvents } from "./events"
+import { createLibrary } from "./library"
 import { resolveHome } from "./home"
 import { createModels } from "./models"
 import { createRouter, invalid, notFound } from "./router"
-import { scanInstalled } from "./scan"
 
 export const prefix = "/api/bunker"
 export const version = "0.1.0"
@@ -24,6 +24,8 @@ export type HubOptions = {
   readonly sampleEveryMs?: number
   /** Add the scripted fake engine. Also switched on by BUNKER_FAKE_ENGINE=1. */
   readonly fake?: boolean
+  /** A different Hugging Face address and fetch, for tests. */
+  readonly huggingFace?: { readonly endpoint?: string; readonly fetch?: typeof fetch }
 }
 
 export type Hub = Awaited<ReturnType<typeof createHub>>
@@ -61,9 +63,26 @@ export async function createHub(options: HubOptions = {}) {
   router.get("/events", () => events.stream())
 
   const fake = options.fake ?? process.env.BUNKER_FAKE_ENGINE === "1"
-  const holder: { engines?: ReturnType<typeof createEngines> } = {}
+  const holder: { engines?: ReturnType<typeof createEngines>; changed?: () => Promise<void> } = {}
+  const library = createLibrary({
+    home,
+    db,
+    machine: target,
+    reserveBytes,
+    emit: events.emit,
+    router,
+    changed: () => holder.changed?.() ?? Promise.resolve(),
+    async beforeRemove(installedID) {
+      const model = (await models.list()).find((item) => item.installedID === installedID)
+      if (!model) return
+      if (holder.engines?.supervisor.state().loaded?.id === model.id) await holder.engines.supervisor.unload()
+      models.settings.reset(model.id)
+    },
+    endpoint: options.huggingFace?.endpoint,
+    fetch: options.huggingFace?.fetch,
+  })
   const models = createModels({
-    installed: () => scanInstalled(home.models),
+    installed: () => library.store.list(),
     db,
     machine: target,
     engines: availableEngines(home, fake),
@@ -78,6 +97,7 @@ export async function createHub(options: HubOptions = {}) {
     await engines.writeConfig()
     events.emit({ type: "models.updated" })
   }
+  holder.changed = modelsChanged
 
   router.get("/models", () => models.list())
   router.put("/models/settings", async ({ body }) => {
@@ -108,12 +128,14 @@ export async function createHub(options: HubOptions = {}) {
     reserveBytes,
     models,
     engines,
+    library,
     modelsChanged,
     /** The harness config file Bunker generates; the server is pointed at it. */
     configPath: engines.configPath,
     fetch: router.fetch,
     async close() {
       clearInterval(sampler)
+      await library.close()
       await engines.close()
       db.close()
     },
