@@ -32,9 +32,9 @@ export function CacheRow() {
           <div>
             <span class="bk-setting-name">Conversation cache</span>
             <span class="bk-setting-help">
-              {bytes(current().bytes)} of disk, {bytes(current().limitBytes, 0)} at most. It lets a long conversation
-              carry on without being read again from the top. Clearing it frees the space; the model in memory is
-              unloaded and the next reply in an old conversation starts slower.
+              {bytes(current().bytes)} of disk; the engine keeps it to about {bytes(current().limitBytes, 0)}. It lets a
+              long conversation carry on without being read again from the top. Clearing it frees the space; the model
+              in memory is unloaded and the next reply in an old conversation starts slower.
             </span>
             <Show when={problem()}>
               <span class="bk-setting-help" role="alert">

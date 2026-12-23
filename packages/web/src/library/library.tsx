@@ -42,6 +42,10 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
   const reserve = () => hub.status.reserveBytes
   const spare = () => Math.max(0, disk().freeBytes - reserve())
   const [tab, setTab] = createSignal<"installed" | "discover">("installed")
+  // Rows are listed by id, so a row and its open Tune panel stay put when the list is read again.
+  const installedIds = createMemo(() => hub.models().map((model) => model.id), [] as string[], {
+    equals: (before, after) => before.length === after.length && before.every((id, index) => id === after[index]),
+  })
   const loadedBytes = () => {
     const current = hub.loaded()
     return current ? needNowBytes(current) : 0
@@ -117,9 +121,9 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
                       void guard(hub.updateEngines({ idleUnloadMinutes: Number(event.currentTarget.value) }))
                     }
                   >
-                    <option value="5">5 minutes idle</option>
-                    <option value="15">15 minutes idle</option>
-                    <option value="60">1 hour idle</option>
+                    <For each={[2, 5, 10, 15, 30, 60]}>
+                      {(minutes) => <option value={String(minutes)}>{minutes} minutes idle</option>}
+                    </For>
                     <option value="0">Never</option>
                   </select>
                 </label>
@@ -134,7 +138,7 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
               </Show>
               <div class="bk-cards">
                 <For
-                  each={hub.models()}
+                  each={installedIds()}
                   fallback={
                     <div class="bk-empty">
                       <p>No models are installed yet.</p>
@@ -144,7 +148,11 @@ export function LibraryPane(props: { onToggleSidebar: () => void }) {
                     </div>
                   }
                 >
-                  {(model) => <ModelCard model={model} guard={guard} />}
+                  {(id) => (
+                    <Show when={hub.models().find((model) => model.id === id)}>
+                      {(model) => <ModelCard model={model()} guard={guard} />}
+                    </Show>
+                  )}
                 </For>
               </div>
             </section>
@@ -574,7 +582,7 @@ function Measure(props: {
                       <td>{level.totalTokensPerSecond.toFixed(1)} tok/s</td>
                       <td>
                         {memory(level.peakUsedBytes)}
-                        <Show when={level.peakSwapBytes > 512 * 1024 * 1024}>
+                        <Show when={level.peakSwapBytes > 256 * 1024 * 1024}>
                           <span
                             class="bk-measure-swap"
                             title="The Mac moved memory to disk during this step, which slows everything"

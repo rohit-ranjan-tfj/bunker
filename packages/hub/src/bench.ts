@@ -76,7 +76,8 @@ export function createBenchmarks(options: BenchOptions) {
         totalTokensPerSecond: level.aggregateTokensPerSecond,
         failures: level.failures,
         peakUsedBytes: Math.round(level.peakUsedGB * GB),
-        peakSwapBytes: Math.round(level.peakSwapGB * 1024 ** 3),
+        // Swap already in use before the test belongs to other apps, so only the growth is reported.
+        peakSwapBytes: Math.round(Math.max(0, level.peakSwapGB - report.baseline.swapUsedGB) * 1024 ** 3),
       })),
       longPrompt: report.longPrompt.ok
         ? {

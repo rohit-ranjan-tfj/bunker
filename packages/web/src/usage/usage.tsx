@@ -19,6 +19,7 @@ const workLabel: Record<string, string> = {
   code: "Code",
   maintain: "Maintain",
   housekeeping: "Naming and shortening conversations",
+  voice: "Teaching a model your voice",
   features: "Swarms, arena, browser and search",
 }
 

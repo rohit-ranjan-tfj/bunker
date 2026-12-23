@@ -84,6 +84,7 @@ export type Benchmark = {
     readonly totalTokensPerSecond: number
     readonly failures: number
     readonly peakUsedBytes: number
+    /** How far swap grew during this step, above where it stood before the test began. */
     readonly peakSwapBytes: number
   }[]
   /** How fast it reads a long, new document. */
@@ -676,7 +677,7 @@ export type UsageInfo = {
   readonly days: readonly (UsageRow & { readonly day: string })[]
   /** Most used first. */
   readonly models: readonly (UsageRow & { readonly id: string; readonly name: string })[]
-  /** By what it was for: chat, work, code, maintain, housekeeping, features. */
+  /** By what it was for: chat, work, code, maintain, housekeeping, voice, features. */
   readonly work: readonly (UsageRow & { readonly work: string })[]
   readonly total: UsageRow
   /** The first day anything was recorded, whatever the span. */

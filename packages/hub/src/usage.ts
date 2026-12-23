@@ -44,6 +44,8 @@ export function workOf(served: Pick<Served, "kind" | "agent">) {
   if (served.agent === "chat" || served.agent === "work" || served.agent === "code" || served.agent === "maintain")
     return served.agent
   if (served.agent === "explore") return "work"
+  // The everyday answers collected before a model is taught the user's voice.
+  if (served.agent === "personal") return "voice"
   return "features"
 }
 

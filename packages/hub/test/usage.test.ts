@@ -113,5 +113,6 @@ describe("usage", () => {
     expect(workOf({ agent: "summary" })).toBe("housekeeping")
     expect(workOf({ kind: "compaction", agent: "code" })).toBe("housekeeping")
     expect(workOf({})).toBe("features")
+    expect(workOf({ kind: "generate", agent: "personal" })).toBe("voice")
   })
 })
