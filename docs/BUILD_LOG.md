@@ -59,14 +59,14 @@ Done
 Done so far
 
 - Images: `@bunker/images` (mflux worker, job queue, gallery), hub routes, the pane (prompt, sizes, steps, seed, references, progress, gallery, large view), and an `image_generate` tool for agents. FLUX 3 Image Klein q4 (5.33 GB) downloading; no real picture made yet.
-- Swarms: hub routes, live board, run list, resume. A real four-voter run on the 4B: 12 s.
+- Swarms: hub routes, live board, run list, resume, all five templates. On the 4B: four voters 12 s; map and reduce over a folder 35 s; explore-then-implement 161 s, tests green.
 - Browser: hub routes, live view with take-over, site rules, questions on every pane, task runner, and the `bunker_browser` tool. The Work agent on the 4B opened a page through it after the "Open example.org?" question was answered in the app: 36 s.
+- Browser tasks on real models: MolmoWeb 2 4B (llama.cpp, 41 tokens/s) searched a local test catalogue by sight (click, type, Enter, answer) after the form question was allowed in the app; Qwen3.5 9B answered a question from a Wikipedia page by text in 30 s. Take-over tried in the live view: click, type, Enter all reached the page.
 
 Not done yet
 
 - A real picture and a real edit, with time and memory measured.
-- A browser task driven by MolmoWeb 2, and one by the text driver; take-over tried by hand.
-- Map-and-reduce over a real folder; explore-then-implement (needs agent sessions).
+- Test conversations from these checks are still in the history lists; the final pass removes them.
 
 Open
 

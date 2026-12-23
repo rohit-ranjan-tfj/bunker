@@ -16,6 +16,7 @@ import { createLibrary } from "./library"
 import { createPrivacy } from "./privacy"
 import { createBrowserRoutes } from "./browser"
 import { createComplete } from "./complete"
+import { createSessions, type SessionsServer } from "./sessions"
 import { createSwarms } from "./swarms"
 import { modelTools, type Ask } from "./tools/models"
 import { selfTools } from "./tools/self"
@@ -180,6 +181,8 @@ export async function createHub(options: HubOptions = {}) {
     source,
   })
   holder.engines = engines
+  const attached: { server?: SessionsServer } = {}
+  const sessions = createSessions({ server: () => attached.server })
   const files = createFiles({ home, db, router })
   const swarms = createSwarms({
     home,
@@ -193,6 +196,7 @@ export async function createHub(options: HubOptions = {}) {
       return loaded && { id: loaded.id, slots: loaded.shape.slots, contextTokens: loaded.shape.contextTokens }
     },
     inside: files.inside,
+    runSession: (request) => sessions.run({ ...request, asks: "wait" }),
   })
   const browser = createBrowserRoutes({
     home,
@@ -263,6 +267,11 @@ export async function createHub(options: HubOptions = {}) {
     /** The harness config file Bunker generates; the server is pointed at it. */
     configPath: engines.configPath,
     fetch: router.fetch,
+    /** Tells the hub where the server it lives in listens, once that is known. */
+    attach(server: SessionsServer) {
+      attached.server = server
+    },
+    sessions,
     tools,
     swarms,
     async close() {

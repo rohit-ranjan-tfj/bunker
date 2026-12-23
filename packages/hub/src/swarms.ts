@@ -10,6 +10,7 @@ import {
   SwarmError,
   type Complete,
   type Run,
+  type RunSession,
   type SourceDocument,
   type SwarmEvent,
 } from "@bunker/swarm"
@@ -33,6 +34,8 @@ export type SwarmsOptions = {
   /** Resolves a folder the user may read from, or refuses. */
   readonly inside: (folder: string) => Promise<string>
   readonly fetch?: typeof fetch
+  /** One full agent session, for templates whose agents need tools. */
+  readonly runSession?: RunSession
 }
 
 const statuses: Record<SwarmError["code"], number> = {
@@ -93,6 +96,9 @@ export function createSwarms(options: SwarmsOptions) {
 
   const swarm = createSwarm({
     complete,
+    runSession: options.runSession,
+    // The read-only agent and the one that may change files, by the names in the harness config.
+    agents: { explore: "explore", build: "code" },
     store: createFileStore(path.join(options.home.db, "swarms")),
     limit: () => shape(current.model)?.slots ?? planned.slots,
     contextTokens: () => shape(current.model)?.contextTokens ?? planned.contextTokens,

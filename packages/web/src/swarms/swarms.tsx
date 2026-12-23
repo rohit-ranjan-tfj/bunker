@@ -193,6 +193,7 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
 
   async function readFolder(field: string, folder: string) {
     setPicking(undefined)
+    if (template()?.fields.find((item) => item.name === field)?.type === "directory") return setValues(field, folder)
     const read = await guard(api.documents(folder))
     if (!read) return
     setFolders(field, { path: read.folder, documents: read.documents, skipped: read.skipped })
@@ -284,10 +285,6 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
                               role="radio"
                               class="bk-swarm-template"
                               aria-checked={current().name === item.name}
-                              disabled={item.needsSessions}
-                              title={
-                                item.needsSessions ? "Needs agents that can edit files; not available yet" : undefined
-                              }
                               onClick={() => setChosen(item.name)}
                             >
                               <strong>{item.title}</strong>
@@ -321,7 +318,25 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
                                   onInput={(event) => setValues(field.name, event.currentTarget.value)}
                                 />
                               </Show>
-                              <Show when={field.type === "text" || field.type === "directory"}>
+                              <Show when={field.type === "directory"}>
+                                <div class="bk-swarm-folder">
+                                  <button
+                                    type="button"
+                                    class="bk-button"
+                                    data-variant="quiet"
+                                    onClick={() => setPicking(field.name)}
+                                  >
+                                    <Icon name="folder" size={14} />
+                                    {values[field.name] ? "Choose another folder" : "Choose a folder"}
+                                  </button>
+                                  <Show when={values[field.name]}>
+                                    <span class="bk-truncate" title={values[field.name]}>
+                                      {tildePath(values[field.name] ?? "", home())}
+                                    </span>
+                                  </Show>
+                                </div>
+                              </Show>
+                              <Show when={field.type === "text"}>
                                 <input
                                   type="text"
                                   value={values[field.name] ?? ""}
@@ -542,6 +557,25 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
                                   <span class="bk-faint">{elapsed(agent.startedAt ?? 0, agent.endedAt ?? 0)}</span>
                                 </Show>
                               </span>
+                              <Show
+                                when={
+                                  agent.kind === "session" &&
+                                  agent.role.startsWith("implement") &&
+                                  (agent.status === "running" || agent.sessionID)
+                                }
+                              >
+                                <span
+                                  class="bk-link"
+                                  role="link"
+                                  tabIndex={0}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    navigate({ pane: "code", id: agent.sessionID })
+                                  }}
+                                >
+                                  Open in Code to follow it and answer its questions
+                                </span>
+                              </Show>
                               <span class="bk-swarm-agent-text">
                                 {agent.error ??
                                   readable(agent, expanded() === agentKey(stage.name, agent)) ??
@@ -563,7 +597,7 @@ export function SwarmsPane(props: { onToggleSidebar: () => void }) {
       <Show when={picking()}>
         {(field) => (
           <FolderPicker
-            current={folders[field()]?.path ?? hub.status.folders.work}
+            current={folders[field()]?.path ?? (values[field()] || hub.status.folders.work)}
             onPick={(folder) => void readFolder(field(), folder)}
             onClose={() => setPicking(undefined)}
           />

@@ -165,7 +165,9 @@ Known gaps, from the package's own review: redirected sub-resources inside cross
 
 ### D22. Swarms run on the loaded model's parallel slots
 
-`@bunker/swarm` templates (vote, map and reduce, draft-critique-revise, research; explore-then-implement needs agent sessions and is not wired yet) call the gateway directly, as many at once as the model has slots. Replies are asked for as JSON with a schema and checked either way. Runs are stored as files and can be resumed after a restart. Measured: four voters on Qwen3.5 4B with two slots, 12 s including the load.
+`@bunker/swarm` templates (vote, map and reduce, draft-critique-revise, research) call the gateway directly, as many at once as the model has slots. Explore-then-implement runs real agent sessions: read-only `explore` agents study the folder, a judge merges their reports into a plan, and one Code session makes the change, asking for approval like any other Code session. Replies are asked for as JSON with a schema and checked either way. Runs are stored as files and can be resumed after a restart. Measured on Qwen3.5 4B with two slots: four voters, 12 s including the load; map and reduce over four documents (53 KB), 35 s; explore-then-implement on a two-file Python project (two explorers, a plan, an implementer that added a function and a test and ran them), 161 s with approvals by hand.
+
+The hub starts those sessions through the server's own API on the loopback address (`sessions.ts`), so they are ordinary sessions with history. The same path will run scheduled tasks, with every permission question answered no.
 
 Under present memory (other apps hold about 9 GB) the 4B runs two at once. The "Team" preset in Models trades context for more slots.
 

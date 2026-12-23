@@ -253,7 +253,6 @@ export function createBrowserRoutes(options: BrowserOptions) {
     const session = input.session ? find(input.session) : await open("Task")
     if (tasks.some((item) => item.task.session === session.id && item.task.status === "running"))
       throw new HttpError(409, "This tab already has a task running.", "busy")
-    if (input.url) await session.goto(input.url)
     const running: Running = {
       controller: new AbortController(),
       task: {
@@ -275,31 +274,41 @@ export function createBrowserRoutes(options: BrowserOptions) {
       running.task = { ...running.task, ...patch }
       changed()
     }
-    void runTask({
-      session,
-      goal: input.goal,
-      driver,
-      maxSteps: input.maxSteps,
-      signal: running.controller.signal,
-      complete: (request) =>
-        options.complete({
-          model: model.id,
-          messages: request.messages,
-          schema: request.schema,
-          maxTokens: request.maxTokens,
-          temperature: request.temperature,
-          // MolmoWeb's own harness samples with top-p 0.8.
-          topP: driver === "molmoweb" ? 0.8 : undefined,
-          signal: request.signal,
-          agent: "browser",
-          kind: `browser:${driver}`,
+    // The first page may need the user's yes, so it is opened as part of the task and not before answering.
+    const ready = input.url ? session.goto(input.url).then(() => undefined) : Promise.resolve()
+    void ready
+      .then(() =>
+        runTask({
+          session,
+          goal: input.goal,
+          driver,
+          maxSteps: input.maxSteps,
+          signal: running.controller.signal,
+          complete: (request) =>
+            options.complete({
+              model: model.id,
+              messages: request.messages,
+              schema: request.schema,
+              maxTokens: request.maxTokens,
+              temperature: request.temperature,
+              // MolmoWeb's own harness samples with top-p 0.8.
+              topP: driver === "molmoweb" ? 0.8 : undefined,
+              signal: request.signal,
+              agent: "browser",
+              kind: `browser:${driver}`,
+            }),
+          onStep: (step) => update({ steps: [...running.task.steps, brief(step)] }),
         }),
-      onStep: (step) => update({ steps: [...running.task.steps, brief(step)] }),
-    }).then(
-      (result) => update({ status: result.status, answer: result.answer, ended: Date.now() }),
-      (cause: unknown) =>
-        update({ status: "failed", answer: cause instanceof Error ? cause.message : String(cause), ended: Date.now() }),
-    )
+      )
+      .then(
+        (result) => update({ status: result.status, answer: result.answer, ended: Date.now() }),
+        (cause: unknown) =>
+          update({
+            status: "failed",
+            answer: cause instanceof Error ? cause.message : String(cause),
+            ended: Date.now(),
+          }),
+      )
     return running.task
   }
 

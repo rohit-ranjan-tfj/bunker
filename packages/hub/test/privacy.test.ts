@@ -28,13 +28,22 @@ describe("web rules for agents", () => {
   })
 
   test("the default lets agents search and asks before a page is opened", () => {
-    const agents = bunkerAgents("search")
+    const { explore, ...agents } = bunkerAgents("search")
     Object.values(agents).forEach((agent) => {
       expect(effect(agent.permissions, "websearch")).toBe("allow")
       expect(effect(agent.permissions, "webfetch")).toBe("ask")
       expect(agent.system).toContain("websearch")
       expect(agent.system).not.toContain("Nothing leaves the machine.")
     })
+  })
+
+  test("the explorer that swarms use can only look: no web, no changes, no commands", () => {
+    const explore = bunkerAgents("allow").explore
+    expect(effect(explore.permissions, "read")).toBe("allow")
+    expect(effect(explore.permissions, "grep")).toBe("allow")
+    ;["edit", "write", "shell", "websearch", "webfetch", "bunker_browser", "bunker_image_generate"].forEach((action) =>
+      expect(effect(explore.permissions, action)).toBe("deny"),
+    )
   })
 
   test("the maintainer exists only when Bunker's source folder is known, and asks before it installs or changes", () => {

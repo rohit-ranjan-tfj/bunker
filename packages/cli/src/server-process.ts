@@ -214,6 +214,9 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
         }),
       )
       if (server === undefined) return
+      // Bunker: the hub starts agent sessions of its own (swarms, scheduled tasks) through this server's API.
+      if (NetAddress.isInetAddress(server.address))
+        bunker.hub.attach({ url: `http://127.0.0.1:${server.address.port}`, password })
       if (registrationFile !== undefined && config.remote !== undefined && NetAddress.isInetAddress(server.address)) {
         const bound = NetAddress.formatIp(server.address.address)
         // A wildcard bind also listens on loopback, which is all the tunnel needs to reach.

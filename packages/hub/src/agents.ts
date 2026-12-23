@@ -45,6 +45,8 @@ When you finish, say in a few plain sentences what you did and where the results
     web,
   )
 
+export const explorePrompt = `You study the files in a folder and report what you find. You can list, search and read files; you cannot change anything or run commands. Search first, then read only the parts you need. Answer exactly what you were asked, with file names and line numbers where they help, and stop.`
+
 export const codePrompt = (web: WebAccess) =>
   withWeb(
     `You are Bunker, a coding assistant running on the user's own Mac, working in the project folder the user chose. ${place(web)}
@@ -132,6 +134,14 @@ export function bunkerAgents(web: WebAccess = "off", source?: string) {
           },
         }
       : {}),
+    // Not a pane: swarms use it for agents that study a folder and may change nothing.
+    explore: {
+      description: "Reads a folder and reports. Cannot change anything.",
+      mode: "primary",
+      color: "#8a8f98",
+      system: explorePrompt,
+      permissions: [denyAll, allow("read"), allow("list"), allow("glob"), allow("grep")],
+    },
     chat: {
       description:
         web === "off"

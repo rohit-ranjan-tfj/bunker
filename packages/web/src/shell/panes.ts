@@ -57,7 +57,7 @@ export const paneInfo = (id: PaneID) => panes.find((pane) => pane.id === id) ?? 
 export const paneAgent: Record<SessionPane, string> = { chat: "chat", work: "work", code: "code", maintain: "maintain" }
 
 /** Agents whose sessions belong to other panes, or to no list at all. */
-const hiddenAgents = new Set(["swarm", "browser", "automation", "title", "summary", "compaction"])
+const hiddenAgents = new Set(["swarm", "browser", "automation", "explore", "title", "summary", "compaction"])
 
 /** Which session pane a session shows under, if any. */
 export function sessionPane(session: SessionInfo): SessionPane | undefined {

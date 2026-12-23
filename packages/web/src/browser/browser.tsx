@@ -12,7 +12,7 @@ const question = (approval: BrowserApproval) => {
   const request = approval.request
   if (request.kind === "navigate") return { title: `Open ${request.site}?`, detail: request.url }
   if (request.kind === "submit")
-    return { title: `Send this form (“${request.control}”)?`, detail: `It goes to ${request.target}` }
+    return { title: `Send this form (${request.control})?`, detail: `It goes to ${request.target}` }
   return { title: `Download ${request.filename}?`, detail: request.url }
 }
 
@@ -194,9 +194,12 @@ export function BrowserPane(props: { onToggleSidebar: () => void }) {
   }
 
   // Take-over: what you do on the picture is sent to the page at the matching point.
+  // One at a time and in order: keys that overtook each other would arrive as a different word.
+  const queue = { last: Promise.resolve() as Promise<unknown> }
   const send = (input: BrowserInput) => {
     const id = session()?.id
-    if (id && mine()) void api.input(id, input).catch(() => undefined)
+    if (!id || !mine()) return
+    queue.last = queue.last.then(() => api.input(id, input).catch(() => undefined))
   }
   const point = (event: MouseEvent) => {
     const shown = picture()
