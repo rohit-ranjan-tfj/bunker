@@ -11,7 +11,7 @@ import { useData } from "@/server/data"
 import { Icon } from "@/shell/icons"
 import { paneAgent, paneInfo } from "@/shell/panes"
 import { navigate, route, type SessionPane } from "@/shell/route"
-import { Composer } from "./composer"
+import { Composer, type Attachment, type Command } from "./composer"
 import { Docks } from "./docks"
 import { FolderPicker } from "./folder-picker"
 import { createModelChoice, providerID } from "./model"
@@ -64,9 +64,12 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
   const folder = () => picked()[pane()] ?? localStorage.getItem(folderKey()) ?? undefined
   const [choosing, setChoosing] = createSignal(false)
   // The side panel with changes and files, for the panes that work in a folder.
+  // On a narrow window the panel covers the conversation, so it never starts open there.
   const saved = localStorage.getItem("bunker.workbench")
   const [bench, setBench] = createSignal<{ open: boolean; tab: WorkbenchTab }>(
-    saved ? (JSON.parse(saved) as { open: boolean; tab: WorkbenchTab }) : { open: false, tab: "changes" },
+    saved
+      ? { ...(JSON.parse(saved) as { open: boolean; tab: WorkbenchTab }), ...(window.innerWidth < 1240 ? { open: false } : {}) }
+      : { open: false, tab: "changes" },
   )
   const [changed, setChanged] = createSignal(0)
   function updateBench(next: Partial<{ open: boolean; tab: WorkbenchTab }>) {
@@ -148,12 +151,17 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
       })
   }
 
-  async function send(text: string) {
+  async function send(text: string, attached: Attachment[] = []) {
     setError(undefined)
     const id = sessionID() ?? (await create())
     if (!id) return false
+    const files = attached.map((file) => ({
+      uri: file.uri,
+      name: file.name,
+      source: file.kind === "mention" ? ({ type: "uri", uri: file.uri } as const) : ({ type: "inline" } as const),
+    }))
     return data.session
-      .prompt({ sessionID: id, text })
+      .prompt({ sessionID: id, text, ...(files.length > 0 ? { files } : {}) })
       .then(() => true)
       .catch((cause: unknown) => {
         setError(describeError(cause))
@@ -188,6 +196,73 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
     void hub
       .updateModel(model.id, { thinking: thinkingOn() ? "off" : "on" })
       .catch((cause: unknown) => setError(describeError(cause)))
+  }
+
+  const commands = createMemo<Command[]>(() => {
+    const id = sessionID()
+    const inFolder = pane() !== "chat"
+    return [
+      { name: "new", description: "Start a new conversation", icon: "plus", run: () => navigate({ pane: pane() }) },
+      ...(id
+        ? [
+            {
+              name: "compact",
+              description: "Summarise the conversation so far to free up room",
+              icon: "sparkle",
+              run: () =>
+                void client.api.session
+                  .compact({ sessionID: id })
+                  .catch((cause: unknown) => setError(describeError(cause))),
+            } satisfies Command,
+          ]
+        : []),
+      ...(choice.current()?.reasoning
+        ? [
+            {
+              name: "think",
+              description: thinkingOn() ? "Turn thinking off for this model" : "Turn thinking on for this model",
+              icon: "brain",
+              run: toggleThinking,
+            } satisfies Command,
+          ]
+        : []),
+      ...(inFolder
+        ? [
+            {
+              name: "changes",
+              description: "Show what the last request changed, and undo it",
+              icon: "panel",
+              run: () => updateBench({ open: true, tab: "changes" }),
+            } satisfies Command,
+            {
+              name: "files",
+              description: "Browse the files in this folder",
+              icon: "folder",
+              run: () => updateBench({ open: true, tab: "files" }),
+            } satisfies Command,
+          ]
+        : []),
+      ...(inFolder && !id
+        ? [
+            {
+              name: "folder",
+              description: "Choose the folder to work in",
+              icon: "folder",
+              run: () => setChoosing(true),
+            } satisfies Command,
+          ]
+        : []),
+      { name: "models", description: "Download, tune or remove models", icon: "library", run: () => navigate({ pane: "library" }) },
+    ]
+  })
+
+  function findFiles(query: string) {
+    const root = directory()
+    return client.api.file
+      .find({ location: { directory: root }, query, type: "file", limit: 8 })
+      .then((result) =>
+        result.data.map((entry) => ({ name: entry.path, uri: new URL(`file://${root}/${entry.path}`).href })),
+      )
   }
 
   const tools = () => (
@@ -330,6 +405,9 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
           placeholder={sessionID() ? "Reply" : `Message Bunker`}
           disabled={hub.chatModels().length === 0 ? "Install a model in Models to start" : undefined}
           tools={tools()}
+          vision={choice.current()?.vision}
+          commands={commands()}
+          findFiles={pane() === "chat" ? undefined : findFiles}
           onSend={send}
           onStop={stop}
         />
