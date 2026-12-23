@@ -41,6 +41,5 @@ Done
 - 22:42. Milestone 1 is functionally complete about 1 h 20 min after it started, well inside its box.
 
 Open
-- A session whose changes were undone keeps showing the old diff until the next request; the banner says the changes are undone.
 - Commits use a local placeholder identity (`Bunker build <bunker@localhost>`) because this Mac has no git identity set. Change it with `git config user.name` and `git config user.email` in `bunker/` if you want your own on later commits.
 - Measurements so far were taken with other apps holding about 9 GB of the 16 GB. The final pass should repeat them with those apps closed.

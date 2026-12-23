@@ -125,11 +125,17 @@ export function Workbench(props: {
           </div>
         </Show>
         <Show
-          when={list().length > 0}
+          when={list().length > 0 && !undone()}
           fallback={
             <div class="bk-workbench-empty">
               <Icon name="check" size={18} />
-              <p>{sessionID() ? "No files were changed by the last request." : "Changes the agent makes will be listed here."}</p>
+              <p>
+                {undone()
+                  ? "The files are back as they were before your last request."
+                  : sessionID()
+                    ? "No files were changed by the last request."
+                    : "Changes the agent makes will be listed here."}
+              </p>
             </div>
           }
         >
