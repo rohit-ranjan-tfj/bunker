@@ -54,3 +54,31 @@ Seen during that test: with the `codemode_agents` flag on, the server runs model
 
 ### D8. Tests use a scripted fake engine
 `packages/engines/src/fake/server.ts` speaks the OpenAI chat API and replies from commands in the prompt (`!say`, `!think`, `!tool`, `!long`, `!slow`, `!error`, `!stall`). UI and harness tests run against it, so they need no model in memory and give the same output each time. Real models are used only for speed measurements and the end-to-end pass.
+
+### D9. One gateway, one supervisor, two engines
+- The agent harness sees a single provider, `bunker`, at one loopback address: the **gateway** (`packages/engines/src/gateway.ts`). It speaks the OpenAI API, checks a key and the Host header, and measures every reply (tokens, time to first token, tokens per second).
+- Behind it the **supervisor** (`supervisor.ts`) keeps one heavy model in memory, loads on first request, queues requests beyond the model's parallel limit, unloads after an idle period, and lets non-model jobs (images) claim the memory.
+- **Drivers**: `omlx.ts` for MLX folders (one long-running omlx server, loaded and unloaded through its admin API) and `llamacpp.ts` for GGUF files (one `llama-server` process per loaded model).
+- Model ids are `mlx/<org>/<name>` and `gguf/<org>/<name>/<file stem>`.
+- The **hub** (`packages/hub`) is Bunker's own API, mounted inside the server at `/api/bunker` behind the same sign-in. It writes the harness config (`~/Bunker/state/bunker.harness.json`: the provider, its models, the Chat and Work agents), which the server reads and watches.
+- omlx's own memory guard is given the governor's budget as a fixed ceiling (`--memory-guard-gb`). Left alone it sets a ceiling from what other apps leave free at that moment (4.0 GB during the first test) and refuses models the governor had planned for.
+- A model that fails to load answers the harness with a 4xx, so the session shows the reason instead of retrying.
+
+### D10. Engine choice, by measurement: omlx first, llama.cpp for GGUF
+Same model (Qwen3.5 4B, 4-bit), same shape (4 parallel requests, 8,192 tokens of context each), 200-token replies, through supervisor and gateway. The Mac was in use during both runs (about 9 GB held by other apps, 3.6 to 4.0 GB of swap), so absolute numbers on an idle Mac should be higher.
+
+| | llama.cpp 1.2.0, Q4_K_M GGUF | omlx 0.8.9, MLX 4-bit |
+|---|---|---|
+| Load | 10.6 s | 19.0 s (includes starting omlx) |
+| 1 request | 33.8 tok/s, first token 0.48 s | 45.7 tok/s, first token 0.65 s |
+| 2 at once | 25.8 tok/s each, 46.7 total | 39.3 tok/s each, 72.2 total |
+| 4 at once | 22.7 tok/s each, 83.6 total | 34.1 tok/s each, 122 total |
+| Reading a 4,270-token prompt | 673 tok/s | 1,109 tok/s |
+| Failures | 0 | 0 |
+
+omlx is 35% faster alone and 46% faster across four parallel requests, and reads prompts 65% faster. MLX-format models are the default; GGUF stays for models that have no MLX build. Raw output: `~/Bunker/logs/bench/`.
+
+### D11. Chats run in their own empty folder; helper requests are capped
+- The harness loads project instructions from the folder a session runs in. Run from the repository it sent a 5,900-token prompt (this repo's `AGENTS.md`) with every chat message: first token after 11.6 s. Chat sessions now run in `~/Bunker/files/chat`, which holds no project files: 690 tokens, first token after 1.8 s, 38 tok/s (Qwen3.5 4B GGUF).
+- The harness sends title requests with no output limit, and a thinking model wrote 3,000 tokens for one title. The harness now labels each request with its kind (`x-bunker-request-kind`), and the gateway turns thinking off and caps titles at 40 tokens: a title takes 1.8 s.
+- Tool calls go straight to the model's tool-calling (`-codemode_agents`), not through the script runner (see D7).

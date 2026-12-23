@@ -4,8 +4,9 @@ import { ThemeProvider } from "@bunker/kit/theme/context"
 import { File } from "@bunker/session-ui/file"
 import { MetaProvider } from "@solidjs/meta"
 import { createResource, createSignal, ErrorBoundary, Match, Show, Switch } from "solid-js"
+import { HubProvider, useHub } from "@/hub/store"
 import { resolveAuth, signIn } from "@/server/auth"
-import { baseUrl, ClientProvider, useClient } from "@/server/client"
+import { baseUrl, ClientProvider } from "@/server/client"
 import { DataProvider } from "@/server/data"
 import { Shell } from "@/shell/shell"
 
@@ -58,18 +59,22 @@ function Gate() {
   )
 }
 
-/** Loads the server's default folder, then mounts the data store and the shell. */
+/** Loads what the hub knows about this Mac, then mounts the data store and the shell. */
 function Workspace() {
-  const client = useClient()
-  const [location] = createResource(() => client.api.location.get())
   return (
-    <Show when={location()} fallback={<Splash label="Loading" />} keyed>
-      {(info) => (
-        <DataProvider directory={info.directory}>
-          <Shell />
-        </DataProvider>
-      )}
-    </Show>
+    <HubProvider fallback={<Splash label="Loading" />}>
+      <Mounted />
+    </HubProvider>
+  )
+}
+
+// Sessions default to Chat's own folder, which holds no project files or instructions.
+function Mounted() {
+  const hub = useHub()
+  return (
+    <DataProvider directory={hub.status.folders.chat}>
+      <Shell />
+    </DataProvider>
   )
 }
 

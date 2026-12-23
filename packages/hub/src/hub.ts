@@ -69,7 +69,7 @@ export async function createHub(options: HubOptions = {}) {
     engines: availableEngines(home, fake),
     extra: () => holder.engines?.fakeModels() ?? [],
   })
-  const engines = createEngines({ home, db, models, emit: events.emit, router, fake })
+  const engines = createEngines({ home, db, models, emit: events.emit, router, budgetBytes: budget(target), fake })
   holder.engines = engines
 
   /** Call after anything about installed models or their settings changes. */

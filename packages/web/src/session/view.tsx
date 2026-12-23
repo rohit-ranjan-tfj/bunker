@@ -1,40 +1,103 @@
+// One conversation in a session pane: header, transcript, what it is waiting on, and the message box.
+// With no session open it is the pane's start screen.
+
 import { DataProvider as TranscriptProvider } from "@bunker/session-ui/context"
 import { SessionTurn } from "@bunker/session-ui/session-turn"
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
+import { useHub, type LocalModel } from "@/hub/store"
+import { describeError, seconds, speed, tildePath } from "@/lib/format"
 import { useClient } from "@/server/client"
 import { useData } from "@/server/data"
+import { Icon } from "@/shell/icons"
+import { paneAgent, paneInfo } from "@/shell/panes"
+import { navigate, route, type SessionPane } from "@/shell/route"
+import { Composer } from "./composer"
+import { Docks } from "./docks"
+import { createModelChoice, providerID } from "./model"
+import { ModelPicker } from "./model-picker"
 
-/** One conversation: its transcript and the box that sends to it. With no session it is the new-chat screen. */
-export function SessionView(props: { sessionID?: string; onCreated: (sessionID: string) => void }) {
+const starters: Record<SessionPane, readonly string[]> = {
+  chat: [
+    "Explain how a heat pump works, simply",
+    "Draft a polite email declining a meeting",
+    "Give me a 20-minute workout with no equipment",
+    "Compare SQLite and Postgres for a small app",
+  ],
+  work: [
+    "List what is in this folder and what each file is for",
+    "Summarise every document here in one paragraph each",
+    "Find the notes that mention deadlines",
+    "Turn the newest notes file into a tidy checklist",
+  ],
+  code: [
+    "Explain how this project is organised",
+    "Find where the app starts and trace the first request",
+    "List the TODO and FIXME comments by file",
+    "Suggest three small cleanups, do not change anything yet",
+  ],
+}
+
+const headings: Record<SessionPane, string> = {
+  chat: "What is on your mind?",
+  work: "What should get done?",
+  code: "What are we building?",
+}
+
+const thinkingLabel = { auto: "Thinking: auto", on: "Thinking: on", off: "Thinking: off" } as const
+
+export function SessionView(props: { onToggleSidebar: () => void }) {
   const client = useClient()
   const data = useData()
+  const hub = useHub()
+  const pane = () => route().pane as SessionPane
+  const sessionID = () => route().id
+  const session = createMemo(() => {
+    const id = sessionID()
+    return id ? data.session.get(id) : undefined
+  })
+  const choice = createModelChoice(hub, pane, session)
   const [error, setError] = createSignal<string>()
+  // The folder a new Work or Code session will start in.
+  const [folder, setFolder] = createSignal<string>()
   let scroller: HTMLDivElement | undefined
 
-  data.watch(() => props.sessionID)
+  data.watch(sessionID)
 
   createEffect(
-    on(
-      () => props.sessionID,
-      (sessionID) => {
-        setError(undefined)
-        if (!sessionID) return
-        void data.session.sync(sessionID).catch(() => undefined)
-        void data.session.message.sync(sessionID).catch(() => undefined)
-        void data.session.pending.sync(sessionID).catch(() => undefined)
-      },
-    ),
+    on(sessionID, (id) => {
+      setError(undefined)
+      if (!id) return
+      void data.session.sync(id).catch(() => undefined)
+      void data.session.message.sync(id).catch(() => undefined)
+      void data.session.pending.sync(id).catch(() => undefined)
+    }),
   )
 
-  const messages = createMemo(() => (props.sessionID ? (data.view.message[props.sessionID] ?? []) : []))
+  const messages = createMemo(() => {
+    const id = sessionID()
+    return id ? (data.view.message[id] ?? []) : []
+  })
   const turns = createMemo(() => messages().filter((message) => message.role === "user"))
-  const status = createMemo(() => (props.sessionID ? data.view.session_status[props.sessionID] : undefined))
+  const status = createMemo(() => {
+    const id = sessionID()
+    return id ? data.view.session_status[id] : undefined
+  })
   const busy = createMemo(() => status()?.type === "busy")
-  const pending = createMemo(() =>
-    props.sessionID
-      ? data.session.pending.list(props.sessionID).flatMap((item) => (item.type === "user" ? [item] : []))
-      : [],
-  )
+  const pending = createMemo(() => {
+    const id = sessionID()
+    return id ? data.session.pending.list(id).flatMap((item) => (item.type === "user" ? [item] : [])) : []
+  })
+  const directory = () =>
+    session()?.location.directory ?? (pane() === "chat" ? hub.status.folders.chat : (folder() ?? hub.status.folders.work))
+  const home = () => hub.status.home.replace(/\/Bunker$/, "")
+  const loading = createMemo(() => {
+    const state = hub.engines()?.loading
+    return state && state.id === choice.current()?.id ? state : undefined
+  })
+  const lastUsage = createMemo(() => {
+    const usage = hub.usage()
+    return usage && usage.sessionID === sessionID() && usage.kind === "primary" ? usage : undefined
+  })
 
   // Follow the newest output while the reader is already at the bottom.
   createEffect(() => {
@@ -43,148 +106,167 @@ export function SessionView(props: { sessionID?: string; onCreated: (sessionID: 
     const last = messages().at(-1)
     if (last) (data.view.part[last.id] ?? []).forEach((part) => ("text" in part ? part.text.length : 0))
     if (!scroller) return
-    const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160
+    const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 200
     if (nearBottom) queueMicrotask(() => scroller?.scrollTo({ top: scroller.scrollHeight }))
   })
-
-  async function send(text: string) {
-    setError(undefined)
-    const sessionID = props.sessionID ?? (await create())
-    if (!sessionID) return false
-    return data.session
-      .prompt({ sessionID, text })
-      .then(() => true)
-      .catch((cause: unknown) => {
-        setError(describe(cause))
-        return false
-      })
-  }
+  createEffect(on(sessionID, () => queueMicrotask(() => scroller?.scrollTo({ top: scroller.scrollHeight }))))
 
   async function create() {
-    const created = data.session.create({})
+    const model = choice.current()
+    const created = data.session.create({
+      agent: paneAgent[pane()],
+      location: { directory: directory() },
+      ...(model ? { model: { providerID, id: model.id } } : {}),
+    })
+    navigate({ pane: pane(), id: created.id }, { replace: true })
     return created.request
-      .then((info) => {
-        props.onCreated(info.id)
-        return info.id
-      })
+      .then((info) => info.id)
       .catch((cause: unknown) => {
-        setError(describe(cause))
+        navigate({ pane: pane() }, { replace: true })
+        setError(describeError(cause))
         return undefined
       })
   }
 
-  function stop() {
-    if (!props.sessionID) return
-    void client.api.session.interrupt({ sessionID: props.sessionID }).catch(() => undefined)
+  async function send(text: string) {
+    setError(undefined)
+    const id = sessionID() ?? (await create())
+    if (!id) return false
+    return data.session
+      .prompt({ sessionID: id, text })
+      .then(() => true)
+      .catch((cause: unknown) => {
+        setError(describeError(cause))
+        return false
+      })
   }
+
+  function stop() {
+    const id = sessionID()
+    if (id) void client.api.session.interrupt({ sessionID: id }).catch(() => undefined)
+  }
+
+  function pick(model: LocalModel) {
+    choice.remember(model.id)
+    const id = sessionID()
+    if (!id) return
+    void client.api.session
+      .switchModel({ sessionID: id, model: { providerID, id: model.id } })
+      .then(() => data.session.sync(id))
+      .catch((cause: unknown) => setError(describeError(cause)))
+  }
+
+  function cycleThinking() {
+    const model = choice.current()
+    if (!model) return
+    const order = ["auto", "on", "off"] as const
+    const next = order[(order.indexOf(model.settings.thinking ?? "auto") + 1) % order.length]
+    void hub.updateModel(model.id, { thinking: next }).catch((cause: unknown) => setError(describeError(cause)))
+  }
+
+  const tools = () => (
+    <>
+      <ModelPicker current={choice.current()} onPick={pick} />
+      <Show when={choice.current()?.reasoning}>
+        <button type="button" class="bk-chip" data-quiet="" onClick={cycleThinking} title="Whether the model reasons before answering">
+          <Icon name="brain" size={14} />
+          {thinkingLabel[choice.current()?.settings.thinking ?? "auto"]}
+        </button>
+      </Show>
+      <Show when={pane() !== "chat"}>
+        <span class="bk-chip" data-static="" title={directory()}>
+          <Icon name="folder" size={14} />
+          <span class="bk-truncate">{tildePath(directory(), home())}</span>
+        </span>
+      </Show>
+    </>
+  )
 
   return (
     <>
+      <header class="bk-header">
+        <button type="button" class="bk-icon-button" aria-label="Toggle sidebar" onClick={props.onToggleSidebar}>
+          <Icon name="sidebar" />
+        </button>
+        <h1 class="bk-header-title bk-truncate">
+          {sessionID() ? session()?.title?.trim() || "Untitled" : paneInfo(pane()).label}
+        </h1>
+        <span class="bk-grow" />
+        <Show when={loading()}>
+          <span class="bk-header-note" role="status">
+            <span class="bk-spinner" aria-hidden="true" /> Loading {choice.current()?.name}
+          </span>
+        </Show>
+        <Show when={!loading() && lastUsage()} keyed>
+          {(usage) => (
+            <span class="bk-header-note" title="Speed of the last reply">
+              <Icon name="bolt" size={14} />
+              {speed(usage.tokensPerSecond) ?? "—"}
+              <Show when={usage.firstTokenMs !== undefined}> · first word {seconds(usage.firstTokenMs ?? 0)}</Show>
+            </span>
+          )}
+        </Show>
+      </header>
+
       <Show
-        when={props.sessionID}
+        when={sessionID()}
         fallback={
-          <div class="bk-empty">
-            <h2>What are we working on?</h2>
-            <p>Everything here runs on this Mac. Nothing you type leaves it.</p>
+          <div class="bk-start">
+            <div class="bk-start-inner">
+              <h2>{headings[pane()]}</h2>
+              <p>{paneInfo(pane()).summary} Everything runs on this Mac.</p>
+              <div class="bk-starters">
+                <For each={starters[pane()]}>
+                  {(text) => (
+                    <button type="button" class="bk-starter" onClick={() => void send(text)}>
+                      {text}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </div>
           </div>
         }
         keyed
       >
-        {(sessionID) => (
+        {(id) => (
           <div class="bk-transcript" ref={scroller}>
             <div class="bk-transcript-inner">
-              <TranscriptProvider data={data.view} directory={data.directory} sessionID={sessionID}>
+              <TranscriptProvider data={data.view} directory={directory()} sessionID={id}>
                 <For each={turns()}>
                   {(message) => (
-                    <SessionTurn
-                      sessionID={sessionID}
-                      messageID={message.id}
-                      status={status()}
-                      showReasoningSummaries
-                    />
+                    <SessionTurn sessionID={id} messageID={message.id} status={status()} showReasoningSummaries />
                   )}
                 </For>
               </TranscriptProvider>
-              <For each={pending()}>
-                {(item) => <div class="bk-pending">{item.payload.text}</div>}
-              </For>
+              <For each={pending()}>{(item) => <div class="bk-pending">{item.payload.text}</div>}</For>
             </div>
           </div>
         )}
       </Show>
-      <Show when={error()}>
-        <div class="bk-error" role="alert">
-          {error()}
-        </div>
-      </Show>
-      <Composer busy={busy()} onSend={send} onStop={stop} />
+
+      <div class="bk-bottom">
+        <Show when={error()}>
+          <div class="bk-error" role="alert">
+            <span>{error()}</span>
+            <button type="button" class="bk-icon-button" aria-label="Dismiss" onClick={() => setError(undefined)}>
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        </Show>
+        <Show when={sessionID()} keyed>
+          {(id) => <Docks sessionID={id} />}
+        </Show>
+        <Composer
+          busy={busy()}
+          autofocus
+          placeholder={sessionID() ? "Reply" : `Message Bunker`}
+          disabled={hub.chatModels().length === 0 ? "Install a model in Models to start" : undefined}
+          tools={tools()}
+          onSend={send}
+          onStop={stop}
+        />
+      </div>
     </>
   )
-}
-
-function Composer(props: { busy: boolean; onSend: (text: string) => Promise<boolean>; onStop: () => void }) {
-  const [text, setText] = createSignal("")
-  let input: HTMLTextAreaElement | undefined
-
-  function resize() {
-    if (!input) return
-    input.style.height = "auto"
-    input.style.height = `${Math.min(input.scrollHeight, 240)}px`
-  }
-
-  async function submit() {
-    const value = text().trim()
-    if (!value) return
-    setText("")
-    queueMicrotask(resize)
-    const sent = await props.onSend(value)
-    if (!sent) setText(value)
-  }
-
-  return (
-    <form
-      class="bk-composer"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void submit()
-      }}
-    >
-      <div class="bk-composer-box">
-        <textarea
-          ref={input}
-          rows={1}
-          placeholder="Message Bunker"
-          aria-label="Message"
-          value={text()}
-          onInput={(event) => {
-            setText(event.currentTarget.value)
-            resize()
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey || event.isComposing) return
-            event.preventDefault()
-            void submit()
-          }}
-        />
-        <Show
-          when={props.busy && !text().trim()}
-          fallback={
-            <button type="submit" class="bk-button" disabled={!text().trim()}>
-              Send
-            </button>
-          }
-        >
-          <button type="button" class="bk-button" data-variant="quiet" onClick={props.onStop}>
-            Stop
-          </button>
-        </Show>
-      </div>
-    </form>
-  )
-}
-
-function describe(cause: unknown) {
-  if (cause instanceof Error) return cause.message
-  if (cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string") return cause.message
-  return "The request failed."
 }

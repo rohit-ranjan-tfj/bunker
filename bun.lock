@@ -895,6 +895,7 @@
         "solid-js": "catalog:",
       },
       "devDependencies": {
+        "@bunker/hub": "workspace:*",
         "@tailwindcss/vite": "catalog:",
         "@tsconfig/node22": "catalog:",
         "@types/bun": "catalog:",

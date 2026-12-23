@@ -33,7 +33,11 @@ const usage: Usage[] = []
 const supervisor = createSupervisor({
   drivers: [
     createLlamaCpp({ logPath: path.join(home, "logs", "llamacpp.log") }),
-    createOmlx({ home, logPath: path.join(home, "logs", "omlx.log") }),
+    createOmlx({
+      home,
+      logPath: path.join(home, "logs", "omlx.log"),
+      memoryCeilingBytes: Number(flag("ceiling-gb", "12.7")) * 1024 ** 3,
+    }),
   ],
   resolve: (id) => (id === model.id ? model : undefined),
   shape: () => shape,

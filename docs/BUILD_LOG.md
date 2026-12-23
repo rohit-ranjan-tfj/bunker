@@ -22,10 +22,16 @@ Done
 - Fake engine and its 9 tests (D8); governor fit estimates and their 16 tests.
 - `mlx-community/Qwen3.5-4B-MLX-4bit` downloaded (3.06 GB).
 
-In progress
-- omlx 0.8.9 install from source (D5).
-- Downloads: `unsloth/Qwen3.5-4B-GGUF` Q4_K_M (2.74 GB), then `mlx-community/Qwen3.5-9B-MLX-4bit` (5.98 GB). The link gives about 4 MB/s.
-- Speed measurements of omlx and llama.cpp (need the two items above).
+- omlx 0.8.9 installed from source into `~/Bunker/tools/omlx` (1.4 GB); `unsloth/Qwen3.5-4B-GGUF` Q4_K_M (2.74 GB) and `mlx-community/Qwen3.5-9B-MLX-4bit` (5.98 GB) downloaded.
+- Engine layer built and measured (D9, D10): supervisor, gateway, omlx and llama.cpp drivers, model inspector; 33 tests.
+- Hub mounted at `/api/bunker`: status, live system readings, installed models with fit estimates and per-model settings, engine load and unload.
+- Chat on a real model from the browser: first token 1.8 s, 38 tok/s, title in 1.8 s (D11).
+
+## Milestone 1: shell, library, Chat, Work, Code, history (started 2026-12-23 22:10)
+
+Done
+- New shell: pane rail, per-pane history (search, pin, rename, export, delete), memory meter, start screens, composer with model picker and thinking switch, permission and question docks, Models pane with tuning (context, parallel requests, cache precision, thinking) and a live memory estimate.
 
 Open
 - Commits use a local placeholder identity (`Bunker build <bunker@localhost>`) because this Mac has no git identity set. Change it with `git config user.name` and `git config user.email` in `bunker/` if you want your own on later commits.
+- Measurements so far were taken with other apps holding about 9 GB of the 16 GB. The final pass should repeat them with those apps closed.

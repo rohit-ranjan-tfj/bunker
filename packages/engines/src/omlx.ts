@@ -18,6 +18,11 @@ export type OmlxOptions = {
   readonly maxConcurrent?: number
   /** Disk the engine may use for its prompt cache. */
   readonly promptCacheSize?: string
+  /**
+   * The most memory omlx may use. Without it omlx sets its own ceiling from what other apps leave free at
+   * that moment, and refuses models Bunker's governor has already planned for.
+   */
+  readonly memoryCeilingBytes?: number
 }
 
 type AdminModel = { readonly id: string; readonly model_path?: string; readonly loaded?: boolean }
@@ -79,6 +84,9 @@ export function createOmlx(options: OmlxOptions): Driver {
         String(options.maxConcurrent ?? 8),
         "--paged-ssd-cache-max-size",
         options.promptCacheSize ?? "4GB",
+        ...(options.memoryCeilingBytes
+          ? ["--memory-guard-gb", (options.memoryCeilingBytes / 1024 ** 3).toFixed(1)]
+          : []),
       ],
       logPath: options.logPath,
       // Keep omlx to the models folder it is given and off the network.

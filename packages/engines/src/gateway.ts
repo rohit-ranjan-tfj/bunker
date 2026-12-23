@@ -157,7 +157,8 @@ export function startGateway(options: GatewayOptions) {
     const started = performance.now()
     const lease = await options.supervisor.acquire(model).catch((cause: unknown) => cause)
     if (lease instanceof EngineError)
-      return fail(lease.code === "unknown_model" ? 404 : 503, lease.message, `engine_${lease.code}`)
+      // A model that cannot load will not load on a retry either. A 4xx makes the caller stop and show the reason.
+      return fail(lease.code === "unknown_model" ? 404 : 400, lease.message, `engine_${lease.code}`)
     if (lease instanceof Error || !lease || typeof lease !== "object" || !("endpoint" in lease))
       return fail(503, lease instanceof Error ? lease.message : "The engine is not available.", "engine_unavailable")
     const leased = lease as Awaited<ReturnType<Supervisor["acquire"]>>

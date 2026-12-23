@@ -27,6 +27,8 @@ export type EnginesOptions = {
   readonly models: Models
   readonly emit: (event: HubEvent) => void
   readonly router: ReturnType<typeof createRouter>
+  /** Memory a model may use on this machine, from the governor. */
+  readonly budgetBytes: number
   /** Add the scripted fake engine and its models. For tests and for trying the app without weights. */
   readonly fake?: boolean
 }
@@ -47,7 +49,11 @@ export function createEngines(options: EnginesOptions) {
 
   const supervisor = createSupervisor({
     drivers: [
-      createOmlx({ home: options.home.root, logPath: path.join(options.home.logs, "omlx.log") }),
+      createOmlx({
+        home: options.home.root,
+        logPath: path.join(options.home.logs, "omlx.log"),
+        memoryCeilingBytes: options.budgetBytes,
+      }),
       createLlamaCpp({ logPath: path.join(options.home.logs, "llamacpp.log") }),
       ...(fake ? [fake.driver] : []),
     ],
