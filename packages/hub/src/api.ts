@@ -476,6 +476,7 @@ export type HubEvent =
   /** A newer picture of a tab's live view is ready. */
   | { readonly type: "browser.frame"; readonly session: string; readonly at: number }
   | { readonly type: "automations.updated" }
+  | { readonly type: "arena.updated"; readonly id: string }
   | { readonly type: "inbox.updated"; readonly unread: number; readonly arrived?: InboxItem }
   | { readonly type: "engines.updated"; readonly state: SupervisorState }
   | { readonly type: "engines.usage"; readonly usage: Usage }
@@ -503,4 +504,56 @@ export type PreviewTicket = {
   readonly path: string
   /** Whether it may in fact reach the internet. */
   readonly net: boolean
+}
+
+/** One model's answer in a comparison. */
+export type ArenaAnswer = {
+  readonly model: string
+  readonly name: string
+  readonly status: "waiting" | "loading" | "writing" | "done" | "failed" | "stopped"
+  readonly text: string
+  readonly thinking?: string
+  readonly error?: string
+  /** From asking to the first word, which includes loading the model. */
+  readonly firstMs?: number
+  readonly seconds?: number
+  readonly tokens?: number
+  readonly tokensPerSecond?: number
+}
+
+/** One question put to several models, one after another. */
+export type ArenaRun = {
+  readonly id: string
+  readonly at: number
+  readonly prompt: string
+  readonly thinking: boolean
+  readonly maxTokens: number
+  readonly status: "running" | "done" | "stopped"
+  readonly answers: readonly ArenaAnswer[]
+  /** The model whose answer the reader liked best. */
+  readonly picked?: string
+}
+
+export type ArenaSummary = Pick<ArenaRun, "id" | "at" | "prompt" | "status" | "picked"> & {
+  readonly models: readonly string[]
+}
+
+export type ArenaInfo = {
+  readonly runs: readonly ArenaSummary[]
+  /** The run in progress, if any. */
+  readonly running?: string
+  /** How often each model's answer was picked, over the comparisons it took part in. */
+  readonly tally: readonly {
+    readonly model: string
+    readonly name: string
+    readonly picked: number
+    readonly shown: number
+  }[]
+}
+
+export type ArenaInput = {
+  readonly prompt: string
+  readonly models: readonly string[]
+  readonly thinking?: boolean
+  readonly maxTokens?: number
 }

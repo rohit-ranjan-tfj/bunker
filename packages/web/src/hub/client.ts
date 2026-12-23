@@ -35,6 +35,10 @@ import type {
   SwarmField,
   SwarmRun,
   SwarmRunSummary,
+  ArenaAnswer,
+  ArenaInfo,
+  ArenaInput,
+  ArenaRun,
   Automation,
   AutomationAction,
   AutomationPreview,
@@ -48,6 +52,10 @@ import type {
 } from "@bunker/hub/api"
 
 export type {
+  ArenaAnswer,
+  ArenaInfo,
+  ArenaInput,
+  ArenaRun,
   Benchmark,
   BenchmarksInfo,
   CatalogEntry,
@@ -283,6 +291,14 @@ export function createHubClient(fetcher: Fetcher) {
       read: (input: { id?: string; all?: boolean; read?: boolean }) => call<InboxInfo>("POST", "/inbox/read", input),
       /** Removes one item, or with `read: true` everything that has been read. */
       remove: (input: { id?: string; read?: boolean }) => call<InboxInfo>("DELETE", "/inbox", input),
+    },
+    arena: {
+      info: () => call<ArenaInfo>("GET", "/arena"),
+      run: (id: string) => call<ArenaRun>("GET", `/arena/run?${new URLSearchParams({ id })}`),
+      start: (input: ArenaInput) => call<ArenaRun>("POST", "/arena", input),
+      stop: () => call<ArenaInfo>("POST", "/arena/stop"),
+      pick: (id: string, model?: string) => call<ArenaRun>("POST", "/arena/pick", { id, model }),
+      remove: (id: string) => call<ArenaInfo>("DELETE", "/arena", { id }),
     },
     notifications: {
       get: () => call<NotificationSettings>("GET", "/settings/notifications"),

@@ -14,6 +14,7 @@ import { paneInfo, panes } from "./panes"
 import { isSessionPane, navigate, route, type PaneID } from "./route"
 import { Sidebar } from "./sidebar"
 import { BrowserPane, BrowserQuestions } from "@/browser/browser"
+import { ArenaPane } from "@/arena/arena"
 import { AutomationsPane } from "@/automations/automations"
 import { InboxPane, InboxToast } from "@/inbox/inbox"
 import { SwarmsPane } from "@/swarms/swarms"
@@ -132,6 +133,9 @@ export function Shell() {
           </Match>
           <Match when={route().pane === "swarms"}>
             <SwarmsPane onToggleSidebar={toggleSidebar} />
+          </Match>
+          <Match when={route().pane === "arena"}>
+            <ArenaPane onToggleSidebar={toggleSidebar} open={route().id} />
           </Match>
           <Match when={route().pane === "automations"}>
             <AutomationsPane onToggleSidebar={toggleSidebar} />

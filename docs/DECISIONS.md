@@ -226,3 +226,9 @@ A generated page has to run its scripts without being trusted. It cannot be draw
 Measured: the 9B wrote a tip calculator and a tea flowchart in one reply (27 tokens a second); both opened, and the calculator's buttons worked inside the frame. The 4B Work agent wrote `badge.svg` and `notes.md`; both opened from disk.
 
 Not built: a page that links to other local files (its own `style.css`) shows without them.
+
+### D27. Arena
+
+One question to two, three or four installed models, answers side by side (`packages/hub/src/arena.ts`, the Arena pane). Only one model fits in memory, so they take turns: the one already loaded answers first, the others are loaded as their turn comes. Each answer streams in and shows its speed, the time to its first word (which includes loading) and its length. "Best answer" marks the one you preferred; the marks add up to a tally per model, which is this Mac's own ranking for the questions you actually ask. One comparison at a time; the newest 60 are kept.
+
+Measured: a two-line poem with a reason, thinking off. Qwen3.5 9B (already loaded) 28 tokens a second, first word after 0.2 s. Qwen3.5 4B 47 tokens a second, first word after 3.7 s, most of which is the swap.

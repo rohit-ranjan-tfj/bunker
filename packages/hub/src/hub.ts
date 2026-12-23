@@ -17,7 +17,8 @@ import { createLibrary } from "./library"
 import { createPreviews } from "./preview"
 import { createPrivacy } from "./privacy"
 import { createBrowserRoutes } from "./browser"
-import { createComplete } from "./complete"
+import { createArena } from "./arena"
+import { createComplete, createStream } from "./complete"
 import { createInbox } from "./inbox"
 import { createNotifier } from "./notify"
 import { createSessions, type SessionsServer } from "./sessions"
@@ -230,6 +231,15 @@ export async function createHub(options: HubOptions = {}) {
   })
   tools.add(pictures.tool)
   createPreviews({ router, prefix, offline: privacy.offline })
+  const arena = createArena({
+    db,
+    router,
+    emit: events.emit,
+    stream: createStream({ gateway: engines.gateway }),
+    models: async () =>
+      (await models.list()).filter((model) => model.role === "chat" && model.engine !== "none" && !model.purpose),
+    loaded: () => engines.supervisor.state().loaded?.id,
+  })
   const notifier = createNotifier({ db, router, send: options.notify })
   const inbox = createInbox({ db, router, emit: events.emit, notify: notifier.send })
   const automations = createAutomations({
@@ -324,6 +334,7 @@ export async function createHub(options: HubOptions = {}) {
     async close() {
       clearInterval(sampler)
       automations.close()
+      arena.close()
       await tools.close()
       await browser.close()
       await pictures.close()

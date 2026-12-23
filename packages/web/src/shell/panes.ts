@@ -25,6 +25,13 @@ export const panes: readonly PaneInfo[] = [
   { id: "code", label: "Code", icon: "code", summary: "Build and change software in a project folder.", group: "talk" },
   { id: "images", label: "Images", icon: "images", summary: "Generate and edit pictures.", group: "make" },
   { id: "swarms", label: "Swarms", icon: "swarms", summary: "Many small agents on one job.", group: "make" },
+  {
+    id: "arena",
+    label: "Arena",
+    icon: "columns",
+    summary: "One question, several models, side by side.",
+    group: "make",
+  },
   { id: "browser", label: "Browser", icon: "browser", summary: "An agent that uses the web for you.", group: "make" },
   {
     id: "automations",

@@ -9,6 +9,7 @@ export const paneIDs = [
   "code",
   "images",
   "swarms",
+  "arena",
   "browser",
   "automations",
   "inbox",
