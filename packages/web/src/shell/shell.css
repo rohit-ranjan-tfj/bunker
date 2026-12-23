@@ -1325,6 +1325,29 @@
     text-align: center;
   }
 
+  .bk-row-confirm {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px 0 10px;
+    border-radius: inherit;
+    background: var(--v2-background-bg-layer-02);
+    font-size: 12px;
+  }
+
+  .bk-row-confirm .bk-truncate {
+    flex: 1;
+  }
+
+  .bk-row-confirm .bk-button {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
   .bk-row-excerpt {
     display: -webkit-box;
     overflow: hidden;

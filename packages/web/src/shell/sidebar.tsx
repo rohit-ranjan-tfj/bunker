@@ -41,6 +41,8 @@ function History(props: { pane: SessionPane }) {
   const client = useClient()
   const [query, setQuery] = createSignal("")
   const [renaming, setRenaming] = createSignal<string>()
+  // Deleting a conversation cannot be undone, so the row asks first.
+  const [doomed, setDoomed] = createSignal<string>()
   const [problem, setProblem] = createSignal<string>()
 
   const sessions = createMemo(() =>
@@ -199,6 +201,27 @@ function History(props: { pane: SessionPane }) {
                         }}
                       />
                     </Show>
+                    <Show when={doomed() === session.id}>
+                      <div class="bk-row-confirm" role="alertdialog" aria-label="Delete this conversation?">
+                        <span class="bk-truncate">Delete for good?</span>
+                        <button type="button" class="bk-button" data-variant="quiet" onClick={() => setDoomed(undefined)}>
+                          Keep
+                        </button>
+                        <button
+                          type="button"
+                          class="bk-button"
+                          data-variant="danger"
+                          ref={(element) => queueMicrotask(() => element.focus())}
+                          onClick={() => {
+                            setDoomed(undefined)
+                            remove(session)
+                          }}
+                          onKeyDown={(event) => event.key === "Escape" && setDoomed(undefined)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </Show>
                     <span class="bk-row-spinner" aria-hidden="true" />
                     <MenuV2 gutter={4} placement="bottom-start">
                       <MenuV2.Trigger class="bk-row-menu" aria-label={`Actions for ${session.title ?? "Untitled"}`}>
@@ -210,7 +233,7 @@ function History(props: { pane: SessionPane }) {
                           <MenuV2.Item onSelect={() => togglePin(session)}>{pinned(session) ? "Unpin" : "Pin"}</MenuV2.Item>
                           <MenuV2.Item onSelect={() => guard(exportSession(client, session))}>Export as Markdown</MenuV2.Item>
                           <MenuV2.Separator />
-                          <MenuV2.Item onSelect={() => remove(session)}>Delete</MenuV2.Item>
+                          <MenuV2.Item onSelect={() => setDoomed(session.id)}>Delete</MenuV2.Item>
                         </MenuV2.Content>
                       </MenuV2.Portal>
                     </MenuV2>
