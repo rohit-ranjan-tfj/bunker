@@ -22,21 +22,21 @@ Bunker does not start at login. Add `bin/bunker start` to your login items if yo
 
 ## Panes
 
-| Pane | What it is for |
-| --- | --- |
-| Chat | Conversation. No access to your files. Can search the web and make pictures if you allow it. |
-| Work | An agent in a folder you choose: reads and writes documents, analyses spreadsheets, uses the browser. |
-| Code | The same for source code: edits with diffs, a terminal, approvals, checkpoints you can go back to. |
-| Images | Make and edit pictures (FLUX), with a gallery. |
-| Swarms | Several small agents on one job: vote, map and combine, draft and critique, research. |
-| Arena | One question to several models, side by side. |
-| Browser | An agent drives its own Chromium. You watch, and can take over. |
-| Knowledge | Folders and old ChatGPT or Claude conversations made searchable; memories; the offline reference library. |
-| Automations | Reminders and scheduled tasks. "Send later" in any new conversation queues work for the night. |
-| Inbox | Results of scheduled work, and reminders that fired. |
-| Maintain | An agent that looks after Bunker itself: finds and installs models, makes small changes to this code. |
-| Models | Search, download with every quantisation and its real size, delete, speed settings, benchmarks, "Your voice". |
-| Settings | Appearance, privacy, other devices, sign-in, backup, notifications, voice, usage. |
+| Pane        | What it is for                                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat        | Conversation. No access to your files. Can search the web and make pictures if you allow it.                                                             |
+| Work        | An agent in a folder you choose: reads and writes documents, analyses spreadsheets, uses the browser.                                                    |
+| Code        | The same for source code: edits with diffs, a terminal, approvals, checkpoints you can go back to.                                                       |
+| Images      | Make and edit pictures (FLUX), with a gallery.                                                                                                           |
+| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, explore then implement. A run cut off by a restart can be resumed. |
+| Arena       | One question to several models, side by side.                                                                                                            |
+| Browser     | An agent drives its own Chromium. You watch, and can take over.                                                                                          |
+| Knowledge   | Folders and old ChatGPT or Claude conversations made searchable; memories; the offline reference library.                                                |
+| Automations | Reminders and scheduled tasks. "Send later" in any new conversation queues work for the night.                                                           |
+| Inbox       | Results of scheduled work, and reminders that fired.                                                                                                     |
+| Maintain    | An agent that looks after Bunker itself: finds and installs models, makes small changes to this code.                                                    |
+| Models      | Search, download with every quantisation and its real size, delete, speed settings, benchmarks, "Your voice".                                            |
+| Settings    | Appearance, privacy, other devices, sign-in, backup, notifications, voice, usage.                                                                        |
 
 ## Models and memory
 
@@ -47,6 +47,15 @@ This Mac has 16 GB. About 12 GB of that can hold a model, and one large model is
 - **Overnight**: far larger than memory. For "Send later" only.
 
 Two engines run the models, as separate programs Bunker starts and stops: omlx for MLX models, llama.cpp for GGUF. Pictures use mflux. All three live in `~/Bunker/tools`.
+
+Things worth knowing in the Models pane:
+
+- **Tune** on an installed model sets its context size, how many requests it serves at once, and how long it stays in memory when idle. The presets (Quick, Balanced, Team) are starting points; **Speed test** measures this Mac and keeps the numbers.
+- **A model folder you copy in by hand** under `~/Bunker/models` is found the next time the pane opens.
+- **Your voice** trains a copy of a small MLX model on a folder of your own writing, in about eight minutes for a 4B model. It learns manner, not facts.
+- **Conversation cache** (Settings, This Mac): the MLX engine keeps up to 4 GB on disk so long conversations restart quickly. "Clear" empties it.
+
+Pictures take about 50 seconds at 768 pixels and a minute and a half at 1024; an edit takes two to four minutes. The chat model leaves memory while a picture is made and loads again with your next message.
 
 ## Where everything is
 
@@ -101,5 +110,6 @@ bin/bunker start
 
 - Small models make mistakes. A 4B model answers quickly and is good for chat, summaries and simple tool use. Coding agents on models this size fail often; the 9B does better and is slower.
 - Browser agents are slow and sometimes click the wrong thing. They ask before submitting a form or downloading.
-- A swarm of small agents is a way to get breadth, not depth.
+- A swarm of small agents is a way to get breadth, not depth. Measured here: four voters in 18 seconds, five files read and combined in 12.
+- Speeds on this Mac: Qwen3.5 4B about 47 tokens a second (79 with two requests at once), Qwen3.5 9B about 27 (45 with two). A model larger than memory runs from the SSD: Gemma 4 26B wrote 4 to 7 tokens a second in Chat, and its first answer began after about a minute.
 - The Mac has no fan. Long jobs slow down as it warms.

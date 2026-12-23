@@ -203,3 +203,49 @@ Gemma 4 26B-A4B (13.6 GB, larger than the 12.7 GB a model may use) was downloade
 Checks: governor 35 tests, engines 55, hub 174, web 28; type-checks clean.
 
 One of the five measurements pushed swap from 5.0 to 7.3 GB before the guard stopped it, and the first pushed it from 3.8 to 6.7 GB. Both were the modes now ruled out. The apps that were swapped out will be slower for a moment when next used.
+
+## What real runs turned up: voice, Models, swarms, history (03:55 to 04:35, 24 Dec)
+
+Each feature built in the last stretch was used for real, through the app, and what went wrong was fixed.
+
+- **Your voice, start to finish in the Models pane.** 120 made-up diary entries, Qwen3.5 4B: 7 min 47 s, a 2.2 GB model, listed in Models and in the model menu, writing in the diary's manner and still answering "Paris" and "144" plainly (D42). Fixed on the way: the finished report stayed after its model was deleted; the folder was shown in full instead of from `~`; the model menu stayed open over the message box after a choice.
+- **Models pane.** A model's Tune panel closed itself whenever the list refreshed; the speed test reported the whole Mac's swap as if the test had caused it; the idle-time menu offered different choices from Settings. All fixed. A model folder copied in by hand is now found when the pane opens (`POST /models/rescan`), without a restart.
+- **Speed test, Qwen3.5 9B, from the pane:** 27 tokens a second alone, 45 with two at once, first word in 0.18 s, a 3,500-token prompt read at 647 tokens a second, no swap growth. The 4B: 47 alone, 79 with two.
+- **Swarms.** A run cut off by a restart was stored as failed with a raw connection error; it is now put down and resumed (D44). Critics failed on replies that were nearly right; the reader now mends those (D43): 2 usable replies of 3 before, 6 of 6 after.
+- **Offline lock,** on the second Bunker: search and download refused with a plain message, the browser pane says it is off and why, agents lose their web tools and get them back when the lock comes off, agent commands lose the network.
+- **Knowledge,** through the pane: a folder added with the picker, a question answered from the right passage in 0.6 s, a ChatGPT export imported from a file.
+- **History search** showed raw Markdown and often not the matched word. Excerpts are now plain text starting just before the match.
+- **Changes panel:** it kept showing the previous conversation's changes after a switch, and on a narrow window it covered the new conversation. Fixed.
+
+Checks: hub 175 tests, swarm 129, engines 55, governor 35, knowledge 33, library 68, images 45, web 31; type-checks clean.
+
+## Final pass on the real Bunker, from a cold start (04:35 to 05:25, 24 Dec)
+
+The plan's verification list, run through the app on the final code with Qwen3.5 9B unless noted.
+
+| Check                                            | Result                                                                                                                                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat                                             | A train-times question answered correctly with a table; 26 tokens a second. Found again by a word in history search.                                                                                      |
+| Code agent on a sample repository                | Ran the tests (asked first), read the file, proposed the one-line fix as a diff (asked first), re-ran the tests: all pass, 1 min 23 s. "Undo changes" put the bug back on disk; "Restore" fixed it again. |
+| Work with the web                                | One search, one reminder set, the answer with its sources. The reminder fired on time and reached the Inbox.                                                                                              |
+| Picture                                          | 768 pixels, 16 steps, 42 s. The chat model was moved out of memory first.                                                                                                                                 |
+| Picture edit                                     | "Make it night with a full moon and stars, keep the boat": the same boat at night, 105 s.                                                                                                                 |
+| Vote, four voters                                | 18 s, 4 of 4 for the same option, each with its reason.                                                                                                                                                   |
+| Map and combine, five files of the sample folder | 12 s; both deadlines in date order and the total budget, all correct against the files.                                                                                                                   |
+| Browser task                                     | "Open example.org and tell me the main heading": asked before each site, opened it, answered. MolmoWeb 2 at 41 tokens a second.                                                                           |
+| Dictation and read-aloud                         | A 10.6 s recording transcribed in 2.4 s; a spoken sample made.                                                                                                                                            |
+| Arena                                            | 4B and 9B on one question, in turn: 47 and 27 tokens a second, 16 s in all.                                                                                                                               |
+| Data analysis                                    | A table read and a chart drawn from the sample spreadsheet in 1.2 s, confined to its folder.                                                                                                              |
+| Maintain                                         | "Find the Gemma 4 that fits this Mac" answered from the model library with two names, sizes and memory needs, 1 min 4 s; nothing downloaded.                                                              |
+| Preview                                          | A tip calculator written in Chat appeared in the preview while it was being written, and worked when finished.                                                                                            |
+| Phone width, dark and light                      | Every pane usable at 375 pixels.                                                                                                                                                                          |
+| Console                                          | No errors from the app on any of the 13 panes.                                                                                                                                                            |
+
+Found and fixed during the pass:
+
+- **The image worker held far more memory than it needs.** 12.3 GB at its peak during an edit, with 2 to 5 GB of other apps pushed to swap. A 1 GB limit on what MLX keeps brings that to 7.4 GB at about the same speed, and a full-size picture no longer touches swap (D24). This was the plan's "swap stays near zero" aim, missed until now.
+- **Asked for a web page, the 9B model called the picture tool first.** The tool and the Chat instructions now say what counts as a picture; the same kind of request then went straight to the page.
+- **Bunker's tools were shown by their internal names** ("Called `bunker_remind`"). They now read "Reminder", "Picture", "Memory" and so on.
+- At phone width the picture sizes ran off the form; a folder path was shown in full instead of from `~`.
+
+Not checked in this pass, and why: a backup of the real data (it was round-tripped on the second Bunker, and making one here would leave a "last backup" pointing at a deleted test file); the offline lock on the real Bunker (checked on the second, same code); the Mac's own notification banner for a reminder (the Inbox entry and the unread count were seen; the banner was not looked at); a real phone; a real Kiwix file; the memory-pressure notice in a real squeeze. The last three are covered by tests only.

@@ -500,3 +500,24 @@ Found while measuring D39; both made Gemma models look worse than they are.
 - The copy is text only: a model that could read pictures loses that in the copy.
 - Only MLX models can be taught, and the copy is as large as the model (2 to 6 GB).
 - A copy cannot be taught further; a new one is made from the original.
+
+## D43: A swarm agent's reply is mended when it is nearly right, and refused only when it is not
+
+Swarm agents answer in JSON that the next stage reads. The plan called this "forced JSON", and with the GGUF engine it is: the grammar is applied while the model writes. The MLX engine, which runs the models used most, takes the schema and does not apply it. Asked for `{"issues": [...]}`, Qwen3.5 4B returned a bare list in 2 replies of 3, and with a long draft its reply was sometimes cut off at the length limit. Each of those failed the agent with "the reply must be an object", and one failed critic failed the run.
+
+Two repairs were added to the reader (`packages/swarm/src/json.ts`), both narrow:
+
+- **A bare list where an object of lists was asked for** becomes that object: the list is taken as the first list the schema requires, and the other required lists are empty. It applies only when every required part of the schema is a list.
+- **A reply cut off mid-way** is closed at the last complete item: everything after the last comma is dropped and the open brackets are closed. The outermost reading is tried first, so a cut-off object is not mistaken for the list inside it.
+
+Anything else still fails with the reason, and the agent's retry still runs first. The same critic question, six times after the change: six usable replies.
+
+Not done: constraining the MLX engine's output while it writes (version 0.8.9 accepts the schema and does not apply it), or moving swarms to the GGUF engine, which would mean a second copy of each model.
+
+## D44: Stopping Bunker puts a running swarm down; it does not fail it
+
+A swarm that was running when Bunker was stopped or restarted was stored as failed, with the engine's raw connection error as its reason. The plan promised resumable runs, and the work already done by finished agents was there to reuse.
+
+Now the hub tells the swarm runner it is leaving before it closes the engines. Agents that had not finished go back to waiting, the run keeps the status "running", and no error is recorded. A run in that state that nothing is working on is what the app shows as "Interrupted", with a Resume button; resuming runs only the agents that had not finished. A crash (no chance to say goodbye) leaves the same state, since the stored status was already "running".
+
+Checked on a second Bunker with the real 4B model: a draft-critique-revise run was started, Bunker was restarted nine seconds in, the run showed "Interrupted", and Resume finished it.
