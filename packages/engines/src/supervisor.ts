@@ -82,6 +82,8 @@ export function createSupervisor(options: SupervisorOptions) {
     queue: Promise<unknown>
     drained: (() => void)[]
     idle?: ReturnType<typeof setTimeout>
+    /** Tells the holder of the claim that a model request is waiting for the memory. */
+    wanted?: () => void
     closed: boolean
   } = { pending: 0, queue: Promise.resolve(), drained: [], closed: false }
 
@@ -227,6 +229,8 @@ export function createSupervisor(options: SupervisorOptions) {
       // Re-check after the await: a transition may have started meanwhile.
       if (state.loaded === current && state.pending === 0 && sameShape(current.shape, shape)) return slot(current, id)
     }
+    // A job that holds the memory only to stay warm can give it back now instead of when it would have anyway.
+    state.wanted?.()
     // Take the slot inside the transition when one is free, so the next transition cannot unload the model
     // between its load and this request's first use.
     const result = await serial(async (): Promise<{ lease: Lease } | { loaded: Loaded }> => {
@@ -242,14 +246,19 @@ export function createSupervisor(options: SupervisorOptions) {
     return serial(release)
   }
 
-  /** Runs a heavy job with no model in memory. Model requests wait until it ends. */
-  function claim<Result>(label: string, work: () => Promise<Result>) {
+  /**
+   * Runs a heavy job with no model in memory. Model requests wait until it ends. `wanted` is called each time
+   * one starts waiting, so a job that keeps memory only to be quick next time can end early.
+   */
+  function claim<Result>(label: string, work: () => Promise<Result>, hooks: { wanted?: () => void } = {}) {
     return serial(async () => {
       await release()
       state.claim = { label, since: now() }
+      state.wanted = hooks.wanted
       changed()
       return work().finally(() => {
         state.claim = undefined
+        state.wanted = undefined
         changed()
       })
     })

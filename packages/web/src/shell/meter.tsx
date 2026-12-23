@@ -19,7 +19,8 @@ export function Meter() {
     const engines = hub.engines()
     if (engines?.loading)
       return { label: "Loading", detail: hub.model(engines.loading.id)?.name ?? engines.loading.id, busy: true }
-    if (engines?.claim) return { label: "Working", detail: engines.claim.label, busy: true }
+    // Something other than a language model holds the memory; its label says what, as a whole phrase.
+    if (engines?.claim) return { label: engines.claim.label, detail: undefined, busy: false }
     const loaded = hub.loaded()
     if (!loaded) return { label: "No model in memory", detail: undefined, busy: false }
     return { label: loaded.name, detail: undefined, busy: (engines?.loaded?.active ?? 0) > 0 }

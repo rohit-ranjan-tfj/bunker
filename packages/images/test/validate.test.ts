@@ -68,7 +68,15 @@ describe("validation", () => {
       "1024x768",
       "768x1024",
     ])
-    expect(images.presets.every((preset) => !preset.measured && preset.note.includes("unmeasured"))).toBe(true)
+    // Three sizes were timed on a 16 GB Mac; the two in between say they were not.
+    expect(images.presets.filter((preset) => preset.measured).map((preset) => preset.id)).toEqual([
+      "draft",
+      "small",
+      "square",
+    ])
+    expect(
+      images.presets.filter((preset) => !preset.measured).every((preset) => preset.note.includes("not timed")),
+    ).toBe(true)
   })
 
   test("limits can be changed by the host", async () => {

@@ -3,11 +3,11 @@ base_model: black-forest-labs/flux-3-image-klein
 library_name: mflux
 pipeline_tag: text-to-image
 tags:
-- mflux
-- mlx
-- quantized
-- text-to-image
-- flux3
+  - mflux
+  - mlx
+  - quantized
+  - text-to-image
+  - flux3
 ---
 
 # Fixture

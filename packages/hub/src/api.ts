@@ -351,6 +351,8 @@ export type ImagesInfo = {
   readonly state: ImagesState
   readonly models: readonly ImageModel[]
   readonly presets: readonly ImagePreset[]
+  /** The size the form starts on. */
+  readonly defaultPreset: ImagePreset["id"]
   readonly limits: ImageLimits
   /** Waiting, running and recently finished jobs, oldest first. */
   readonly jobs: readonly ImageJob[]

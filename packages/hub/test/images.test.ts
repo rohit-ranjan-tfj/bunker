@@ -101,11 +101,26 @@ describe("pictures in a hub", () => {
     const queued = (await call<ImageJob>("POST", "/images/generate", { prompt: "a quiet lake" })).body
     await settled(queued.id)
     stop()
-    expect(claims).toContain("Making pictures")
+    expect(claims).toContain("Image model in memory")
     expect(events.some((event) => event.type === "images.updated" && event.event.type === "job")).toBe(true)
     // Giving the memory back ends the claim.
     await call("POST", "/images/release")
     expect(hub.engines.supervisor.state().claim).toBeUndefined()
+  })
+
+  test("an idle image model gives the memory back as soon as a language model asks for it", async () => {
+    const { hub, call, settled } = await start()
+    const queued = (await call<ImageJob>("POST", "/images/generate", { prompt: "a quiet lake" })).body
+    await settled(queued.id)
+    // The picture is made and the image model stays warm, holding the memory.
+    expect(hub.engines.supervisor.state().claim?.label).toBe("Image model in memory")
+    const started = Date.now()
+    const lease = await hub.engines.supervisor.acquire("fake/fake-small")
+    // Not the five minutes an idle image model would otherwise stay.
+    expect(Date.now() - started).toBeLessThan(6_000)
+    expect(hub.engines.supervisor.state().claim).toBeUndefined()
+    expect(hub.engines.supervisor.state().loaded?.id).toBe("fake/fake-small")
+    lease.release()
   })
 
   test("says what is wrong instead of queueing a picture that cannot be made", async () => {

@@ -161,6 +161,29 @@ describe("supervisor", () => {
     expect(supervisor.state().loaded).toBeUndefined()
   })
 
+  test("a claim hears when a model request starts waiting, and can end early", async () => {
+    const { supervisor } = setup()
+    const heard: string[] = []
+    const held = Promise.withResolvers<void>()
+    const job = supervisor.claim("image model", () => held.promise, {
+      wanted: () => {
+        heard.push("wanted")
+        held.resolve()
+      },
+    })
+    await Bun.sleep(5)
+    expect(supervisor.state().claim?.label).toBe("image model")
+    expect(heard).toEqual([])
+    const lease = await supervisor.acquire("a/one")
+    await job
+    expect(heard).toEqual(["wanted"])
+    expect(supervisor.state().claim).toBeUndefined()
+    lease.release()
+    // With the claim gone nobody is told any more.
+    ;(await supervisor.acquire("a/one")).release()
+    expect(heard).toEqual(["wanted"])
+  })
+
   test("a claim runs with nothing loaded and holds model requests back", async () => {
     const { supervisor, mlx } = setup()
     ;(await supervisor.acquire("a/one")).release()

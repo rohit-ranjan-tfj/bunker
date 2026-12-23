@@ -71,7 +71,8 @@ export function ImagesPane(props: { onToggleSidebar: () => void }) {
   const [jobs, setJobs] = createSignal<ImageJob[]>([])
   const [problem, setProblem] = createSignal<string>()
   const [prompt, setPrompt] = createSignal("")
-  const [size, setSize] = createSignal("square")
+  const [chosenSize, setSize] = createSignal<string>()
+  const size = () => chosenSize() ?? info()?.defaultPreset ?? "small"
   const [steps, setSteps] = createSignal("")
   const [seed, setSeed] = createSignal("")
   const [chosen, setChosen] = createSignal<string>()
@@ -414,7 +415,14 @@ export function ImagesPane(props: { onToggleSidebar: () => void }) {
               </div>
               <p class="bk-image-note">
                 {model()?.label}
-                <Show when={!editing() && preset()}>{(item) => ` · ${item().width} × ${item().height}`}</Show>
+                <Show when={!editing() && preset()}>
+                  {(item) => (
+                    <>
+                      {" · "}
+                      {item().width} × {item().height}
+                    </>
+                  )}
+                </Show>
                 {" · "}Making a picture moves the chat model out of memory; it loads again with your next message.
               </p>
             </form>
@@ -535,7 +543,7 @@ export function ImagesPane(props: { onToggleSidebar: () => void }) {
                   <dd>{shortDate(record().created)}</dd>
                   <dt>Model</dt>
                   <dd class="bk-truncate" title={record().model}>
-                    {record().variant}
+                    {info()?.models.find((item) => item.id === record().model)?.label ?? record().variant}
                   </dd>
                 </dl>
                 <div class="bk-lightbox-actions">

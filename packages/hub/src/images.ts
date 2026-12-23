@@ -6,6 +6,7 @@
 
 import {
   createImages,
+  defaultPreset,
   ImagesError,
   LIMITS,
   type EditInput,
@@ -46,7 +47,11 @@ const THUMB_SIDE = 512
 const UPLOAD_LIMIT = 30 * 1024 * 1024
 const uploads: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" }
 
+/** How long an idle image model stays in memory when nothing else wants it. */
+const IDLE_MS = 5 * 60_000
+
 export function createImagesRoutes(options: ImagesOptions) {
+  const wanted = { model: false }
   const python = options.python ?? path.join(options.home.tools, "mflux", "bin", "python")
   const images = createImages({
     home: options.home.root,
@@ -57,11 +62,31 @@ export function createImagesRoutes(options: ImagesOptions) {
     claim: () =>
       new Promise((granted) => {
         void options.supervisor.claim(
-          "Making pictures",
-          () => new Promise<void>((release) => granted({ release: () => release() })),
+          "Image model in memory",
+          () =>
+            new Promise<void>((release) =>
+              granted({
+                release() {
+                  wanted.model = false
+                  release()
+                },
+              }),
+            ),
+          { wanted: giveWay },
         )
       }),
+    // Kept warm for the next picture, unless a language model is waiting for the memory.
+    idleUnloadMs: () => (wanted.model ? 1 : IDLE_MS),
   })
+
+  /**
+   * A language model request is waiting. An idle image model leaves now; a busy one finishes what is queued and
+   * then leaves at once, since `idleUnloadMs` is read when the queue runs dry.
+   */
+  function giveWay() {
+    wanted.model = true
+    if (images.state().status === "idle") void images.release()
+  }
   const thumbs = path.join(options.home.files, "images", ".thumbs")
   const references = path.join(options.home.files, "images", "references")
 
@@ -87,6 +112,7 @@ export function createImagesRoutes(options: ImagesOptions) {
       state: images.state(),
       models: await installed(),
       presets: images.presets,
+      defaultPreset,
       limits: LIMITS,
       jobs: images.jobs.list(),
     }
@@ -202,12 +228,16 @@ export function createImagesRoutes(options: ImagesOptions) {
   const tool: HubTool = {
     name: "image_generate",
     description:
-      "Make a picture from a description. It takes a minute or more. The picture is saved on this Mac and shown in the Images pane.",
+      "Make a picture from a description. It takes about a minute. The picture is saved on this Mac and shown in the Images pane.",
     parameters: {
       type: "object",
       properties: {
         prompt: { type: "string", description: "What the picture shows: subject, setting, style, light." },
-        shape: { type: "string", enum: ["square", "landscape", "portrait"], description: "Default square." },
+        shape: {
+          type: "string",
+          enum: ["small", "square", "landscape", "portrait"],
+          description: "Default small (768 pixels, the quickest). square is 1024 pixels and takes twice as long.",
+        },
       },
       required: ["prompt"],
     },
@@ -215,7 +245,8 @@ export function createImagesRoutes(options: ImagesOptions) {
       const prompt = typeof args.prompt === "string" ? args.prompt.trim() : ""
       if (!prompt) return { text: "Give the description of the picture in prompt.", failed: true }
       const preset =
-        images.presets.find((item) => item.id === args.shape) ?? images.presets.find((item) => item.id === "square")
+        images.presets.find((item) => item.id === args.shape) ??
+        images.presets.find((item) => item.id === defaultPreset)
       const started = await Promise.resolve()
         .then(async () =>
           images.generate({ prompt, model: await model(undefined), width: preset?.width, height: preset?.height }),

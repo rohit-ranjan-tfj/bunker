@@ -174,3 +174,18 @@ Under present memory (other apps hold about 9 GB) the 4B runs two at once. The "
 ### D23. A guard for memory pressure
 
 The sampler that feeds the memory meter also acts: after two critical readings in a row an idle model is unloaded; a busy one is left alone and the user is told once. The notice shows on every pane and clears when pressure is normal again.
+
+### D24. Pictures: 768 pixels to start with, and the image model steps aside when asked
+
+Measured on this Mac with FLUX 3 Image Klein at 4 bits, 16 steps, and about 9 GB held by other apps:
+
+| Size                          | Time, including the load | Pushed to swap while it ran |
+| ----------------------------- | ------------------------ | --------------------------- |
+| 512 x 512                     | 20 s                     | 0.4 to 0.9 GB               |
+| 768 x 768                     | 45 s                     | about 1.5 GB                |
+| 1024 x 1024                   | 82 s                     | about 3.4 GB                |
+| edit of a 1024 x 1024 picture | 249 s                    | about 5 GB                  |
+
+Everything finished and the pictures are good, so FLUX 3 stays and the fallback to FLUX.2 klein was not needed. The plan's aim of no swap is not met at full size while other apps are open, so the form and the agents' tool start on 768 pixels, and each size says what it costs. Swap came back within seconds of releasing the image model.
+
+One fault found and fixed: the image model stays warm for five minutes after a picture, and a language model request had to wait that out. A picture asked for in Chat took over four minutes to be answered. Now a waiting request tells the holder of the memory (`claim(..., { wanted })` in the supervisor); an idle image model leaves at once, a busy one finishes its queue and then leaves. The same request now takes 60 s.

@@ -58,17 +58,18 @@ Done
 
 Done so far
 
-- Images: `@bunker/images` (mflux worker, job queue, gallery), hub routes, the pane (prompt, sizes, steps, seed, references, progress, gallery, large view), and an `image_generate` tool for agents. FLUX 3 Image Klein q4 (5.33 GB) downloading; no real picture made yet.
+- Images: `@bunker/images` (mflux worker, job queue, gallery), hub routes, the pane (prompt, sizes, steps, seed, references, progress, gallery, large view), and an `image_generate` tool for agents. FLUX 3 Image Klein q4 (5.33 GB) installed through the library.
+- Real pictures from the Images pane (00:20 to 00:45, 24 Dec): 512 px in 20 s, 768 px in 45 s, 1024 px in 82 s, and an edit of a 1024 px picture ("make it night, with a full moon") in 249 s. All four came out right. Asked in Chat on the 4B, "make me a picture" took 60 s end to end.
 - Swarms: hub routes, live board, run list, resume, all five templates. On the 4B: four voters 12 s; map and reduce over a folder 35 s; explore-then-implement 161 s, tests green.
 - Browser: hub routes, live view with take-over, site rules, questions on every pane, task runner, and the `bunker_browser` tool. The Work agent on the 4B opened a page through it after the "Open example.org?" question was answered in the app: 36 s.
 - Browser tasks on real models: MolmoWeb 2 4B (llama.cpp, 41 tokens/s) searched a local test catalogue by sight (click, type, Enter, answer) after the form question was allowed in the app; Qwen3.5 9B answered a question from a Wikipedia page by text in 30 s. Take-over tried in the live view: click, type, Enter all reached the page.
 
 Not done yet
 
-- A real picture and a real edit, with time and memory measured.
 - Test conversations from these checks are still in the history lists; the final pass removes them.
 
 Open
 
 - Commits use a local placeholder identity (`Bunker build <bunker@localhost>`) because this Mac has no git identity set. Change it with `git config user.name` and `git config user.email` in `bunker/` if you want your own on later commits.
 - Measurements so far were taken with other apps holding about 9 GB of the 16 GB. The final pass should repeat them with those apps closed.
+- Pictures at 1024 px lean on swap with those apps open (3 to 5 GB while a job runs, given back when the image model is released). The form starts on 768 px for that reason; see D24.
