@@ -248,4 +248,8 @@ Found and fixed during the pass:
 - **Bunker's tools were shown by their internal names** ("Called `bunker_remind`"). They now read "Reminder", "Picture", "Memory" and so on.
 - At phone width the picture sizes ran off the form; a folder path was shown in full instead of from `~`.
 
+**Left as delivered.** Every test conversation, picture, swarm run, comparison, knowledge source, reminder, inbox entry and usage count was removed through the app, the test folders under `~/Bunker/files` were deleted, and the conversation cache was cleared. Kept: the eight models (21 GB), the engines and tools (3.6 GB), and the speed-test numbers for this Mac. The second Bunker used for testing is gone. After the clean-up, a first message in Chat was answered normally.
+
+One thing a user may notice: a model may greet them by the Mac account's short name. The harness tells every model the folder it is working in, and that path contains the account name. Nothing is read from the user's files for this.
+
 Not checked in this pass, and why: a backup of the real data (it was round-tripped on the second Bunker, and making one here would leave a "last backup" pointing at a deleted test file); the offline lock on the real Bunker (checked on the second, same code); the Mac's own notification banner for a reminder (the Inbox entry and the unread count were seen; the banner was not looked at); a real phone; a real Kiwix file; the memory-pressure notice in a real squeeze. The last three are covered by tests only.
