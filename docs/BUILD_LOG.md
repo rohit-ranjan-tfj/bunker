@@ -85,7 +85,7 @@ Done
 - Knowledge: `packages/knowledge` (25 tests), helper models in the engine layer (5 new tests), hub routes and tools (7 tests), the Knowledge pane, memories with a "Remember this?" question, ChatGPT and Claude imports; see D28.
 - Downloaded for it and for voice: EmbeddingGemma 2 (1.27 GB), Qwen3 Reranker 0.6B (0.35 GB), Parakeet 0.6B v3 (2.51 GB), Kokoro 82M (0.39 GB). Weights on disk: 21 GB of the 30 GB cap; 27 GB free.
 
-## Milestone 8: voice (01:41 to 02:00, 24 Dec)
+## Milestone 8: voice (01:41 to 01:55, 24 Dec)
 
 Done and checked
 
@@ -104,14 +104,14 @@ Not checked
 - The microphone itself. The built-in browser used for these checks blocks it, and the plan leaves the permission click to you. What was seen: with the microphone blocked, the box says so in plain words. Everything after the recording (conversion, transcription, insertion) was exercised with files.
 - No person has listened to the speech. It was verified by transcribing it back.
 
-## Fix: commands confined, keys out of reach (02:05 to 02:40, 24 Dec)
+## Fix: commands confined, keys out of reach (01:55 to 02:05, 24 Dec)
 
 Found while planning data analysis: the sandbox for agent commands (D4) had been tested but never connected, and commands could see the local server's password in their environment. Every commit before this one has that gap. Fixed and checked; details and limits in D30.
 
 - New: `packages/core/src/shell/sandbox.ts` (8 tests that run real commands under the sandbox), `packages/hub/src/sandbox.ts` (6 tests, including the real permission rules), a "Confine commands" switch in Settings.
 - Checks: hub tests 132 pass; the harness's own 27 shell test files pass (3,498 tests); through the running server an agent's command saw no password, could not write outside its folder and could not read the key folder.
 
-## Milestone 9: data analysis (02:40 to 03:25, 24 Dec)
+## Milestone 9: data analysis (02:05 to 02:20, 24 Dec)
 
 Done and checked
 
