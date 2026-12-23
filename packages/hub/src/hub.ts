@@ -28,6 +28,7 @@ import { createNotifier } from "./notify"
 import { createSessions, type SessionsServer } from "./sessions"
 import { createSandbox } from "./sandbox"
 import { createSwarms } from "./swarms"
+import { createUsage } from "./usage"
 import { createVoice } from "./voice"
 import { modelTools, type Ask } from "./tools/models"
 import { selfTools } from "./tools/self"
@@ -206,12 +207,20 @@ export async function createHub(options: HubOptions = {}) {
     engines: availableEngines(home, fake),
     extra: () => holder.engines?.fakeModels() ?? [],
   })
+  const usage = createUsage({
+    db,
+    router,
+    name: async (id) => (await models.get(id))?.name,
+    now: options.now,
+  })
   const engines = createEngines({
     home,
     db,
     models,
     emit: events.emit,
     router,
+    // The scripted test models say nothing about how this Mac is used.
+    served: (served) => (served.model.startsWith("fake/") ? undefined : usage.record(served)),
     budgetBytes: budget(target),
     fake,
     web: privacy.web,

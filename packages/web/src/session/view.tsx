@@ -16,6 +16,7 @@ import { findArtifacts } from "./artifacts"
 import { Composer, type Attachment, type Command } from "./composer"
 import { Docks, whileCreating } from "./docks"
 import { FolderPicker } from "./folder-picker"
+import { queuedNote, whenText } from "./later"
 import { createModelChoice, providerID } from "./model"
 import { ModelPicker } from "./model-picker"
 import { Workbench, type WorkbenchTab } from "./workbench"
@@ -203,6 +204,24 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
         setError(describeError(cause))
         return false
       })
+  }
+
+  /** Hands the message to the schedule: it is worked on at that time, in a conversation of its own. */
+  async function later(text: string, at: Date) {
+    const agent = paneAgent[pane()]
+    await hub.api.post("/automations", {
+      when: whenText(at),
+      action: {
+        type: "prompt",
+        agent,
+        prompt: text,
+        ...(pane() === "chat" ? {} : { directory: directory() }),
+        ...(choice.current() ? { model: choice.current()?.id } : {}),
+        // A night's worth: this is for models too slow to wait for.
+        minutes: 480,
+      },
+    })
+    return queuedNote(at)
   }
 
   function stop() {
@@ -490,6 +509,7 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
               commands={commands()}
               findFiles={pane() === "chat" ? undefined : findFiles}
               onSend={send}
+              onLater={!sessionID() && pane() !== "maintain" ? later : undefined}
               onStop={stop}
             />
           </div>

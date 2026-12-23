@@ -42,6 +42,8 @@ export type EnginesOptions = {
   readonly analysis?: () => boolean
   /** How agents are kept from Bunker's own keys; see `Guard`. */
   readonly guard?: () => Guard | undefined
+  /** Told of every request served, for the usage tally. */
+  readonly served?: (usage: Usage) => void
   /** Memory a model may use on this machine, from the governor. */
   readonly budgetBytes: number
   /** Add the scripted fake engine and its models. For tests and for trying the app without weights. */
@@ -155,6 +157,7 @@ export function createEngines(options: EnginesOptions) {
       recent.push(usage)
       if (recent.length > 200) recent.shift()
       options.emit({ type: "engines.usage", usage })
+      options.served?.(usage)
       // Keep each model's latest real speed; a long enough reply is a fair sample.
       if (usage.ok && usage.tokensPerSecond && usage.completionTokens >= 32)
         options.models.recordSpeed(usage.model, {

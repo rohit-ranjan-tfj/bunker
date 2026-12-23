@@ -125,7 +125,7 @@ Not checked
 
 - The other parts of `bin/bunker-setup` (engine, voice, images, browser) are written from the commands used during the build and from the installed versions; they were not run again, because that would download several gigabytes a second time.
 
-## Launcher and process hygiene (02:20 to 02:35, 24 Dec)
+## Launcher and process hygiene (02:20 to 02:27, 24 Dec)
 
 Done and checked
 

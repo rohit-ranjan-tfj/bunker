@@ -3,7 +3,7 @@
 // This is the only part of Bunker that reaches the internet by itself, and only when the user searches or
 // downloads. With the offline lock on, every route here that would leave the machine refuses.
 
-import { plan, type Machine } from "@bunker/governor/fit"
+import { namedSize, plan, type Machine } from "@bunker/governor/fit"
 import { recommend } from "@bunker/governor/recommend"
 import { createDownloads, createHub, createStore, format, HubError, StoreError, variants } from "@bunker/library"
 import type { RepoInfo, RepoSummary, Variant } from "@bunker/library"
@@ -123,7 +123,9 @@ export function createLibrary(options: LibraryOptions) {
           : info.pipeline === "automatic-speech-recognition" || info.pipeline === "text-to-speech"
             ? "audio"
             : "chat"
-    const facts = { id: `${info.id}:${variant.id}`, kind, weightsBytes: variant.bytes } as const
+    // The name is all there is to go on before a download: it tells a mixture-of-experts model, which stays
+    // usable from disk, from a dense one of the same size, which does not.
+    const facts = { id: `${info.id}:${variant.id}`, kind, weightsBytes: variant.bytes, ...namedSize(info.id) } as const
     const planned = recommend(facts, options.machine)
     // One shape for every size, so the figures can be compared down the list. A variant too large for it
     // is shown at the context it would really get.

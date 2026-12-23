@@ -9,6 +9,7 @@ import { bytes, describeError, memory, tildePath } from "@/lib/format"
 import { Icon } from "@/shell/icons"
 import { shortcuts } from "@/shell/palette"
 import { navigate } from "@/shell/route"
+import { UsageSection } from "@/usage/usage"
 import { useVoice } from "@/voice/voice"
 
 const schemes = [
@@ -395,6 +396,8 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
               </For>
             </dl>
           </section>
+
+          <UsageSection />
 
           <section class="bk-setting-group" aria-labelledby="set-mac">
             <h2 id="set-mac">This Mac</h2>

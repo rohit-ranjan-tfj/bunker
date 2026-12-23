@@ -117,6 +117,25 @@ export function estimate(model: ModelFacts, shape: RunShape): Estimate {
   return { weightsBytes, contextBytes, overheadBytes, totalBytes: weightsBytes + contextBytes + overheadBytes, source }
 }
 
+/** Mixture-of-experts models whose names do not give their active size: total and active parameters. */
+const KNOWN_SPARSE: readonly (readonly [RegExp, number, number])[] = [
+  [/gpt-oss-20b/i, 20.9e9, 3.6e9],
+  [/gpt-oss-120b/i, 116.8e9, 5.1e9],
+]
+
+/**
+ * What a model's name says about its size. "Qwen3.6-35B-A3B" is 35 billion parameters of which 3 billion work
+ * on each token; "gemma-4-12b-it" is 12 billion, all of them working.
+ */
+export function namedSize(name: string): { readonly params?: number; readonly activeParams?: number } {
+  const known = KNOWN_SPARSE.find(([pattern]) => pattern.test(name))
+  if (known) return { params: known[1], activeParams: known[2] }
+  const sparse = /(\d+(?:\.\d+)?)B-A(\d+(?:\.\d+)?)B(?![a-z0-9])/i.exec(name)
+  if (sparse) return { params: Number(sparse[1]) * 1e9, activeParams: Number(sparse[2]) * 1e9 }
+  const dense = /(?:^|[-_/ ])E?(\d+(?:\.\d+)?)B(?![a-z0-9])/i.exec(name)
+  return dense ? { params: Number(dense[1]) * 1e9 } : {}
+}
+
 function isSparse(model: ModelFacts) {
   // A model reads only its active experts per token, so paging the rest from SSD stays usable.
   return model.activeParams !== undefined && model.params !== undefined && model.activeParams <= model.params * 0.35

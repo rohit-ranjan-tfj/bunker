@@ -383,6 +383,8 @@ export type AutomationAction =
       readonly directory?: string
       /** The model, or the default one when none is given. */
       readonly model?: string
+      /** The longest one run may take, in minutes. Half an hour when not given; a slow model needs more. */
+      readonly minutes?: number
     }
   | {
       readonly type: "swarm"
@@ -650,4 +652,28 @@ export type AnalysisRun = {
   /** The folder it ran in. */
   readonly folder: string
   readonly ms: number
+}
+
+/** Counts for some slice of use: a day, a model, a kind of work. */
+export type UsageRow = {
+  readonly requests: number
+  readonly failed: number
+  /** Tokens read. */
+  readonly promptTokens: number
+  /** Tokens written. */
+  readonly completionTokens: number
+  /** Time models spent on these requests, not counting waits for a model to load. */
+  readonly busyMs: number
+}
+
+export type UsageInfo = {
+  /** One entry per day of the span, oldest first, with zeros for days nothing happened. */
+  readonly days: readonly (UsageRow & { readonly day: string })[]
+  /** Most used first. */
+  readonly models: readonly (UsageRow & { readonly id: string; readonly name: string })[]
+  /** By what it was for: chat, work, code, maintain, housekeeping, features. */
+  readonly work: readonly (UsageRow & { readonly work: string })[]
+  readonly total: UsageRow
+  /** The first day anything was recorded, whatever the span. */
+  readonly since?: string
 }

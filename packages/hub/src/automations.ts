@@ -56,6 +56,8 @@ const LATE_MS = 60_000
 /** The timer never sleeps longer than this, so a changed clock or a long sleep of the Mac is noticed. */
 const LONGEST_SLEEP_MS = 30_000
 const MOST = 200
+/** The longest time limit one task can be given: a night. */
+const MOST_MINUTES = 12 * 60
 const AGENTS = ["chat", "work", "code"] as const
 
 const cut = (text: string, length: number) => {
@@ -143,12 +145,16 @@ export function createAutomations(options: AutomationsOptions) {
         if (!found?.isDirectory()) return invalid(`There is no folder at ${directory}.`)
       }
       const model = text(raw.model)
+      const minutes = raw.minutes === undefined || raw.minutes === null ? undefined : Number(raw.minutes)
+      if (minutes !== undefined && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= MOST_MINUTES))
+        return invalid(`The time limit is a whole number of minutes, at most ${MOST_MINUTES}.`)
       return {
         type: "prompt",
         agent,
         prompt: prompt.slice(0, 8000),
         ...(directory ? { directory } : {}),
         ...(model ? { model } : {}),
+        ...(minutes ? { minutes } : {}),
       }
     }
     if (raw.type === "swarm") {
@@ -253,7 +259,7 @@ export function createAutomations(options: AutomationsOptions) {
         prompt: action.prompt,
         // Nobody is there to say yes, so the answer to every question is no, and the inbox says what was asked.
         asks: "reject",
-        timeoutMs: options.taskTimeoutMs,
+        timeoutMs: action.minutes ? action.minutes * 60_000 : options.taskTimeoutMs,
       })
       .catch((cause: unknown) => describe(cause))
     if (typeof done === "string") return failed(done)

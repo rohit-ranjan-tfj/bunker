@@ -7,6 +7,7 @@ import {
   machine,
   maxContext,
   maxSlots,
+  namedSize,
   plan,
   type ModelFacts,
 } from "../src/fit"
@@ -112,5 +113,33 @@ describe("swarm sizing", () => {
 
   test("a model over budget gets no slots", () => {
     expect(maxSlots(dense27, 8192, 16, air)).toBe(0)
+  })
+})
+
+describe("what a name says about size", () => {
+  test("a mixture-of-experts name gives the total and the active part", () => {
+    expect(namedSize("unsloth/Qwen3.6-35B-A3B-GGUF")).toEqual({ params: 35e9, activeParams: 3e9 })
+    expect(namedSize("unsloth/gemma-4-26B-A4B-it-GGUF:UD-IQ4_XS")).toEqual({ params: 26e9, activeParams: 4e9 })
+    expect(namedSize("ggml-org/gpt-oss-20b-GGUF")).toEqual({ params: 20.9e9, activeParams: 3.6e9 })
+  })
+
+  test("an ordinary name gives the total only, and a name without a size gives nothing", () => {
+    expect(namedSize("mlx-community/Qwen3.5-9B-MLX-4bit")).toEqual({ params: 9e9 })
+    expect(namedSize("unsloth/gemma-4-12b-it-GGUF")).toEqual({ params: 12e9 })
+    expect(namedSize("unsloth/gemma-4-E4B-it-GGUF")).toEqual({ params: 4e9 })
+    expect(namedSize("mlx-community/Kokoro-82M-bf16")).toEqual({})
+    expect(namedSize("mflux-community/flux-3-image-klein-mflux-q4")).toEqual({})
+    // "4bit" and "8B" inside another word are not sizes.
+    expect(namedSize("someone/model-4bit")).toEqual({})
+  })
+
+  test("a sparse model larger than memory runs from disk; a dense one of the same size is an overnight job", () => {
+    const air = machine(16 * 1024 ** 3)
+    const shape = { contextTokens: 8192, slots: 1, cacheBits: 16 } as const
+    const bytes = 13.6e9
+    const sparse = { id: "a", kind: "chat" as const, weightsBytes: bytes, ...namedSize("gemma-4-26B-A4B-it") }
+    const dense = { id: "b", kind: "chat" as const, weightsBytes: bytes, ...namedSize("gemma-4-27b-it") }
+    expect(plan(sparse, shape, air).fit).toBe("ssd")
+    expect(plan(dense, shape, air).fit).toBe("overnight")
   })
 })

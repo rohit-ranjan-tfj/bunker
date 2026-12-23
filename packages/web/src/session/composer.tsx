@@ -1,6 +1,8 @@
 // The message box: text, attachments, file mentions, slash commands, and send or stop.
 
+import { MenuV2 } from "@bunker/kit/v2/menu-v2"
 import { createMemo, createResource, createSignal, For, Show, type JSX } from "solid-js"
+import { laterChoices } from "./later"
 import { isRecording } from "@/voice/speech"
 import { useVoice } from "@/voice/voice"
 import { bytes } from "@/lib/format"
@@ -59,6 +61,11 @@ export function Composer(props: {
   /** Finds files in the working folder for an @ mention. Absent where there is no folder to search. */
   findFiles?: (query: string) => Promise<{ name: string; uri: string }[]>
   onSend: (text: string, files: Attachment[]) => Promise<boolean>
+  /**
+   * Queues the text to be worked on by itself at a time, and answers with what to tell the user. Absent where
+   * that makes no sense, such as in the middle of a conversation.
+   */
+  onLater?: (text: string, at: Date) => Promise<string>
   onStop: () => void
 }) {
   const [text, setText] = createSignal("")
@@ -68,6 +75,7 @@ export function Composer(props: {
   const [popup, setPopup] = createSignal<Popup>()
   const [cursor, setCursor] = createSignal(0)
   const [hearing, setHearing] = createSignal<string>()
+  const [queued, setQueued] = createSignal<string>()
   const voice = useVoice()
   let input: HTMLTextAreaElement | undefined
   let picker: HTMLInputElement | undefined
@@ -158,10 +166,30 @@ export function Composer(props: {
   const blind = () => props.vision === false && files().some((file) => file.kind === "image")
   const ready = () => (text().trim().length > 0 || files().length > 0) && !props.disabled
 
+  // Only words can wait: a picture or a file would have to be kept somewhere until then.
+  const canWait = () =>
+    props.onLater !== undefined && text().trim().length > 0 && files().length === 0 && !props.disabled
+
+  async function later(at: Date) {
+    const value = text().trim()
+    if (!props.onLater || !value) return
+    setNote(undefined)
+    setText("")
+    queueMicrotask(resize)
+    const told = await props.onLater(value, at).catch((cause: unknown) => {
+      setText(value)
+      queueMicrotask(resize)
+      setNote(cause instanceof Error ? cause.message : String(cause))
+      return undefined
+    })
+    setQueued(told)
+  }
+
   async function submit() {
     const value = text().trim()
     const attached = files()
     if (!ready()) return
+    setQueued(undefined)
     setText("")
     setFiles([])
     setPopup(undefined)
@@ -441,6 +469,23 @@ export function Composer(props: {
             }}
           />
           <div class="bk-composer-tools">{props.tools}</div>
+          <Show when={canWait()}>
+            <MenuV2 gutter={6} placement="top-end">
+              <MenuV2.Trigger class="bk-icon-button" aria-label="Send later" title="Send later">
+                <Icon name="clock" />
+              </MenuV2.Trigger>
+              <MenuV2.Portal>
+                <MenuV2.Content>
+                  <MenuV2.Group>
+                    <MenuV2.GroupLabel>Work on it later, answer in the Inbox</MenuV2.GroupLabel>
+                    <For each={laterChoices()}>
+                      {(choice) => <MenuV2.Item onSelect={() => void later(choice.at)}>{choice.label}</MenuV2.Item>}
+                    </For>
+                  </MenuV2.Group>
+                </MenuV2.Content>
+              </MenuV2.Portal>
+            </MenuV2>
+          </Show>
           <Show
             when={props.busy && !ready()}
             fallback={
@@ -464,7 +509,11 @@ export function Composer(props: {
             : undefined) ??
           (blind() ? "This model cannot look at pictures. Pick one marked Vision to use them." : undefined)
         }
-        fallback={<p class="bk-composer-note">Runs on this Mac. Small models make mistakes; check what matters.</p>}
+        fallback={
+          <p class="bk-composer-note" role={queued() ? "status" : undefined}>
+            {queued() ?? "Runs on this Mac. Small models make mistakes; check what matters."}
+          </p>
+        }
       >
         {(message) => (
           <p class="bk-composer-note" data-tone="warning" role="status">

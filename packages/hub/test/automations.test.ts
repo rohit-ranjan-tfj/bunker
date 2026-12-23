@@ -233,6 +233,35 @@ describe("automations", () => {
     expect((await list())[0].last).toMatchObject({ outcome: "failed", note: "The session ran out of time." })
   })
 
+  test("a task queued for the night gets the time and the model it was given", async () => {
+    const { clock, call, asked, automations, inboxNow } = await start()
+    const made = await call<Automation>("POST", "/automations", {
+      when: "2026-12-25 01:00",
+      action: {
+        type: "prompt",
+        agent: "chat",
+        prompt: "Compare three ways to insulate a loft, in detail",
+        model: "gguf/slow-but-good",
+        minutes: 480,
+      },
+    })
+    expect(made.status).toBe(200)
+    expect(made.body.nextDue).toBe(new Date(2026, 11, 25, 1, 0).getTime())
+    expect(made.body.action).toMatchObject({ minutes: 480, model: "gguf/slow-but-good" })
+
+    clock.now = new Date(2026, 11, 25, 1, 0).getTime()
+    await automations.check()
+    expect(asked[0]).toMatchObject({ model: "gguf/slow-but-good", timeoutMs: 480 * MINUTE, asks: "reject" })
+    expect((await inboxNow()).items[0]).toMatchObject({ kind: "result", title: made.body.name })
+
+    const tooLong = await call<{ error: { message: string } }>("POST", "/automations", {
+      when: "in 1 hour",
+      action: { type: "prompt", agent: "chat", prompt: "x", minutes: 100_000 },
+    })
+    expect(tooLong.status).toBe(400)
+    expect(tooLong.body.error.message).toContain("at most 720")
+  })
+
   test("a swarm can be scheduled, and its result lands in the inbox with a way to open the run", async () => {
     const { clock, call, automations, inboxNow } = await start()
     const made = await call<Automation>("POST", "/automations", {

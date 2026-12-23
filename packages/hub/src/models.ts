@@ -3,7 +3,7 @@
 
 import { inspectFolder, inspectGguf, type Inspected } from "@bunker/engines/inspect"
 import type { ModelRef } from "@bunker/engines/types"
-import { maxSlots, plan, type Machine, type ModelFacts, type RunShape } from "@bunker/governor/fit"
+import { maxSlots, namedSize, plan, type Machine, type ModelFacts, type RunShape } from "@bunker/governor/fit"
 import { contextSteps, recommend } from "@bunker/governor/recommend"
 import { paramsFromBytes, SMALL_PARAMS } from "@bunker/smallmodel"
 import path from "node:path"
@@ -203,7 +203,9 @@ export function createModels(options: ModelsOptions) {
                 : "chat"
               : "audio",
       weightsBytes: installed.bytes + extraBytes,
-      params: inspected.params,
+      // The file gives the total; only the name says how much of it works on each token.
+      activeParams: role === "chat" ? namedSize(installed.repo).activeParams : undefined,
+      params: inspected.params ?? (role === "chat" ? namedSize(installed.repo).params : undefined),
       layers: inspected.layers,
       kvHeads: inspected.kvHeads,
       headDim: inspected.headDim,
