@@ -13,6 +13,9 @@
     "typecheck": "bun check --no-script",
     "typecheck:tsc": "tsc --noEmit"
   },
+  "dependencies": {
+    "@bunker/governor": "workspace:*"
+  },
   "devDependencies": {
     "@tsconfig/bun": "catalog:",
     "@types/bun": "catalog:",

@@ -18,6 +18,7 @@ import { RetainedImage } from "./services/retained-image"
 import { ServiceRegistration } from "./services/service-registration"
 import { RemoteTunnel } from "./services/remote-tunnel"
 import { WebUi } from "./services/web-ui"
+import { Bunker } from "@bunker/hub/mount"
 import { databasePath } from "./database-path"
 
 export type Mode = "default" | "service" | "stdio"
@@ -97,7 +98,10 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
             : randomBytes(32).toString("base64url")
       if (!password) return yield* Effect.fail(new Error("Missing server password"))
       const instanceID = randomUUID()
-      const transform = yield* WebUi.handler()
+      // Bunker: its own API is mounted under /api/bunker, behind the same credentials as the rest of the API.
+      const webUi = yield* WebUi.handler()
+      const bunker = yield* Bunker.mount({ password })
+      const transform: typeof webUi = (api) => webUi(bunker.transform(api))
       const remote = { urls: [] as ReadonlyArray<string> }
       const launch = start(
         {
@@ -130,7 +134,8 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
               truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE) ||
               truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS)
             ),
-            file: process.env.OPENCODE_CONFIG,
+            // Bunker: the hub generates the local provider and its models into this file.
+            file: process.env.OPENCODE_CONFIG ?? bunker.hub.configPath,
             content: process.env.OPENCODE_CONFIG_CONTENT,
           },
           instructions: {

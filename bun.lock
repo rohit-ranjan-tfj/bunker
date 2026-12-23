@@ -63,6 +63,7 @@
       },
       "dependencies": {
         "@agentclientprotocol/sdk": "1.6.0",
+        "@bunker/hub": "workspace:*",
         "@clack/core": "1.0.0-alpha.1",
         "@clack/prompts": "1.0.0-alpha.1",
         "@effect/platform-node": "catalog:",
@@ -335,6 +336,9 @@
     "packages/engines": {
       "name": "@bunker/engines",
       "version": "0.1.0",
+      "dependencies": {
+        "@bunker/governor": "workspace:*",
+      },
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -375,6 +379,21 @@
       "dependencies": {
         "effect": "catalog:",
         "prettier": "3.6.2",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+      },
+    },
+    "packages/hub": {
+      "name": "@bunker/hub",
+      "version": "0.1.0",
+      "dependencies": {
+        "@bunker/engines": "workspace:*",
+        "@bunker/governor": "workspace:*",
+        "@opencode/server": "workspace:*",
+        "effect": "catalog:",
       },
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
@@ -441,6 +460,15 @@
         "@opentui/core": "catalog:",
         "string-width": "catalog:",
       },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+      },
+    },
+    "packages/library": {
+      "name": "@bunker/library",
+      "version": "0.1.0",
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -1270,7 +1298,11 @@
 
     "@bunker/governor": ["@bunker/governor@workspace:packages/governor"],
 
+    "@bunker/hub": ["@bunker/hub@workspace:packages/hub"],
+
     "@bunker/kit": ["@bunker/kit@workspace:packages/kit"],
+
+    "@bunker/library": ["@bunker/library@workspace:packages/library"],
 
     "@bunker/session-ui": ["@bunker/session-ui@workspace:packages/session-ui"],
 

@@ -1,0 +1,278 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { createFakeDriver } from "../src/fake/driver"
+import { startGateway, type Usage } from "../src/gateway"
+import { createSupervisor, EngineError, type SupervisorState } from "../src/supervisor"
+import type { ModelRef, RunShape } from "../src/types"
+
+const models: Record<string, ModelRef> = {
+  "a/one": { id: "a/one", format: "fake", path: "/models/one", bytes: 3e9 },
+  "a/two": { id: "a/two", format: "fake", path: "/models/two", bytes: 6e9 },
+  "g/three": { id: "g/three", format: "gguf", path: "/models/three.gguf", bytes: 3e9 },
+  "a/broken": { id: "a/broken", format: "fake", path: "/models/broken", bytes: 1e9 },
+}
+const shape: RunShape = { contextTokens: 8192, slots: 2, cacheBits: 16 }
+const cleanup: (() => unknown)[] = []
+afterEach(async () => {
+  await Promise.all(cleanup.splice(0).map((stop) => stop()))
+})
+
+function setup(input: { loadMs?: number; idleMs?: number; shape?: () => RunShape } = {}) {
+  const mlx = createFakeDriver({ kind: "mlx-fake", loadMs: input.loadMs, broken: ["a/broken"] })
+  const gguf = createFakeDriver({ kind: "gguf-fake", formats: ["gguf"], loadMs: input.loadMs })
+  const states: SupervisorState[] = []
+  const supervisor = createSupervisor({
+    drivers: [mlx.driver, gguf.driver],
+    resolve: (id) => models[id],
+    shape: () => input.shape?.() ?? shape,
+    idleUnloadMs: () => input.idleMs ?? 0,
+    onChange: (state) => states.push(state),
+  })
+  cleanup.push(() => supervisor.close())
+  return { supervisor, mlx, gguf, states }
+}
+
+describe("supervisor", () => {
+  test("loads a model on first use and reuses it", async () => {
+    const { supervisor, mlx } = setup()
+    const first = await supervisor.acquire("a/one")
+    const second = await supervisor.acquire("a/one")
+    expect(mlx.log).toEqual(["load a/one"])
+    expect(supervisor.state().loaded?.active).toBe(2)
+    first.release()
+    second.release()
+    expect(supervisor.state().loaded?.active).toBe(0)
+  })
+
+  test("keeps one model loaded: switching unloads the other, across engines", async () => {
+    const { supervisor, mlx, gguf } = setup()
+    ;(await supervisor.acquire("a/one")).release()
+    ;(await supervisor.acquire("g/three")).release()
+    expect(mlx.log).toEqual(["load a/one", "unload a/one"])
+    expect(gguf.log).toEqual(["load g/three"])
+    expect(supervisor.state().loaded?.id).toBe("g/three")
+    expect(supervisor.state().engines.find((engine) => engine.kind === "mlx-fake")?.status).toBe("stopped")
+  })
+
+  test("waits for requests in flight before switching", async () => {
+    const { supervisor, mlx } = setup()
+    const busy = await supervisor.acquire("a/one")
+    const order: string[] = []
+    const next = supervisor.acquire("a/two").then((lease) => {
+      order.push("two ready")
+      return lease
+    })
+    await Bun.sleep(20)
+    expect(mlx.log).toEqual(["load a/one"])
+    order.push("one released")
+    busy.release()
+    ;(await next).release()
+    expect(order).toEqual(["one released", "two ready"])
+    expect(mlx.log).toEqual(["load a/one", "unload a/one", "load a/two"])
+  })
+
+  test("requests for the old model queue behind a pending switch instead of starving it", async () => {
+    const { supervisor, mlx } = setup({ loadMs: 10 })
+    const busy = await supervisor.acquire("a/one")
+    const switching = supervisor.acquire("a/two")
+    const late = supervisor.acquire("a/one")
+    busy.release()
+    ;(await switching).release()
+    ;(await late).release()
+    expect(mlx.log).toEqual(["load a/one", "unload a/one", "load a/two", "unload a/two", "load a/one"])
+  })
+
+  test("concurrent first requests share one load", async () => {
+    const { supervisor, mlx } = setup({ loadMs: 15, shape: () => ({ ...shape, slots: 4 }) })
+    const leases = await Promise.all([1, 2, 3, 4].map(() => supervisor.acquire("a/one")))
+    expect(mlx.log).toEqual(["load a/one"])
+    expect(supervisor.state().loaded?.active).toBe(4)
+    leases.forEach((lease) => lease.release())
+  })
+
+  test("serves at most `slots` requests at once and queues the rest in order", async () => {
+    const { supervisor } = setup({ shape: () => ({ ...shape, slots: 2 }) })
+    const first = await supervisor.acquire("a/one")
+    const second = await supervisor.acquire("a/one")
+    const order: string[] = []
+    const third = supervisor.acquire("a/one").then((lease) => (order.push("third"), lease))
+    const fourth = supervisor.acquire("a/one").then((lease) => (order.push("fourth"), lease))
+    await Bun.sleep(10)
+    expect(order).toEqual([])
+    expect(supervisor.state().loaded?.active).toBe(2)
+    first.release()
+    ;(await third).release()
+    second.release()
+    ;(await fourth).release()
+    expect(order).toEqual(["third", "fourth"])
+    expect(supervisor.state().loaded?.active).toBe(0)
+  })
+
+  test("first requests beyond the slot count wait instead of all starting", async () => {
+    const { supervisor, mlx } = setup({ loadMs: 10, shape: () => ({ ...shape, slots: 2 }) })
+    const started: number[] = []
+    const all = [1, 2, 3, 4, 5].map((index) =>
+      supervisor.acquire("a/one").then(async (lease) => {
+        started.push(index)
+        expect(supervisor.state().loaded?.active).toBeLessThanOrEqual(2)
+        await Bun.sleep(5)
+        lease.release()
+      }),
+    )
+    await Promise.all(all)
+    expect(started.length).toBe(5)
+    expect(mlx.log).toEqual(["load a/one"])
+    expect(supervisor.state().loaded?.active).toBe(0)
+  })
+
+  test("reloads when the shape changes", async () => {
+    const current = { shape }
+    const { supervisor, mlx } = setup({ shape: () => current.shape })
+    ;(await supervisor.acquire("a/one")).release()
+    current.shape = { ...shape, contextTokens: 16384 }
+    ;(await supervisor.acquire("a/one")).release()
+    expect(mlx.log).toEqual(["load a/one", "unload a/one", "load a/one"])
+    expect(supervisor.state().loaded?.shape.contextTokens).toBe(16384)
+  })
+
+  test("reports loading stages and failures", async () => {
+    const { supervisor, states } = setup()
+    const failure = await supervisor.acquire("a/broken").catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(EngineError)
+    expect(states.some((state) => state.loading?.stage === "Loading weights")).toBe(true)
+    expect(supervisor.state().error?.id).toBe("a/broken")
+    expect(supervisor.state().loaded).toBeUndefined()
+    // A later good request clears the error.
+    ;(await supervisor.acquire("a/one")).release()
+    expect(supervisor.state().error).toBeUndefined()
+  })
+
+  test("rejects models that are not installed", async () => {
+    const { supervisor } = setup()
+    const failure = await supervisor.acquire("a/missing").catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(EngineError)
+    expect((failure as EngineError).code).toBe("unknown_model")
+  })
+
+  test("unloads after the idle time", async () => {
+    const { supervisor, mlx } = setup({ idleMs: 20 })
+    ;(await supervisor.acquire("a/one")).release()
+    await Bun.sleep(60)
+    expect(mlx.log).toEqual(["load a/one", "unload a/one"])
+    expect(supervisor.state().loaded).toBeUndefined()
+  })
+
+  test("a claim runs with nothing loaded and holds model requests back", async () => {
+    const { supervisor, mlx } = setup()
+    ;(await supervisor.acquire("a/one")).release()
+    const order: string[] = []
+    const job = supervisor.claim("image", async () => {
+      order.push(`job start, loaded=${supervisor.state().loaded?.id ?? "none"}`)
+      await Bun.sleep(20)
+      order.push("job end")
+    })
+    const after = supervisor.acquire("a/one").then((lease) => {
+      order.push("model ready")
+      lease.release()
+    })
+    await Promise.all([job, after])
+    expect(order).toEqual(["job start, loaded=none", "job end", "model ready"])
+    expect(mlx.log).toEqual(["load a/one", "unload a/one", "load a/one"])
+  })
+})
+
+describe("gateway", () => {
+  function gateway(input: { delay?: number } = {}) {
+    const mlx = createFakeDriver({ kind: "mlx-fake", delay: input.delay })
+    const supervisor = createSupervisor({ drivers: [mlx.driver], resolve: (id) => models[id], shape: () => shape })
+    const usage: Usage[] = []
+    const started = startGateway({
+      supervisor,
+      models: () => [{ id: "a/one", name: "One" }],
+      onUsage: (item) => usage.push(item),
+      prepare: (body) => ({ ...body, max_tokens: 64 }),
+    })
+    cleanup.push(async () => {
+      started.stop()
+      await supervisor.close()
+    })
+    const call = (path: string, body?: unknown, key = started.key) =>
+      fetch(`${started.url}${path}`, {
+        method: body ? "POST" : "GET",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    return { started, supervisor, usage, mlx, call }
+  }
+
+  test("requires its key", async () => {
+    const { call } = gateway()
+    expect((await call("/models", undefined, "wrong")).status).toBe(401)
+    expect((await call("/models")).status).toBe(200)
+  })
+
+  test("lists models", async () => {
+    const { call } = gateway()
+    const body = await (await call("/models")).json()
+    expect(body.data.map((model: { id: string }) => model.id)).toEqual(["a/one"])
+  })
+
+  test("streams a reply through, loads the model, and measures it", async () => {
+    const { call, usage, mlx, supervisor } = gateway({ delay: 2 })
+    const response = await call("/chat/completions", {
+      model: "a/one",
+      stream: true,
+      stream_options: { include_usage: true },
+      messages: [{ role: "user", content: "!say one two three four five" }],
+    })
+    const text = await response.text()
+    expect(text).toContain('"content":"one"')
+    expect(text).toContain("[DONE]")
+    expect(mlx.log).toEqual(["load a/one"])
+    expect(usage.length).toBe(1)
+    expect(usage[0].ok).toBe(true)
+    expect(usage[0].completionTokens).toBe(5)
+    expect(usage[0].firstTokenMs).toBeGreaterThanOrEqual(0)
+    expect(usage[0].tokensPerSecond).toBeGreaterThan(0)
+    expect(supervisor.state().loaded?.active).toBe(0)
+    // The engine saw the adjusted request under its own model name.
+    expect(mlx.requests().at(-1)?.model).toBe("a/one")
+  })
+
+  test("answers without streaming and still reports usage", async () => {
+    const { call, usage } = gateway()
+    const body = await (await call("/chat/completions", { model: "a/one", messages: [{ role: "user", content: "!say hi" }] })).json()
+    expect(body.choices[0].message.content).toBe("hi")
+    expect(usage[0].completionTokens).toBe(1)
+  })
+
+  test("says so when the model is not installed", async () => {
+    const { call } = gateway()
+    const response = await call("/chat/completions", { model: "a/missing", messages: [] })
+    expect(response.status).toBe(404)
+    expect((await response.json()).error.message).toContain("not installed")
+  })
+
+  test("passes engine errors back and releases the model", async () => {
+    const { call, usage, supervisor } = gateway()
+    const response = await call("/chat/completions", { model: "a/one", messages: [{ role: "user", content: "!error" }] })
+    expect(response.status).toBe(500)
+    expect(usage[0].ok).toBe(false)
+    expect(supervisor.state().loaded?.active).toBe(0)
+  })
+
+  test("releases the model when the caller goes away mid-stream", async () => {
+    const { started, supervisor } = gateway()
+    const controller = new AbortController()
+    const response = await fetch(`${started.url}/chat/completions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${started.key}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "a/one", stream: true, messages: [{ role: "user", content: "!stall" }] }),
+      signal: controller.signal,
+    })
+    expect(response.status).toBe(200)
+    expect(supervisor.state().loaded?.active).toBe(1)
+    controller.abort()
+    await Bun.sleep(80)
+    expect(supervisor.state().loaded?.active).toBe(0)
+  })
+})
