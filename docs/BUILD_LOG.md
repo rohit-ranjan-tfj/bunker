@@ -150,3 +150,20 @@ Open
 - Commits use a local placeholder identity (`Bunker build <bunker@localhost>`) because this Mac has no git identity set. Change it with `git config user.name` and `git config user.email` in `bunker/` if you want your own on later commits.
 - Measurements so far were taken with other apps holding about 9 GB of the 16 GB. The final pass should repeat them with those apps closed.
 - Pictures at 1024 px lean on swap with those apps open (3 to 5 GB while a job runs, given back when the image model is released). The form starts on 768 px for that reason; see D24.
+
+## Send later, usage, phone access, backup and sign-in (02:27 to 02:51, 24 Dec)
+
+Five of the "if time remains" items, each in D33 to D37.
+
+- **Send later.** A clock button beside Send queues a new conversation's first message for an hour's time, 1:00 or 9:00, as a one-off task with up to eight hours to run.
+- **Usage.** Settings shows requests, tokens and model time per day, per model and per kind of work. Counts only.
+- **Phone access.** A switch in Settings, off by default, a restart from the page, and a QR code with a one-time link.
+- **Backup.** One encrypted file from Settings or `bin/bunker backup`; `bin/bunker restore` puts it back and keeps what was there.
+- **Sign-in.** "Lock" signs this browser out; a password of the user's own replaces the generated one.
+- **Fit labels.** Mixture-of-experts models are now recognised from names such as "35B-A3B", so they are labelled as running from the SSD instead of "overnight".
+
+All of it was tried on a second Bunker with its own data folder on port 4100 (`BUNKER_HOME` and `BUNKER_PORT`), because the real one was busy downloading the slow-tier model and was not to be restarted.
+
+Checks: hub 157 tests, web 28, governor 31, engines 46; type-checks clean.
+
+Not checked: a real phone; the usage page with real numbers; restoring a backup on a different Mac.

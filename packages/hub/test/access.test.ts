@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, rm, stat } from "node:fs/promises"
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import type { AccessInfo } from "../src/api"
@@ -94,6 +94,25 @@ describe("access from the home network", () => {
     expect(await refuse("http://81.2.69.160:4096/")).toBe(400)
     expect(await refuse("javascript:alert(1)")).toBe(400)
     expect(await refuse(undefined)).toBe(400)
+  })
+
+  test("a password of the user's own replaces the generated one, readable by this account only", async () => {
+    const { call, home } = await start()
+    const file = path.join(home.state, "dev-password")
+    await writeFile(file, "generated\n")
+    const set = (password: unknown) =>
+      call<{ restartNeeded?: boolean; canRestart?: boolean }>("PUT", "/settings/password", { password })
+    expect((await set("short")).status).toBe(400)
+    expect((await set("line\nbreak-inside")).status).toBe(400)
+    expect((await set(" space-at-the-start")).status).toBe(400)
+    expect((await set("caf\u00e9-au-lait-9")).status).toBe(400)
+    expect((await set(12345678)).status).toBe(400)
+    expect(await readFile(file, "utf8")).toBe("generated\n")
+    // Made up for this test.
+    const done = await set('quiet "harbour" 41\\x')
+    expect(done.body).toEqual({ restartNeeded: true, canRestart: true })
+    expect(await readFile(file, "utf8")).toBe('quiet "harbour" 41\\x\n')
+    expect((await stat(file)).mode & 0o777).toBe(0o600)
   })
 
   test("a restart is handed to the launcher", async () => {

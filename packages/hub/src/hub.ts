@@ -11,6 +11,7 @@ import { initial as initialGuard, step as guardStep, type GuardState } from "@bu
 import { disk, facts, sample, type SystemSample } from "@bunker/governor/system"
 import type { ErrorBody, HubEvent, Notice, Status } from "./api"
 import { createAutomations } from "./automations"
+import { createBackups } from "./backup"
 import { createBenchmarks } from "./bench"
 import { createDb } from "./db"
 import { availableEngines, createEngines } from "./engines"
@@ -30,6 +31,7 @@ import { createSessions, type SessionsServer } from "./sessions"
 import { createSandbox } from "./sandbox"
 import { createSwarms } from "./swarms"
 import { createUsage } from "./usage"
+import { version } from "./version"
 import { createVoice } from "./voice"
 import { modelTools, type Ask } from "./tools/models"
 import { selfTools } from "./tools/self"
@@ -39,7 +41,7 @@ import { checkSettings, createModels } from "./models"
 import { createRouter, invalid, notFound } from "./router"
 
 export const prefix = "/api/bunker"
-export const version = "0.1.0"
+export { version } from "./version"
 const GiB = 1024 ** 3
 
 export type HubOptions = {
@@ -164,6 +166,7 @@ export async function createHub(options: HubOptions = {}) {
     throw new Error(message ?? `The request failed (${response.status}).`)
   }
   createAccess({ home, router, source })
+  createBackups({ home, db, router, version, now: options.now })
   modelTools(ask).forEach(tools.add)
   selfTools({ root: source }).forEach(tools.add)
   const privacy = createPrivacy({

@@ -10,7 +10,9 @@ import { Icon } from "@/shell/icons"
 import { shortcuts } from "@/shell/palette"
 import { navigate } from "@/shell/route"
 import { UsageSection } from "@/usage/usage"
+import { BackupSection } from "./backup"
 import { DevicesSection } from "./devices"
+import { LockSection } from "./lock"
 import { useVoice } from "@/voice/voice"
 
 const schemes = [
@@ -216,6 +218,10 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
           </section>
 
           <DevicesSection />
+
+          <LockSection />
+
+          <BackupSection />
 
           <section class="bk-setting-group" aria-labelledby="set-notify">
             <h2 id="set-notify">Notifications</h2>

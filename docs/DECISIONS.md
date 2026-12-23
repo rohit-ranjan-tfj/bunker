@@ -393,3 +393,27 @@ The file tools (read, edit, search) do not go through the shell, so every agent 
 **Checked on a second Bunker, from this Mac only.** Through the Mac's own network address: no password gives 401, the password gives 200, the app page loads. The switch, the restart from the page, the code and its link were used in the app; the link's code was traded for a token. Only addresses in the private ranges are offered, and a code is only drawn for a link to one of them.
 
 **Not checked.** No phone was used. This Mac's firewall is on, so macOS may have asked (or may ask) whether `bun` may accept incoming connections; that is the user's click. Dictation will not work on a phone: browsers only give the microphone to pages loaded over HTTPS.
+
+## D36: An encrypted backup is one file, and a restore never deletes
+
+**Choice.** Settings, "Backup" (or `bin/bunker backup`) writes one `.bunkerbackup` file: the hub's databases, the server's conversation store, and everything under `files`. Left out: model weights and tools (downloadable again, and far too large), logs, caches, the agent browser's profile, the server password, and earlier backup files. `bin/bunker restore <file>` puts one back while Bunker is stopped.
+
+**How it is protected.** A compressed archive, encrypted in one-megabyte pieces with AES-256-GCM. The key comes from the passphrase through scrypt (N = 32768) with a fresh salt per backup. Each piece is sealed with its position and with whether it is the last, so a wrong passphrase, a changed byte, a missing end and a dropped final piece are each refused before anything is put back. The passphrase is typed each time and stored nowhere; a lost passphrase means a lost backup, and the page says so.
+
+**Consistency.** Databases are copied with SQLite's `VACUUM INTO` before archiving, so a backup taken while Bunker is working holds each database as it was at one moment. The two hub databases and the server's are not snapshotted at the same instant; a conversation that began during those milliseconds could appear in one and not the other.
+
+**Restore.** The backup is opened into a side folder first. Only if all of it opens are the current databases moved into `before-restore-<time>` and the restored ones put in their place. Files are added and replaced by name; files the backup does not have stay. Nothing is deleted, so restoring the wrong file can be undone by hand.
+
+**Not built.** Scheduled backups (they would need the passphrase stored, which defeats it), restoring from inside the app, and backups to a network place.
+
+**Checked.** Four tests: a round trip with the databases open and in use, the four refusals, restore with the earlier data kept aside, and the route. On a second Bunker: a backup from the command line while running; restore refused while running; refused with a wrong passphrase; restored after stopping, and the app came back with its data. A backup made from the Settings page was opened with its passphrase.
+
+## D37: The lock is sign-out, and the password is the user's to set
+
+**Choice.** Settings, "Sign-in" has two things. "Lock" makes this browser forget its sign-in; coming back takes `bin/bunker open` on the Mac or the password. "A password of your own" replaces the 48-character one Bunker generated, so there is something to type on a phone or after a lock.
+
+**Why this and not a PIN screen.** A PIN drawn over the page by the page itself is decoration: the sign-in stays in the browser and the data is one request away. The server already refuses every request without a password or a token made from it, so forgetting the token is a real lock. The fork signs tokens with a key derived from the password, so changing the password signs out every browser and device at once. That is the "sign out everywhere" control.
+
+**Limits, stated in the app.** It keeps other people and other devices out of the app. It does not hide `~/Bunker` from someone using this Mac account; FileVault and the Mac's own login do that. The password is kept as text in a file readable only by this account, because the server needs the password itself to check sign-ins; the page says not to reuse one from elsewhere. Only plain letters, digits and symbols are accepted, so the same password types identically on every keyboard.
+
+**Checked on a second Bunker.** Set a password containing a quote and a backslash, restarted from the page, landed on the sign-in page; a wrong password was refused, the new one accepted; `bin/bunker link` still made a link; "Lock" removed the stored sign-in and showed the sign-in page.

@@ -2203,6 +2203,54 @@
     font-weight: 500;
   }
 
+  /* Backup */
+
+  .bk-setting-lead {
+    max-width: 68ch;
+    color: var(--v2-text-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .bk-backup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--v2-background-bg-layer-01);
+    box-shadow: inset 0 0 0 1px var(--v2-border-border-muted);
+  }
+
+  .bk-backup-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .bk-backup-hint {
+    color: var(--v2-text-text-base);
+  }
+
+  .bk-backup-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+  }
+
+  .bk-backup-path {
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+
+  @container main (max-width: 560px) {
+    .bk-backup-pair {
+      grid-template-columns: 1fr;
+    }
+  }
+
   /* Other devices */
 
   .bk-device-buttons {
@@ -3202,6 +3250,7 @@
   }
 
   .bk-field input[type="text"],
+  .bk-field input[type="password"],
   .bk-field input[type="number"],
   .bk-field select,
   .bk-inline-field select {

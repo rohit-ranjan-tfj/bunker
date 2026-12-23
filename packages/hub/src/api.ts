@@ -691,3 +691,14 @@ export type AccessInfo = {
   readonly addresses: readonly string[]
   readonly port: number
 }
+
+/** One backup file that was written. */
+export type BackupMade = { readonly path: string; readonly bytes: number; readonly at: number }
+
+export type BackupInfo = {
+  /** Where the next backup goes unless another folder is given. */
+  readonly folder: string
+  readonly last?: BackupMade
+  /** The fewest characters a passphrase may have. */
+  readonly shortest: number
+}

@@ -10,6 +10,8 @@
 #   bin/bunker logs       follow the server's log
 #   bin/bunker build      rebuild the app after its code changed
 #   bin/bunker setup …    install the programs Bunker runs beside itself (see bin/bunker-setup)
+#   bin/bunker backup [folder]   write an encrypted backup of conversations, settings and files
+#   bin/bunker restore <file>    put a backup back (stop Bunker first); what is there now is kept aside
 #
 # Everything Bunker keeps is in ~/Bunker (or $BUNKER_HOME). The port is 4096 (or $BUNKER_PORT).
 set -eu
@@ -93,10 +95,36 @@ status() {
 # A link that signs one browser in, once, within five minutes. The password never appears on a command line.
 link() {
   server_pid >/dev/null || start >&2
-  code="$(printf 'user = "opencode:%s"\n' "$(cat "$STATE/dev-password")" |
+  # Backslashes and quotes in a password of the user's own are escaped for curl's settings format.
+  code="$(printf 'user = "opencode:%s"\n' "$(sed 's/\\/\\\\/g; s/"/\\"/g' "$STATE/dev-password")" |
     curl -s -m 10 -K - -X POST "$URL/api/pair" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')"
   [ -n "$code" ] || { say "Could not make a sign-in link. Is Bunker running? (bin/bunker status)" >&2; exit 1; }
   say "$URL/#pair=$code"
+}
+
+# Reads a passphrase without showing it. From a pipe, it is the first line.
+passphrase() {
+  if [ -t 0 ]; then
+    printf '%s' "$1" >&2
+    stty -echo
+    IFS= read -r secret || true
+    stty echo
+    printf '\n' >&2
+  else
+    IFS= read -r secret || true
+  fi
+}
+
+backup() {
+  passphrase "Passphrase for the backup (at least 8 characters): "
+  printf '%s\n' "$secret" | (cd "$ROOT" && BUNKER_HOME="$HOME_DIR" bun run packages/hub/src/backup-cli.ts backup ${1:+"$1"})
+}
+
+restore() {
+  [ -n "${1:-}" ] || { say "Give the backup file: bin/bunker restore <file>"; exit 2; }
+  if pid="$(server_pid)"; then say "Stop Bunker first (bin/bunker stop): a restore replaces what it has open."; exit 1; fi
+  passphrase "Passphrase of the backup: "
+  printf '%s\n' "$secret" | (cd "$ROOT" && BUNKER_HOME="$HOME_DIR" bun run packages/hub/src/backup-cli.ts restore "$1")
 }
 
 case "${1:-}" in
@@ -109,5 +137,7 @@ case "${1:-}" in
   logs) exec tail -n 40 -f "$LOG" ;;
   build) build ;;
   setup) shift; exec "$ROOT/bin/bunker-setup" "$@" ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+  backup) backup "${2:-}" ;;
+  restore) restore "${2:-}" ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
 esac

@@ -15,6 +15,8 @@ import type { Home } from "./home"
 import { invalid, type createRouter } from "./router"
 import { restartLater } from "./tools/self"
 
+export const SHORTEST_PASSWORD = 8
+
 /** Addresses only a home or office network gives out. A public address is never offered as a way in. */
 export const isPrivate = (address: string) =>
   /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address) && !address.endsWith(".0")
@@ -82,6 +84,20 @@ export function createAccess(options: {
     if (!host || host.protocol !== "http:" || !addresses().includes(host.hostname))
       return invalid("Only a link to this Mac on the home network can be drawn.")
     return { svg: renderSVG(text, { border: 2 }) }
+  })
+
+  // The user's own password in place of the generated one. The server reads it when it starts, and every
+  // sign-in it has handed out is tied to the old one, so the restart signs every browser and device out.
+  options.router.put("/settings/password", async ({ body }) => {
+    const { password } = await body<{ password?: unknown }>()
+    if (typeof password !== "string" || password.length < SHORTEST_PASSWORD)
+      return invalid(`The password needs at least ${SHORTEST_PASSWORD} characters.`)
+    if (password.length > 200 || !/^[\x20-\x7e]+$/.test(password) || password !== password.trim())
+      return invalid("Use letters, digits and common symbols only, with no space at either end.")
+    const target = path.join(options.home.state, "dev-password")
+    await writeFile(target, `${password}\n`, { mode: 0o600 })
+    await chmod(target, 0o600)
+    return { restartNeeded: true, canRestart: existsSync(launcher) }
   })
 
   options.router.post("/restart", () => {
