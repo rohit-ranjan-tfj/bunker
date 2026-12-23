@@ -94,6 +94,8 @@ type Active = {
   readonly finished: Promise<Run>
   inFlight: number
   cancelled: boolean
+  /** The process is shutting down: the run is put down as it stands, to be resumed, and not ended. */
+  leaving: boolean
   /** The tail of this run's writes to the store. Each write waits for the one before, so none lands out of order. */
   saving: Promise<unknown>
 }
@@ -415,6 +417,7 @@ export function createSwarm(options: SwarmOptions) {
 
   function conclude(active: Active, outcome: { result: RunResult } | { cause: unknown }) {
     const run = active.run
+    if ("cause" in outcome && active.leaving) return setDown(run)
     if ("cause" in outcome)
       return close(
         run,
@@ -456,6 +459,7 @@ export function createSwarm(options: SwarmOptions) {
       finished: finished.promise,
       inFlight: 0,
       cancelled: false,
+      leaving: false,
       saving: Promise.resolve(),
     }
     runs.set(run.id, active)
@@ -551,6 +555,20 @@ export function createSwarm(options: SwarmOptions) {
     return run
   }
 
+  /**
+   * Stops every run for a shutdown. Unlike `cancel`, a run is left in the store as "running" with its finished
+   * agents kept, which is how a run cut off by a restart looks: the next process offers to resume it.
+   */
+  async function shutdown() {
+    const all = [...runs.values()]
+    all.forEach((active) => {
+      active.leaving = true
+      active.controller.abort()
+      active.waiting.splice(0).forEach((resolve) => resolve(false))
+    })
+    await Promise.all(all.map((active) => active.finished.catch(() => undefined)))
+  }
+
   /** Resolves with the run once it has ended. A run that is not executing resolves at once, as stored. */
   async function wait(id: string) {
     const run = await (runs.get(id)?.finished ?? options.store.load(id))
@@ -587,6 +605,7 @@ export function createSwarm(options: SwarmOptions) {
     get,
     list,
     remove,
+    shutdown,
     /**
      * Ids of the runs executing in this process. A stored run with status "queued" or "running" that is not
      * among them was cut off by a restart: `resume` or `cancel` it.
@@ -623,6 +642,23 @@ function stageStatus(stage: Stage): StageStatus {
   // An agent that was skipped means the stage was cut short, whatever the others did.
   if (has("skipped")) return "skipped"
   return has("done") ? "done" : "failed"
+}
+
+/** Puts a run down for a shutdown: what is done stays done, and the rest waits to be resumed. */
+function setDown(run: Run) {
+  run.stages.forEach((stage) => {
+    stage.agents
+      .filter((agent) => agent.status !== "done")
+      .forEach((agent) => {
+        agent.status = "queued"
+        agent.error = undefined
+        agent.startedAt = undefined
+        agent.endedAt = undefined
+      })
+    if (stage.status !== "done") stage.status = "queued"
+  })
+  run.status = "running"
+  run.error = undefined
 }
 
 /** Ends a run that did not finish: nothing in it is left waiting or running. */

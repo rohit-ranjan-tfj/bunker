@@ -454,6 +454,7 @@ export async function createHub(options: HubOptions = {}) {
     inbox,
     async close() {
       clearInterval(sampler)
+      await swarms.swarm.shutdown()
       automations.close()
       arena.close()
       knowledge.close()

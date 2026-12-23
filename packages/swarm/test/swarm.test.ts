@@ -645,6 +645,43 @@ describe("cancel", () => {
     ])
   })
 
+  test("a shutdown puts a run down as cut off, to be resumed, and not as failed", async () => {
+    const hold = gate()
+    const context = setup({
+      reply: byLabel({
+        async voter() {
+          await hold.wait()
+          return ballot("Paris")
+        },
+        "vote-judge": () => JSON.stringify({ groups: [{ answer: "Paris", voters: [1, 2, 3, 4, 5] }], winner: 1 }),
+      }),
+      limit: () => 2,
+    })
+    const run = context.swarm.start({ template: "vote", input: OPEN, model: "m" })
+    await until(() => hold.held() === 2)
+    hold.open(1)
+    await until(() => context.calls.length === 3)
+    await context.swarm.shutdown()
+    hold.open()
+
+    expect(context.swarm.active()).toEqual([])
+    const stored = await context.store.load(run.id)
+    expect(stored?.status).toBe("running")
+    expect(stored?.error).toBeUndefined()
+    expect(stored ? board(stored) : []).toEqual([
+      "vote=queued[voter 1:done, voter 2:queued, voter 3:queued, voter 4:queued, voter 5:queued]",
+      "judge=queued[]",
+    ])
+
+    await context.swarm.resume(run.id)
+    const settled = context.swarm.wait(run.id)
+    while (context.swarm.active().length > 0) {
+      hold.open()
+      await Bun.sleep(0)
+    }
+    expect((await settled).status).toBe("done")
+  })
+
   test("cancelling a run that already ended changes nothing", async () => {
     const context = setup({ reply: () => ballot("yes") })
     const done = await context.swarm.wait(context.swarm.start({ template: "vote", input: YES_NO, model: "m" }).id)
