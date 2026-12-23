@@ -2916,6 +2916,8 @@
 
   .bk-seg {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     padding: 2px;
     border-radius: 9px;
     background: var(--v2-background-bg-layer-02);

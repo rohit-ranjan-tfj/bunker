@@ -90,8 +90,9 @@ export function ReferenceSection() {
       <p class="bk-note">
         <span>
           Offline copies of Wikipedia and other reference sites, in the ZIM format that Kiwix publishes. Download a .zim
-          file in your browser, put it in <code>{tildePath(info()?.folder ?? "~/Bunker/reference")}</code> and check the
-          folder. Agents can then look facts up with no internet.
+          file in your browser, put it in{" "}
+          <code>{tildePath(info()?.folder ?? "~/Bunker/reference", hub.status.userHome)}</code> and check the folder.
+          Agents can then look facts up with no internet.
         </span>
       </p>
       <Show when={problem()}>
