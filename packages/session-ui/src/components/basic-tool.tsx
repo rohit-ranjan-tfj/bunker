@@ -4,6 +4,7 @@ import { useI18n } from "@bunker/kit/context/i18n"
 import { createStore } from "solid-js/store"
 import { Collapsible } from "@bunker/kit/collapsible"
 import type { IconProps } from "@bunker/kit/icon"
+import { toolTitle } from "./tool-names"
 import { TextShimmer } from "@bunker/kit/text-shimmer"
 
 export type TriggerTitle = {
@@ -333,7 +334,7 @@ export function GenericTool(props: {
       icon="mcp"
       status={props.status}
       trigger={{
-        title: i18n.t("ui.basicTool.called", { tool: props.tool }),
+        title: toolTitle(props.tool) ?? i18n.t("ui.basicTool.called", { tool: props.tool }),
         subtitle: label(props.input),
         args: args(props.input),
       }}

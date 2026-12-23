@@ -6,6 +6,7 @@ import { Icon } from "@bunker/kit/icon"
 import { IconButton } from "@bunker/kit/icon-button"
 import { Tooltip } from "@bunker/kit/tooltip"
 import { useI18n } from "@bunker/kit/context/i18n"
+import { toolTitle } from "./tool-names"
 
 export interface ToolErrorCardProps extends Omit<ComponentProps<typeof Card>, "children" | "variant"> {
   tool: string
@@ -44,6 +45,8 @@ export function ToolErrorCard(props: ToolErrorCardProps) {
   }
   const name = createMemo(() => {
     if (split.title) return split.title
+    const own = toolTitle(split.tool)
+    if (own) return own
     const map: Record<string, string> = {
       read: "ui.tool.read",
       list: "ui.tool.list",

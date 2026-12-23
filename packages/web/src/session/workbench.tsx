@@ -69,10 +69,11 @@ export function Workbench(props: {
     (input) =>
       client.api.session
         .diff({ sessionID: input.id })
-        .then((result) => [...result])
-        .catch(() => []),
+        .then((result) => ({ id: input.id, items: [...result] }))
+        .catch(() => ({ id: input.id, items: [] })),
   )
-  const list = createMemo(() => diffs.latest ?? [])
+  // What was read for another conversation is never shown for this one, nor for a new one with none yet.
+  const list = createMemo(() => (diffs.latest?.id === sessionID() ? (diffs.latest?.items ?? []) : []))
   createEffect(() => props.onCount(list().length))
   const undone = () => props.session?.revert
   const totals = createMemo(() =>

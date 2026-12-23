@@ -90,6 +90,16 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
     localStorage.setItem("bunker.workbench", JSON.stringify(bench()))
   }
   const benchOpen = () => bench().open && (pane() !== "chat" || artifacts().length > 0)
+  // On a narrow window the panel covers the conversation, so moving to another one puts it away.
+  createEffect(
+    on(
+      () => `${pane()}:${sessionID() ?? ""}`,
+      () => {
+        if (window.innerWidth < 1240 && bench().open) setBench((value) => ({ ...value, open: false }))
+      },
+      { defer: true },
+    ),
+  )
   function chooseFolder(next: string) {
     localStorage.setItem(folderKey(), next)
     setPicked((value) => ({ ...value, [pane()]: next }))

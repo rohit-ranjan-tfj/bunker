@@ -186,6 +186,7 @@ Measured on this Mac with FLUX 3 Image Klein at 4 bits, 16 steps, and about 9 GB
 | 512 x 512                     | 20 s                     | 0.4 to 0.9 GB               |
 | 768 x 768                     | 45 s                     | about 1.5 GB                |
 | 1024 x 1024                   | 82 s                     | about 3.4 GB                |
+| edit of a 768 x 768 picture   | 105 s                    | 2 to 4 GB                   |
 | edit of a 1024 x 1024 picture | 249 s                    | about 5 GB                  |
 
 Everything finished and the pictures are good, so FLUX 3 stays and the fallback to FLUX.2 klein was not needed. The plan's aim of no swap is not met at full size while other apps are open, so the form and the agents' tool start on 768 pixels, and each size says what it costs. Swap came back within seconds of releasing the image model.
@@ -441,13 +442,13 @@ The file tools (read, edit, search) do not go through the shell, so every agent 
 
 **Measured** on this Mac with Gemma 4 26B-A4B, a mixture-of-experts model of 13.6 GB against a 12.7 GB budget, other apps holding about 9 GB, swap at about 5 GB before each run. Bare `llama-server`, 8,192-token context, two short questions and one of 1,459 tokens:
 
-| How it was loaded | Ready | Writes | Reads the long prompt | Memory free meanwhile | Swap |
-| --- | --- | --- | --- | --- | --- |
-| All on the GPU (what Bunker did for every model) | 15 s | fails: Metal reports out of memory, every request errors | | 2% | +2.9 GB |
-| The engine's own fitting (`--gpu-layers auto`) | 14 s | 13.6 to 13.9 tok/s | stopped by the guard | 5% | +1.9 GB and rising |
-| Expert weights on the CPU, the rest on the GPU (`--cpu-moe`) | 13 to 16 s | 9.3 to 10.5 tok/s | 54.5 tok/s | 27 to 33% | none |
-| CPU, weights repacked into memory (`--gpu-layers 0`) | 18 s | 12.5 to 15.0 tok/s | 34.4 tok/s | 49 to 62% | none |
-| CPU, weights mapped as they are (`--gpu-layers 0 --no-repack`) | 8 s | 11.8 to 14.4 tok/s | 46.9 tok/s | 66 to 76% | none |
+| How it was loaded                                              | Ready      | Writes                                                   | Reads the long prompt | Memory free meanwhile | Swap               |
+| -------------------------------------------------------------- | ---------- | -------------------------------------------------------- | --------------------- | --------------------- | ------------------ |
+| All on the GPU (what Bunker did for every model)               | 15 s       | fails: Metal reports out of memory, every request errors |                       | 2%                    | +2.9 GB            |
+| The engine's own fitting (`--gpu-layers auto`)                 | 14 s       | 13.6 to 13.9 tok/s                                       | stopped by the guard  | 5%                    | +1.9 GB and rising |
+| Expert weights on the CPU, the rest on the GPU (`--cpu-moe`)   | 13 to 16 s | 9.3 to 10.5 tok/s                                        | 54.5 tok/s            | 27 to 33%             | none               |
+| CPU, weights repacked into memory (`--gpu-layers 0`)           | 18 s       | 12.5 to 15.0 tok/s                                       | 34.4 tok/s            | 49 to 62%             | none               |
+| CPU, weights mapped as they are (`--gpu-layers 0 --no-repack`) | 8 s        | 11.8 to 14.4 tok/s                                       | 46.9 tok/s            | 66 to 76%             | none               |
 
 The last row is the only one that is fastest to start, leaves the most memory to everything else and adds no swap. The first row matters most: before this, a model larger than memory loaded and then failed every request.
 
