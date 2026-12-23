@@ -125,6 +125,21 @@ Not checked
 
 - The other parts of `bin/bunker-setup` (engine, voice, images, browser) are written from the commands used during the build and from the installed versions; they were not run again, because that would download several gigabytes a second time.
 
+## Launcher and process hygiene (02:20 to 02:35, 24 Dec)
+
+Done and checked
+
+- `bin/bunker` (start, stop, restart, status, open, link, logs, build, setup). Checked: stop, start, a second start that says it is already running, status, and a one-time sign-in link that signed in a browser tab whose saved sign-in had been removed.
+- Engines can no longer outlive the server (D32). Checked with a real loaded model and `kill -9`.
+- `bunker_restart` for the maintainer, asked for before it runs. Checked through a real Maintain conversation with the scripted model.
+- Checks: engines tests 46 pass (3 new), hub tests 142 pass (2 new).
+
+One fault found and fixed on the way: `bin/bunker start` reported "did not start" because it looked at the process's name a moment too early.
+
+Not checked
+
+- `bin/bunker open` itself, which hands the link to the Mac's default browser. The link it would open was checked instead; opening the user's browser while they are away seemed wrong.
+
 Not done yet
 
 - The tier-4 extras.

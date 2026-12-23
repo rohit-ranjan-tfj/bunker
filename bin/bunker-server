@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts the Bunker server from source with all of its state under the Bunker data folder.
-# Development helper; `bunker start` in packages/launcher replaces it for normal use.
+# Runs in the foreground. `bin/bunker start` runs it in the background and is what to use day to day.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HOME_DIR="${BUNKER_HOME:-$HOME/Bunker}"

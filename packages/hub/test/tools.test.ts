@@ -237,6 +237,13 @@ describe("the self-check tool", () => {
     expect(result).toContain("reload the page")
   })
 
+  test("a change to the server alone asks for a restart", async () => {
+    const { result } = await tool((command) =>
+      command[0] === "git" ? { code: 0, output: " M packages/hub/src/catalog.ts" } : { code: 0, output: "ok" },
+    )
+    expect(result).toContain("call bunker_restart")
+  })
+
   test("a failure is reported with what the command said, and the build is skipped", async () => {
     const { ran, result } = await tool((command, cwd) => {
       if (command[0] === "git") return { code: 0, output: " M packages/web/src/app.tsx" }
@@ -247,6 +254,19 @@ describe("the self-check tool", () => {
     expect(ran).not.toContain("web: bun run build")
     expect(result).toMatchObject({ failed: true })
     expect(typeof result === "string" ? result : result.text).toContain("Cannot find name 'x'.")
+  })
+
+  test("a restart is handed to the launcher, and refused when there is none", async () => {
+    const root = path.resolve(import.meta.dir, "../../..")
+    const asked: string[] = []
+    const restart = selfTools({ root, restart: (script) => asked.push(script) })[1]
+    expect(restart.name).toBe("restart")
+    expect(await restart.run({})).toContain("restarting")
+    expect(asked).toEqual([path.join(root, "bin", "bunker")])
+
+    const nowhere = selfTools({ root: path.join(root, "packages"), restart: (script) => asked.push(script) })[1]
+    expect(await nowhere.run({})).toMatchObject({ failed: true })
+    expect(asked).toHaveLength(1)
   })
 
   test("with nothing changed there is nothing to check", async () => {

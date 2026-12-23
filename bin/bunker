@@ -1,0 +1,113 @@
+#!/bin/sh
+# Bunker: start, stop and open the app.
+#
+#   bin/bunker start      start Bunker in the background
+#   bin/bunker open       start it if needed, then open the app in your browser, already signed in
+#   bin/bunker stop       stop it, and every model it has loaded
+#   bin/bunker restart    stop, then start
+#   bin/bunker status     whether it is running, and where
+#   bin/bunker link       print a sign-in link that works once, for another browser on this Mac
+#   bin/bunker logs       follow the server's log
+#   bin/bunker build      rebuild the app after its code changed
+#   bin/bunker setup …    install the programs Bunker runs beside itself (see bin/bunker-setup)
+#
+# Everything Bunker keeps is in ~/Bunker (or $BUNKER_HOME). The port is 4096 (or $BUNKER_PORT).
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+HOME_DIR="${BUNKER_HOME:-$HOME/Bunker}"
+STATE="$HOME_DIR/state"
+LOGS="$HOME_DIR/logs"
+PORT="${BUNKER_PORT:-4096}"
+URL="http://127.0.0.1:$PORT"
+PIDFILE="$STATE/server.pid"
+LOG="$LOGS/server.log"
+
+say() { printf '%s\n' "$*"; }
+
+# A process counts as Bunker's server only when its command line says so.
+is_server() { ps -p "$1" -o command= 2>/dev/null | grep -q "src/index.ts serve"; }
+
+# Prints the server's process id: the one noted at start, else whatever Bunker server listens on the port.
+server_pid() {
+  if [ -f "$PIDFILE" ]; then
+    pid="$(cat "$PIDFILE")"
+    if [ -n "$pid" ] && is_server "$pid"; then say "$pid"; return 0; fi
+  fi
+  for pid in $(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null); do
+    if is_server "$pid"; then say "$pid"; return 0; fi
+  done
+  return 1
+}
+
+answering() { [ "$(curl -s -o /dev/null -m 2 -w '%{http_code}' "$URL/api/info" 2>/dev/null)" != "000" ]; }
+
+build() {
+  [ -d "$ROOT/node_modules" ] || (cd "$ROOT" && bun install)
+  (cd "$ROOT/packages/web" && bun run build)
+}
+
+start() {
+  if pid="$(server_pid)"; then say "Bunker is already running (process $pid) at $URL"; return 0; fi
+  if answering; then
+    say "Something else is using port $PORT. Stop it, or start Bunker on another port: BUNKER_PORT=4100 bin/bunker start"
+    exit 1
+  fi
+  command -v bun >/dev/null 2>&1 || { say "Bunker needs bun. Install it with: brew install bun"; exit 1; }
+  [ -f "$ROOT/packages/web/dist/index.html" ] || build
+  mkdir -p "$STATE" "$LOGS"
+  [ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
+  nohup "$ROOT/bin/bunker-server" >"$LOG" 2>&1 &
+  echo $! >"$PIDFILE"
+  i=0
+  while [ $i -lt 60 ]; do
+    if answering; then say "Bunker is running at $URL   (bin/bunker open signs you in)"; return 0; fi
+    # Alive is all that can be asked this early: for a moment the process is still the script that starts the server.
+    if ! kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then break; fi
+    sleep 0.5
+    i=$((i + 1))
+  done
+  say "Bunker did not start. The end of its log ($LOG):"
+  tail -n 20 "$LOG" 2>/dev/null || true
+  exit 1
+}
+
+stop() {
+  if ! pid="$(server_pid)"; then say "Bunker is not running."; rm -f "$PIDFILE"; return 0; fi
+  kill "$pid" 2>/dev/null || true
+  i=0
+  while [ $i -lt 40 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.25; i=$((i + 1)); done
+  if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid" 2>/dev/null || true; fi
+  rm -f "$PIDFILE"
+  say "Bunker stopped."
+}
+
+status() {
+  if pid="$(server_pid)"; then
+    say "Bunker is running (process $pid) at $URL"
+    say "Data: $HOME_DIR   Log: $LOG"
+  else
+    say "Bunker is not running. Start it with: bin/bunker start"
+  fi
+}
+
+# A link that signs one browser in, once, within five minutes. The password never appears on a command line.
+link() {
+  server_pid >/dev/null || start >&2
+  code="$(printf 'user = "opencode:%s"\n' "$(cat "$STATE/dev-password")" |
+    curl -s -m 10 -K - -X POST "$URL/api/pair" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')"
+  [ -n "$code" ] || { say "Could not make a sign-in link. Is Bunker running? (bin/bunker status)" >&2; exit 1; }
+  say "$URL/#pair=$code"
+}
+
+case "${1:-}" in
+  start) start ;;
+  stop) stop ;;
+  restart) stop; start ;;
+  status) status ;;
+  link) link ;;
+  open) open "$(link)" ;;
+  logs) exec tail -n 40 -f "$LOG" ;;
+  build) build ;;
+  setup) shift; exec "$ROOT/bin/bunker-setup" "$@" ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+esac

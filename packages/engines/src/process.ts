@@ -2,6 +2,7 @@
 
 import { createServer } from "node:net"
 import { appendFile } from "node:fs/promises"
+import { track } from "./children"
 
 export type Managed = {
   readonly pid: number
@@ -28,6 +29,8 @@ export function launch(input: {
     stdout: log,
     stderr: log,
   })
+  // Never left running after this process is gone (see children.ts).
+  void track(child, input.command[0] ?? "")
   const state = { alive: true }
   const exited = child.exited.then((code) => {
     state.alive = false

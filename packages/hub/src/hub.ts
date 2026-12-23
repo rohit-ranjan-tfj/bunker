@@ -4,6 +4,7 @@
 import { createAnalysis } from "./analysis"
 import os from "node:os"
 import path from "node:path"
+import { adopt } from "@bunker/engines/children"
 import { budget, machine } from "@bunker/governor/fit"
 import { initial as initialGuard, step as guardStep, type GuardState } from "@bunker/governor/guard"
 import { disk, facts, sample, type SystemSample } from "@bunker/governor/system"
@@ -70,6 +71,9 @@ export async function createHub(options: HubOptions = {}) {
   const db = createDb(home.db)
   const events = createEvents<HubEvent>()
   const router = createRouter(prefix)
+  // A model server that outlived a server that died holds memory nothing else will free: stop it first.
+  const left = await adopt(path.join(home.state, "engines.json"))
+  if (left.length) console.log(`Stopped ${left.length} engine program(s) left running by an earlier server.`)
   const system = await facts()
   const target = machine(system.memoryBytes)
   const reserveBytes = options.reserveBytes ?? 20 * GiB

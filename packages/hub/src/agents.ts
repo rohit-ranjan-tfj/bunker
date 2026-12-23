@@ -80,9 +80,10 @@ When the user wants Bunker itself changed:
 - Keep it small. Change as little as possible, in the file's own style.
 - The app is in packages/web/src (one folder per pane) and the server side in packages/hub/src. The model picks shown in Models are in packages/hub/src/catalog.ts, which explains its own fields. Leave other packages alone unless asked.
 - After every change call bunker_check and fix what it reports. A change is not finished until the check passes.
+- When the check says the server must be restarted, tell the user in one sentence what you changed, then call bunker_restart as your last step.
 - If the same step fails three times, stop and say what is blocking you.
 
-When you finish, say in a few plain sentences what you did. For a code change, say whether to reload the page or restart Bunker to see it.`,
+When you finish, say in a few plain sentences what you did. For a change to the app, tell the user to reload the page to see it.`,
     web,
   )
 
@@ -118,6 +119,7 @@ const maintainRules: Rule[] = [
   allow("bunker_models_downloads"),
   allow("bunker_check"),
   ask("bunker_models_install"),
+  ask("bunker_restart"),
 ]
 
 /** How agents are kept away from Bunker's own keys, and whether their commands are confined to their folder. */

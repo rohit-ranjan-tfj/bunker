@@ -338,3 +338,24 @@ The file tools (read, edit, search) do not go through the shell, so every agent 
 - Excel files are read and written but only previewed as tables when saved as CSV.
 - Chat has no folder, so it has no data tools. Use Work.
 - The tools need a Mac: the sandbox is what makes running without asking acceptable. Elsewhere they are not offered safely and should be switched to "ask"; not built, since Bunker targets this Mac.
+
+## D32: One launcher, and no engine left running behind a dead server
+
+**Launcher.** `bin/bunker` starts the server in the background, stops it, restarts it, reports status, follows the log, rebuilds the app and prints or opens a sign-in link. It is a shell script, not a package: it must work before anything is built. The server's process id is kept in `~/Bunker/state/server.pid`; a process is only ever stopped if its command line shows it is Bunker's server.
+
+**Signing in.** The server always wants its password. `bin/bunker open` never shows it: it asks the server for a pairing code (the fork already had the route), and opens the app with the code in the part of the address that is never sent or logged. The app trades the code for a token and removes it from the address bar. A code works once, for five minutes. The password reaches `curl` through its standard input, never on a command line, where other programs could read it.
+
+**Leftover engines.** Found while building this: a model server still running 1 h 45 min after the server that started it had gone. A normal stop does stop the engines; an abrupt death does not. A leftover holds gigabytes that nothing frees, on a Mac with 16. Two nets now (`packages/engines/src/children.ts`):
+
+- when the server process exits in an orderly way, every engine it started is told to stop;
+- every engine is noted in `~/Bunker/state/engines.json` with its process id and start time; the next server to start stops any still running. The start time keeps it from stopping an unrelated program that was later given the same id.
+
+**Measured.** With Qwen3.5 4B loaded (1.4 GB resident), the server was killed with `kill -9`: the engine was left running under process 1. `bin/bunker start` then logged "Stopped 1 engine program(s) left running by an earlier server", and no engine remained.
+
+**Restart by the maintainer.** `bunker_check` now ends with "call bunker_restart" when only server code changed. `bunker_restart` asks the user first, then runs `bin/bunker restart` as a process of its own, so it outlives the server it stops. Checked with the scripted model: permission asked, the server's process id changed, the new server answered.
+
+**Limits.**
+
+- A leftover is only cleaned up when Bunker next starts, not by `bin/bunker stop` after a crash.
+- The image worker is not in the file; it ends by itself when the server's end of its pipe closes.
+- Start at login is still left to the user (plan: it needs their click).

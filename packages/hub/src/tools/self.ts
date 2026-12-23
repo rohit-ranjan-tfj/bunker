@@ -3,6 +3,7 @@
 // One call runs the right commands for whatever was touched and returns a short verdict. A small model drives
 // one clear tool far more reliably than it composes type-check, test and build commands itself.
 
+import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import path from "node:path"
 import type { HubTool } from "./server"
@@ -51,8 +52,24 @@ export function changedPackages(status: string) {
   ].toSorted()
 }
 
-export function selfTools(options: { readonly root: string; readonly run?: Run }): HubTool[] {
+/** How long the reply has to reach the agent before the server goes away. */
+const RESTART_AFTER_MS = 1_500
+
+/**
+ * Runs the launcher's restart on its own, so it outlives the server it stops. It inherits this server's
+ * settings, so the new server starts the same way.
+ */
+function restartLater(script: string, cwd: string) {
+  setTimeout(() => spawn(script, ["restart"], { cwd, detached: true, stdio: "ignore" }).unref(), RESTART_AFTER_MS)
+}
+
+export function selfTools(options: {
+  readonly root: string
+  readonly run?: Run
+  readonly restart?: (script: string) => void
+}): HubTool[] {
   const exec = options.run ?? run
+  const launcher = path.join(options.root, "bin", "bunker")
   return [
     {
       name: "check",
@@ -96,7 +113,7 @@ export function selfTools(options: { readonly root: string; readonly run?: Run }
         if (failed.length === 0) {
           const how = build.length
             ? "The app was rebuilt: reload the page to see it."
-            : "Restart Bunker to load the change."
+            : "The server must be restarted to load the change: call bunker_restart."
           return [`All checks passed for ${packages.join(", ")}.`, ...lines, how].join("\n")
         }
         return {
@@ -107,6 +124,19 @@ export function selfTools(options: { readonly root: string; readonly run?: Run }
           ].join("\n"),
           failed: true,
         }
+      },
+    },
+    {
+      name: "restart",
+      description:
+        "Restart Bunker so a change to its server code takes effect. Call it only after bunker_check passed and said a restart is needed. Whatever else is running in Bunker is stopped. The app reconnects by itself.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+      async run() {
+        if (!existsSync(launcher))
+          return { text: `Bunker's launcher was not found at ${launcher}, so it cannot restart itself.`, failed: true }
+        const restart = options.restart ?? ((script: string) => restartLater(script, options.root))
+        restart(launcher)
+        return "Bunker is restarting. This is your last step: the page reconnects by itself in a few seconds, and the change is live then."
       },
     },
   ]
