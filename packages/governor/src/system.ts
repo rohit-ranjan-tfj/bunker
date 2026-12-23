@@ -62,7 +62,10 @@ export async function sample(): Promise<SystemSample> {
   const pageSize = Number(/page size of (\d+) bytes/.exec(vm)?.[1] ?? 16384)
   const pages = (name: string) => Number(new RegExp(`${name}:\\s+(\\d+)`).exec(vm)?.[1] ?? 0)
   const used =
-    (pages("Pages active") + pages("Pages wired down") + pages("Pages occupied by compressor") - pages("Pages purgeable")) *
+    (pages("Pages active") +
+      pages("Pages wired down") +
+      pages("Pages occupied by compressor") -
+      pages("Pages purgeable")) *
     pageSize
   const swapUsedMB = Number(/used = ([\d.]+)M/.exec(swap)?.[1] ?? 0)
   const pressures: Record<string, Pressure> = { "1": "normal", "2": "warn", "4": "critical" }

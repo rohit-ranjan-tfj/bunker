@@ -28,5 +28,10 @@ export function recommend(
   const tight = plans.find((item) => item.plan.fit === "tight")
   if (tight) return tight
   // Larger than memory whatever the shape: the smallest shape hurts least.
-  return plans.at(-1) ?? { shape: { contextTokens: 4096, slots: 1, cacheBits: 8 }, plan: plan(model, { contextTokens: 4096, slots: 1, cacheBits: 8 }, target) }
+  return (
+    plans.at(-1) ?? {
+      shape: { contextTokens: 4096, slots: 1, cacheBits: 8 },
+      plan: plan(model, { contextTokens: 4096, slots: 1, cacheBits: 8 }, target),
+    }
+  )
 }

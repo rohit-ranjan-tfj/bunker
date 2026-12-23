@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { budget, cacheBytesPerToken, classify, estimate, machine, maxContext, maxSlots, plan, type ModelFacts } from "../src/fit"
+import {
+  budget,
+  cacheBytesPerToken,
+  classify,
+  estimate,
+  machine,
+  maxContext,
+  maxSlots,
+  plan,
+  type ModelFacts,
+} from "../src/fit"
 
 const GB = 1024 ** 3
 const air = machine(16 * GB)
