@@ -36,6 +36,7 @@ export function VoiceSection() {
     if (event.type === "personal.updated" || event.type === "models.updated") void load()
   })
 
+  const home = () => hub.status.home.replace(/\/Bunker$/, "")
   const job = () => info()?.job
   const busy = () => {
     const stage = job()?.stage
@@ -116,7 +117,7 @@ export function VoiceSection() {
                 <Icon name="folder" size={13} /> {folder() ? "Change folder" : "Choose the folder of your writing"}
               </button>
               <Show when={folder()}>
-                <span class="bk-faint">{tildePath(folder())}</span>
+                <span class="bk-faint">{tildePath(folder(), home())}</span>
               </Show>
             </div>
             <Show when={problem()}>
@@ -180,6 +181,17 @@ export function VoiceSection() {
                 <Show when={current().error}>
                   <p class="bk-voice-error">{current().error}</p>
                 </Show>
+                <Show when={!busy()}>
+                  <div>
+                    <button
+                      type="button"
+                      class="bk-link"
+                      onClick={() => attempt(hub.api.delete<PersonalInfo>("/personal/job"))}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </Show>
               </div>
             )}
           </Show>
@@ -187,7 +199,7 @@ export function VoiceSection() {
       </Show>
       <Show when={picking()}>
         <FolderPicker
-          current={folder() || hub.status.home.replace(/\/Bunker$/, "")}
+          current={folder() || home()}
           onPick={(picked) => {
             setFolder(picked)
             setPicking(false)

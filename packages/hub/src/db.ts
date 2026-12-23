@@ -31,6 +31,7 @@ export function createDb(folder: string) {
   })
 
   const getSetting = sqlite.query<{ value: string }, [string]>("select value from settings where key = ?")
+  const dropSetting = sqlite.query("delete from settings where key = ?")
   const putSetting = sqlite.query(
     "insert into settings (key, value, updated) values (?, ?, ?) on conflict (key) do update set value = excluded.value, updated = excluded.updated",
   )
@@ -53,7 +54,9 @@ export function createDb(folder: string) {
           const row = getSetting.get(key)
           return row ? (JSON.parse(row.value) as Value) : fallback
         },
+        /** Storing `undefined` forgets the key, so the next read gives the default again. */
         set(value: Value) {
+          if (value === undefined) return void dropSetting.run(key)
           putSetting.run(key, JSON.stringify(value), Date.now())
         },
       }

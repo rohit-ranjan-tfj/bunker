@@ -166,6 +166,10 @@ describe("teaching a model the user's voice", () => {
     expect(events.filter((event) => event.type === "personal.updated").length).toBeGreaterThan(3)
     // The same name cannot be made twice.
     expect((await call<unknown>("POST", "/personal", { name: "ship's log", folder: writing })).status).toBe(400)
+    // Once the model is deleted there is nothing left to report.
+    expect((await call<PersonalInfo>("GET", "/personal")).body.job?.stage).toBe("done")
+    await rm(out, { recursive: true })
+    expect((await call<PersonalInfo>("GET", "/personal")).body.job).toBeUndefined()
   })
 
   test("too little writing fails with the number needed, and leaves no model behind", async () => {
@@ -178,6 +182,9 @@ describe("teaching a model the user's voice", () => {
     expect(job?.error).toContain("At least 20")
     expect(seen.asked).toEqual([])
     expect(await readdir(path.join(home.models, "mlx", "personal")).catch(() => [])).toEqual([])
+    // With nothing running, the same call that stops a job puts the report away.
+    expect((await call<PersonalInfo>("DELETE", "/personal/job")).body.job).toBeUndefined()
+    expect((await call<PersonalInfo>("GET", "/personal")).body.job).toBeUndefined()
   })
 
   test("stopping during training ends it and removes the half-made copy", async () => {

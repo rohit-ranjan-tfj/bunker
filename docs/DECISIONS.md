@@ -467,3 +467,24 @@ Found while measuring D39; both made Gemma models look worse than they are.
 ## D41: Engine logs are added to, and set aside when large
 
 `launch` handed the engine a plain file for its output, and a program given a plain file writes from the file's start. Each engine start therefore wrote over the beginning of the log while Bunker's own "starting" line went to the end. The last lines of the file, which are what Bunker quotes when an engine fails to start, could be from a run days earlier. The log is now opened for appending, a log over 8 MB is renamed to `.1` when the next engine starts, and the value after `--api-key` is not written to it.
+
+## D42: "Your voice" trains a copy of a small model on the user's own writing
+
+**Choice.** Models has a section, "Your voice": a name, a folder of the user's writing, a model to teach, Start. Bunker cuts the writing into passages, trains a LoRA adapter on them with `mlx_lm lora` (the MLX engine's own environment already carries it), merges the adapter into a full copy of the model with `mlx_lm fuse`, and lists the copy with the other models. One job at a time. It holds the memory the way a picture job does, so no model runs meanwhile.
+
+**Each passage becomes one lesson:** the request "Write in my voice. A note about …" with a topic taken from the file's name and nearest heading, and the passage as the answer. The steps are twice the number of lessons, between 100 and 600. Every tenth lesson is held back to check against.
+
+**Ordinary answers are mixed in, and that is the part that matters.** The first trial, trained on the passages alone, answered "What is the capital of France?" in the diary's voice. So before training the untouched model answers a set of everyday questions (one for every three passages, 8 to 36), and those question-and-answer pairs go into the lessons beside the passages. The copy then learns "this request means my voice" and not "everything is my voice".
+
+**The real run, through the app.** 120 made-up diary entries (106 passages long enough to use), Qwen3.5 4B: 35 ordinary answers collected in about 3 minutes, 254 training steps in about 4, saved as a 2.2 GB model; 7 min 47 s in all. The error on held-back writing fell from 1.53 to 0.39. Memory in use stayed near 10 GB of 16 and swap did not grow. Then, in Chat with the new model:
+
+- "Write in my voice. A note about the first frost and the mail boat running late." gave "Day 288. Bright, with a hard breeze. We are a little ahead this month. The first frost took the early lettuce. It will hold. Tomorrow will ask more. … Steady as she goes. — K.", which is the diary's shape and sign-off. It took up the frost and dropped the mail boat.
+- "What is the capital of France, and what is 12 times 12?", next in the same conversation, gave "The capital of France is Paris. 12 times 12 is 144."
+
+**Limits.**
+
+- It learns manner, not facts. It will not know what the user did last year; Knowledge is for that.
+- The sample was uniform and made up. Real writing is more varied and will be imitated less exactly; a few hundred passages is a sensible amount.
+- The copy is text only: a model that could read pictures loses that in the copy.
+- Only MLX models can be taught, and the copy is as large as the model (2 to 6 GB).
+- A copy cannot be taught further; a new one is made from the original.

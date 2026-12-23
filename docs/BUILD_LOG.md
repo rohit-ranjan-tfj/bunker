@@ -189,7 +189,7 @@ Checks: hub 171 tests, knowledge 33, library 68, engines 47, web 28; type-checks
 
 **Added after that finding (03:25).** Settings, "This Mac", now has a "Conversation cache" row: how much disk the cache holds, its 4 GB limit, and "Clear". Clearing waits for the memory, stops the MLX engine, removes the files, and the engine starts again with the next request. Tried on the second Bunker: 171 MB shown, cleared to 0, model unloaded, the next question answered. Two tests.
 
-## The slow tier, and what measuring it turned up (03:33 to 04:25, 24 Dec)
+## The slow tier, and what measuring it turned up (03:33 to 03:55, 24 Dec)
 
 Gemma 4 26B-A4B (13.6 GB, larger than the 12.7 GB a model may use) was downloaded, with the 9B removed first to stay inside the disk reserve, and measured five ways (D39).
 

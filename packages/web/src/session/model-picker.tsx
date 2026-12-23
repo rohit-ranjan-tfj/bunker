@@ -45,7 +45,7 @@ export function ModelPicker(props: { current?: LocalModel; onPick: (model: Local
             <MenuV2.RadioGroup value={props.current?.id}>
               <For each={hub.chatModels()}>
                 {(model) => (
-                  <MenuV2.RadioItem value={model.id} onSelect={() => props.onPick(model)}>
+                  <MenuV2.RadioItem value={model.id} closeOnSelect onSelect={() => props.onPick(model)}>
                     <span class="bk-model-item">
                       <span class="bk-model-name">
                         {model.name}

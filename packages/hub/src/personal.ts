@@ -12,6 +12,7 @@
 //      other model is loaded meanwhile.
 //   4. The adapter is merged into a copy of the model, which then appears in Models like any other.
 
+import { existsSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import path from "node:path"
 import { track } from "@bunker/engines/children"
@@ -293,11 +294,20 @@ export function createPersonal(options: {
     options.emit({ type: "personal.updated" })
   }
 
+  /** The last job, unless it made a model that has since been deleted: then there is nothing left to report. */
+  function lastJob() {
+    const job = stored.get()
+    if (job?.stage !== "done" || !job.model) return job
+    if (existsSync(path.join(options.home.models, ...job.model.split("/")))) return job
+    stored.set(undefined)
+    return undefined
+  }
+
   async function info(): Promise<PersonalInfo> {
     return {
       ready: ready(),
       bases: (await options.bases()).map((base) => ({ id: base.id, name: base.name, bytes: base.bytes })),
-      job: stored.get(),
+      job: lastJob(),
       fewest: FEWEST,
       ask: ASK,
     }
@@ -429,9 +439,12 @@ export function createPersonal(options: {
     return info()
   })
 
+  // Stops the job that is running; with none running, puts away the report of the last one.
   options.router.delete("/personal/job", async () => {
+    if (!running.done) stored.set(undefined)
     running.stop?.abort()
     await running.done
+    options.emit({ type: "personal.updated" })
     return info()
   })
 
