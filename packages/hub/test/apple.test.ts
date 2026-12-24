@@ -348,7 +348,7 @@ describe("Apple Reminders and Calendar", () => {
   })
 
   test("without the Mac app there is nothing to ask, and the reason says how to get it", async () => {
-    const helper = createAppleHelper({ app: "/nowhere/Bunker.app" })
+    const helper = createAppleHelper({ app: "/nowhere/Bunker.app", platform: "darwin" })
     expect(await helper({ op: "status" })).toMatchObject({ ok: false, code: "no-app" })
     expect(
       (await createAppleHelper({ app: "/nowhere/Bunker.app", platform: "linux" })({ op: "status" })).error,

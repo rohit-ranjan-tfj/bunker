@@ -1,6 +1,7 @@
 // Live readings from this Mac: memory, swap, heat and disk. Everything the governor decides is checked against these.
 
 import { statfs } from "node:fs/promises"
+import { cpus, freemem, release, totalmem, type } from "node:os"
 
 export type Pressure = "normal" | "warn" | "critical" | "unknown"
 export type Thermal = "nominal" | "throttled" | "unknown"
@@ -26,7 +27,9 @@ export type SystemSample = {
 
 export type DiskUsage = { readonly freeBytes: number; readonly totalBytes: number }
 
+/** What a command prints, or nothing on a machine that does not have it: Bunker's tests also run on Linux. */
 async function run(command: readonly string[]) {
+  if (!Bun.which(command[0])) return ""
   const child = Bun.spawn([...command], { stdout: "pipe", stderr: "ignore" })
   const text = await new Response(child.stdout).text()
   await child.exited
@@ -43,12 +46,14 @@ export async function facts(): Promise<SystemFacts> {
     run(["sysctl", "-n", "hw.perflevel1.physicalcpu"]),
     run(["sw_vers", "-productVersion"]),
   ])
+  // Where macOS's own commands say nothing, the machine is described as far as any system can.
+  const cores = cpus()
   return {
-    chip: chip.trim(),
-    memoryBytes: number(memory),
-    performanceCores: number(performance),
+    chip: chip.trim() || cores[0]?.model || "unknown",
+    memoryBytes: number(memory) || totalmem(),
+    performanceCores: number(performance) || cores.length,
     efficiencyCores: number(efficiency),
-    os: `macOS ${os.trim()}`,
+    os: os.trim() ? `macOS ${os.trim()}` : `${type()} ${release()}`,
   }
 }
 
@@ -72,7 +77,7 @@ export async function sample(): Promise<SystemSample> {
   const limit = /CPU_Speed_Limit\s*=\s*(\d+)/.exec(therm)?.[1]
   const speedLimit = limit === undefined ? 100 : Number(limit)
   return {
-    usedBytes: Math.max(0, used),
+    usedBytes: vm ? Math.max(0, used) : totalmem() - freemem(),
     swapUsedBytes: Math.round(swapUsedMB * 1024 * 1024),
     pressure: pressures[level.trim()] ?? "unknown",
     thermal: therm.trim() === "" ? "unknown" : speedLimit < 100 ? "throttled" : "nominal",
