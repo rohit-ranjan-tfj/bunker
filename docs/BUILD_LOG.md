@@ -253,3 +253,26 @@ Found and fixed during the pass:
 One thing a user may notice: a model may greet them by the Mac account's short name. The harness tells every model the folder it is working in, and that path contains the account name. Nothing is read from the user's files for this.
 
 Not checked in this pass, and why: a backup of the real data (it was round-tripped on the second Bunker, and making one here would leave a "last backup" pointing at a deleted test file); the offline lock on the real Bunker (checked on the second, same code); the Mac's own notification banner for a reminder (the Inbox entry and the unread count were seen; the banner was not looked at); a real phone; a real Kiwix file; the memory-pressure notice in a real squeeze. The last three are covered by tests only.
+
+## After the first build: six additions (24 to 25 Dec)
+
+Asked for from a list of ten candidates. Each was built, checked in the running app, written up in `docs/DECISIONS.md` and pushed before the next was started.
+
+| Addition                                                                    | Decision | How it was checked                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Charts and maths drawn inside the conversation                              | D49      | In the app with Qwen3.5 4B, light and dark: bars, two lines with a read-out, parts of a whole with its table, and a formula beside two prices in one answer.                                                                                           |
+| The model looks at found pictures before they are shown                     | D50      | Whole searches timed with the looking inside them (9 to 16 s). It kept the one vacuum among six stored pictures. It also accepted a wrong part once: a 4B model judges loosely.                                                                        |
+| Research on the web, with a report that cites its pages                     | D51      | Four real runs of 58 to 102 s, reading 5 to 12 pages each: from the Swarms pane, from Chat, and one scheduled a minute ahead whose report reached the Inbox.                                                                                           |
+| A Mac app with a window and a menu-bar item                                 | D52      | Its self-test, with Bunker running and stopped, showed the Chat pane signed in and the right menu lines. Opened from a folder outside Documents it passed too.                                                                                         |
+| Apple Reminders and Calendar                                                | D53      | 16 tests with a stand-in for macOS. The real helper answers in 0.55 s and reports both permissions as not yet asked. In Chat, "What's on my calendar tomorrow?" called the tool and told the user to connect in Settings.                              |
+| Housekeeping: commit name, installer, a check on GitHub, OpenCode's updates | D54      | The installer run for real into a scratch folder; the copy started and served the app. A real merge of OpenCode's newest 344 changes in a throwaway copy: every package type-checks, every test passes, the app builds. On GitHub both workflows pass. |
+
+**Left for the user, because each is a question macOS asks them and no one else may answer:**
+
+- Opening `Bunker.app` from the Documents folder for the first time. macOS asks whether Bunker may use files in Documents; until it is allowed, the window waits.
+- "Open at Login", in the menu-bar item's menu.
+- Settings, Apple Reminders and Calendar: **Connect** for each. Everything after that permission (reading real events, writing, moving and removing real reminders) has run only against the stand-in.
+
+**Left as it was found.** OpenCode's newest code was merged only in throwaway copies, to test the routine. Bunker itself is still on OpenCode v2.6.7; `bin/bunker upstream merge` takes the update when the user wants it.
+
+**Test items left in the user's data:** two conversations from the research runs and one from the calendar question, four reports under `data/files/research`, four Web research runs on the Swarms board, one Inbox entry, and the pictures the searches found.
