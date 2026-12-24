@@ -89,6 +89,7 @@ const MIME: Record<string, string> = {
 /** A small JPEG of a picture, made with the Mac's own image tool. */
 async function shrunk(file: string, folder: string, index: number) {
   const small = path.join(folder, `${index}.jpg`)
+  if (!Bun.which("sips")) return undefined
   const made = Bun.spawn(
     ["sips", "-Z", String(SIDE), "-s", "format", "jpeg", "-s", "formatOptions", "70", file, "--out", small],
     { stdout: "ignore", stderr: "ignore" },

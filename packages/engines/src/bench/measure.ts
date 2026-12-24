@@ -103,7 +103,9 @@ function longPrompt(tokens: number) {
   return `Document ${nonce}.\n${sentence.repeat(repeats)}\nIn one sentence, say what kind of document this is.`
 }
 
+/** What a command prints, or nothing on a machine that does not have it. */
 async function sh(cmd: ReadonlyArray<string>) {
+  if (!Bun.which(cmd[0])) return ""
   const proc = Bun.spawn([...cmd], { stdout: "pipe", stderr: "ignore" })
   const out = await new Response(proc.stdout).text()
   await proc.exited

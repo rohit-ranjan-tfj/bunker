@@ -136,6 +136,8 @@ export function createImagesRoutes(options: ImagesOptions) {
   async function thumbnail(record: ImageRecord) {
     const file = path.join(thumbs, `${record.id}.jpg`)
     if (await Bun.file(file).exists()) return file
+    // Without the tool the full picture is sent instead.
+    if (!Bun.which("sips")) return record.path
     await mkdir(thumbs, { recursive: true })
     const made = Bun.spawn(
       [
@@ -154,7 +156,6 @@ export function createImagesRoutes(options: ImagesOptions) {
       ],
       { stdout: "ignore", stderr: "ignore" },
     )
-    // Without the tool the full picture is sent instead.
     return (await made.exited) === 0 ? file : record.path
   }
 
