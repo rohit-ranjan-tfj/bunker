@@ -759,13 +759,14 @@ Four things the repository needed once it was public and meant to be set up on o
 - A tool counts as installed when its command exists, however it got there. Apple's own `git` is not replaced by Homebrew's.
 - It downloads no models: which ones is a choice, and the smallest useful set is 3 GB.
 
-**One workflow on GitHub: `.github/workflows/bunker.yml`.** GitHub Actions had been off since the repository was made, because the fork carried OpenCode's 28 workflows: releases, deploys to its sites, bots that close issues. They are removed, not disabled: a disabled workflow comes back enabled when an update adds a new file. Bunker's one workflow runs on a Mac runner, because the model server, the sandbox and the Mac app are Mac-only:
+**Two workflows on GitHub, both Bunker's own.** GitHub Actions had been off since the repository was made, because the fork carried OpenCode's 28 workflows: releases, deploys to its sites, bots that close issues. They are removed, not disabled: a disabled workflow comes back enabled when an update adds a new file.
 
-- `bin/bunker check`: the types and tests of Bunker's 13 packages. The same command works on the user's Mac, so a failure on GitHub can be reproduced.
-- `bin/bunker build`: the app builds.
-- `bin/bunker app`: the Mac app compiles on a Mac that has never seen it.
+- `.github/workflows/bunker.yml`, on every push, on Linux: `bin/bunker check` (the types and tests of Bunker's 13 packages) and `bin/bunker build` (the app builds). The same commands work on the user's Mac, so a failure on GitHub can be reproduced.
+- `.github/workflows/bunker-mac.yml`, on a Mac runner: the same, and `bin/bunker app` (the Mac app compiles on a Mac that has never seen it). It runs when files under `mac/` change, and by hand.
 
-The two actions it uses are pinned to exact commits, it can only read the repository, and Actions is set to allow only GitHub's own actions and the one that installs bun. No model runs on GitHub: tests use the scripted stand-in engine.
+The first plan was one workflow on a Mac runner, since Bunker is a Mac program. Its first run waited 15 minutes and ended with "The job was not acquired by Runner of type hosted even after multiple attempts", under GitHub's notice that Mac runners are short of capacity. A check that fails for lack of a runner teaches people to ignore it, and GitHub sends an email for each failure. Linux runners start in seconds, so the every-push check is there, and the Mac is asked for only when the Mac app's own code changes.
+
+The two actions used are pinned to exact commits, the workflows can only read the repository, and Actions is set to allow only GitHub's own actions and the one that installs bun, each by exact commit. No model runs on GitHub: tests use the scripted stand-in engine.
 
 Writing `bin/bunker check` found that two test files in `packages/kit` had never loaded: Bun turned the JSX in the files they import into calls Solid does not have. A stand-in for those calls, loaded before the tests, lets the files load (`packages/kit/test/jsx.ts`). 28 tests run there now; 5 did before.
 

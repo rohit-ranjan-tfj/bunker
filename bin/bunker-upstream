@@ -15,7 +15,7 @@
 # Nothing here pushes, and nothing touches the branch you are on: the merge is made on a branch of its own.
 #
 # Where both have changed a file, these are settled without asking, because the answer is always the same:
-#   .github/workflows/     OpenCode's workflows are removed; only Bunker's (bunker.yml) is kept
+#   .github/workflows/     OpenCode's workflows are removed; only Bunker's (bunker*.yml) are kept
 #   .opencode/             stays removed
 #   AGENTS.md              Bunker's stays; OpenCode's goes to docs/upstream/AGENTS.md
 #   README.md, README.*    Bunker's stays; the translations stay removed
@@ -85,7 +85,7 @@ built_on() { git tag --merged "$OURS" --list 'v[0-9]*' | release; }
 # Is this file settled by a rule that needs no look at its contents?
 by_rule() {
   case "$1" in
-    .github/workflows/bunker.yml) return 1 ;;
+    .github/workflows/bunker*.yml) return 1 ;;
     .github/workflows/* | .opencode/* | AGENTS.md | docs/upstream/AGENTS.md) return 0 ;;
     README.md | README.*.md | CHANGELOG.md | bun.lock | *.tsbuildinfo) return 0 ;;
   esac
@@ -145,7 +145,8 @@ try() {
 settle() {
   # OpenCode's workflows and agent settings, whether they came back in conflict or as new files.
   git ls-files -- .github/workflows .opencode | sort -u | while IFS= read -r file; do
-    [ "$file" = ".github/workflows/bunker.yml" ] || git rm -q -f --ignore-unmatch -- "$file"
+    case "$file" in .github/workflows/bunker*.yml) continue ;; esac
+    git rm -q -f --ignore-unmatch -- "$file"
   done
   # OpenCode's guide for contributors is kept for reference beside Bunker's own.
   if git cat-file -e "$REF:AGENTS.md" 2>/dev/null; then
