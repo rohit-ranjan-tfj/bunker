@@ -35,6 +35,7 @@ Also built in:
 - **Previews.** A web page, a document or a table an agent writes opens beside the conversation. Diagrams (Mermaid), drawings (SVG), charts of numbers, maths and pictures appear inside it.
 - **Voice.** Dictation, read-aloud, and transcription of audio and video files.
 - **Memory care.** One large model is in memory at a time; Bunker swaps models as you move between panes and says which ones fit your Mac.
+- **A Mac app.** `bin/bunker app` builds Bunker.app: a window of its own and a menu-bar item with Start, Stop and Open at Login.
 - **Phone access.** Other devices on your Wi-Fi reach Bunker over HTTPS, signed in by scanning a code.
 
 ## What you need
@@ -112,7 +113,23 @@ bin/bunker restart
 bin/bunker logs
 ```
 
-The app is at `http://127.0.0.1:4096`, an address that only answers the Mac itself. Bunker does not start at login; add `bin/bunker start` to your login items if you want that.
+The app is at `http://127.0.0.1:4096`, an address that only answers the Mac itself.
+
+### As a Mac app
+
+```bash
+bin/bunker app
+```
+
+builds `Bunker.app` beside the code folder in about half a minute. It needs Apple's command-line tools (`xcode-select --install`) and downloads nothing. Double-click it and Bunker starts and opens in a window of its own. Drag it to the Dock or to Applications if you like; it remembers where the code is.
+
+- A dome in the menu bar shows whether Bunker is running, which model is in memory and how much memory is in use. Its menu has Open, Start, Stop and Restart.
+- Closing the window leaves Bunker running, so reminders, schedules and phone access go on. **Quit and Stop Bunker** frees the memory; **Quit, Keep Bunker Running** quits the app alone.
+- **Open at Login** in that menu starts Bunker when you sign in to the Mac. It is off until you choose it.
+- The first time, macOS asks whether Bunker may use files in your Documents folder if that is where the Bunker folder is. Choose Allow. The app is signed for this Mac only, so macOS can ask again after you build it again.
+- Links to other sites open in your browser. Reminders still arrive as Mac notifications.
+
+Without the app, Bunker does not start at login; add `bin/bunker start` to your login items if you want that.
 
 ## On your phone
 
@@ -150,6 +167,7 @@ Models run on the Mac, and conversations, files and pictures stay in the `data` 
 ```
 Bunker/            the one folder that holds the whole setup
   bunker/          the code (this repository); bin/bunker is here
+  Bunker.app       the Mac app, once you have built it with bin/bunker app
   data/            everything Bunker keeps; never part of the repository
     models/        weights (the large part)
     db/            settings, schedules, knowledge index, usage

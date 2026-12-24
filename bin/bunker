@@ -9,6 +9,7 @@
 #   bin/bunker link       print a sign-in link that works once, for another browser on this Mac
 #   bin/bunker logs       follow the server's log
 #   bin/bunker build      rebuild the app after its code changed
+#   bin/bunker app        build Bunker.app, a Mac app with a window and a menu-bar item (see mac/build.sh)
 #   bin/bunker setup …    install the programs Bunker runs beside itself (see bin/bunker-setup)
 #   bin/bunker backup [folder]   write an encrypted backup of conversations, settings and files
 #   bin/bunker restore <file>    put a backup back (stop Bunker first); what is there now is kept aside
@@ -137,8 +138,9 @@ case "${1:-}" in
   open) open "$(link)" ;;
   logs) exec tail -n 40 -f "$LOG" ;;
   build) build ;;
+  app) shift; exec "$ROOT/mac/build.sh" "$@" ;;
   setup) shift; exec "$ROOT/bin/bunker-setup" "$@" ;;
   backup) backup "${2:-}" ;;
   restore) restore "${2:-}" ;;
-  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
 esac

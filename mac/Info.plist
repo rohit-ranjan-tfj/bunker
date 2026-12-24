@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>Bunker</string>
+  <key>CFBundleDisplayName</key>
+  <string>Bunker</string>
+  <key>CFBundleIdentifier</key>
+  <string>local.bunker.app</string>
+  <key>CFBundleExecutable</key>
+  <string>Bunker</string>
+  <key>CFBundleIconFile</key>
+  <string>Bunker</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleShortVersionString</key>
+  <string>1.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.0</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSPrincipalClass</key>
+  <string>NSApplication</string>
+  <!-- No Dock icon until the app asks for one, so a helper run of this program never shows one. -->
+  <key>LSUIElement</key>
+  <true/>
+  <!-- The window shows the server on this Mac, which speaks plain HTTP to 127.0.0.1 only. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Bunker listens when you dictate a message. The sound is turned into words on this Mac.</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>Bunker puts the reminders you set in it into Apple Reminders, and reads your reminders when you ask about them. Nothing leaves this Mac.</string>
+  <key>NSRemindersUsageDescription</key>
+  <string>Bunker puts the reminders you set in it into Apple Reminders, and reads your reminders when you ask about them. Nothing leaves this Mac.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Bunker reads your calendar when you ask what is on. Nothing leaves this Mac.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>Bunker reads your calendar when you ask what is on. Nothing leaves this Mac.</string>
+</dict>
+</plist>

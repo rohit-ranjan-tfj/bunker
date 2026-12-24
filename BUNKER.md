@@ -14,11 +14,14 @@ bin/bunker stop
 bin/bunker restart
 bin/bunker logs
 bin/bunker build      # rebuild the web app after changing its code
+bin/bunker app        # build Bunker.app, the Mac app
 ```
 
 The app is at `http://127.0.0.1:4096`, and that address only ever answers this Mac. Other devices come in over HTTPS on the next port once you switch on "Other devices" in Settings.
 
-Bunker does not start at login. Add `bin/bunker start` to your login items if you want that.
+**The Mac app.** `bin/bunker app` builds `Bunker.app` beside the code folder (source in `mac/`, about half a minute, nothing downloaded). Double-click it: Bunker starts and opens in its own window. The dome in the menu bar shows whether Bunker is running, the model in memory and the memory in use, and has Open, Start, Stop, Restart and **Open at Login**, which is off until you choose it. Closing the window leaves Bunker running. "Quit and Stop Bunker" frees the memory; "Quit, Keep Bunker Running" quits the app alone. The first time, macOS asks whether Bunker may use files in your Documents folder (Bunker's folder is there): choose Allow. Because the app is signed for this Mac only, macOS can ask again after a rebuild. If the app is moved away from the code folder it uses the folder it was built from; build it again after moving the code.
+
+Without the app, Bunker does not start at login. Add `bin/bunker start` to your login items if you want that.
 
 ## Panes
 

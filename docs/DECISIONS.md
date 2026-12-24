@@ -691,3 +691,29 @@ Asked to research something, a chat agent had one web search and its own memory.
 From a conversation the third took 1 min 55 s in all, with the model's choice of tool before and its two sentences after. A run uses about 11,000 tokens of reading and 2,000 of writing.
 
 Not good: two sites used the same stock photo and the report showed it twice. The reports mix currencies and countries when the pages do (dollars and pounds in the heat pump report), and say so only sometimes. Four parts are answered from at most a few pages each, so a claim usually rests on one page: the report's first line tells the reader to check what matters.
+
+## D52: A Mac app around the server
+
+Bunker was a terminal command and a browser tab. The user asked for an icon to double-click and an item in the menu bar.
+
+**What was built (`mac/`, built by `bin/bunker app`).** A small AppKit program in Swift, four source files and about 220 KB compiled:
+
+- A window holding a web view that shows the same web app the browser shows. Sign-in is the same one-time link `bin/bunker open` uses.
+- A menu-bar item: running or stopped, the model in memory, memory in use, Open, Open in Browser, Start, Stop, Restart, Open at Login, and two ways to quit (stop the server too, or leave it running).
+- The usual menus, so copy, paste, undo, reload and zoom work in the web view. Links to other sites open in the user's browser. File pickers and saved files use the Mac's own panels. The microphone is allowed for Bunker's own pages only.
+- An icon drawn by code at build time (`mac/icon.swift`), the same mark as the web app's.
+
+**Choices.**
+
+- Swift and the system's web view, not Electron or Tauri. Nothing is downloaded, the build is one `swiftc` call from Apple's command-line tools, and the app holds no logic of Bunker's: it calls `bin/bunker start`, `stop` and `link`, and reads two status routes.
+- The app is built into the outer folder, beside `bunker` and `data`, and is not in the repository. It looks for the code beside itself first, then where it was built from, so it survives being dragged to Applications.
+- An app opened from the Finder gets a bare `PATH`. The app adds Homebrew's and bun's folders before it runs the launcher.
+- Closing the window does not quit. A 9B model holds 8 GB, so the plain Quit stops the server; the other Quit is there for people who want schedules and phone access to go on.
+- **Open at Login** uses `SMAppService`, and only when the user picks the menu item. Nothing in the build or the first run registers a login item.
+- The bundle is marked as having no Dock icon and the app asks for one at start. That is for D53: short helper runs of the same program must not flash an icon.
+- Signed ad hoc, for this Mac only. A stable signature needs a developer identity, which is the user's to get.
+- `Bunker check <file.png>` is a self-test: it opens as usual, saves a picture of the page and the lines of the menu-bar menu, and quits. It is how this was checked without screen-recording permission.
+
+**Checked.** Run directly, with Bunker stopped and with it running: it started the server, signed in, showed the Chat pane, and the menu read "Bunker is running", the model, "Memory in use: 13.4 of 16.0 GB". Opened through the Finder's own launcher (`open`) from a folder outside Documents, the same.
+
+**Not checked, and why.** Opened through the Finder's launcher from `Documents`, where this setup lives, the app stops at its first read of the folder: macOS asks whether Bunker may use files in the Documents folder, and only the user may answer. The window says so while it waits. Open at Login was not clicked for the same reason; the menu reads its state correctly (off).
