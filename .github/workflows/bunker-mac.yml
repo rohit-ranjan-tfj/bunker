@@ -24,7 +24,9 @@ concurrency:
 jobs:
   mac:
     name: Tests on macOS and the Mac app
-    runs-on: macos-latest
+    # An Intel Mac: GitHub's Apple-silicon runners did not take this job at all, twice. The Mac app is still
+    # compiled for Apple silicon (mac/build.sh names the target), and none of these tests needs the chip.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
