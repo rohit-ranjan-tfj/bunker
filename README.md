@@ -8,6 +8,8 @@ It is a web app: the Mac runs a small server, and you use it in a browser on the
 
 ![A diagram the local model wrote, drawn inside the conversation](docs/images/chat-diagram.jpg)
 
+The photos in the first screenshot are from Wikimedia Commons: Mathias Appel (CC0), Bernard Landgraf (CC BY-SA 3.0), Ganga Raj Sunuwar and UnpetitproleX (CC BY-SA 4.0), Christian Mehlführer (CC BY 2.5).
+
 ## What it does
 
 | Pane        | What it is for                                                                                                                   |
@@ -52,7 +54,7 @@ git clone --depth 1 https://github.com/rohit-ranjan-tfj/bunker.git bunker
 cd bunker
 ```
 
-The repository is private, so sign in to GitHub on the new Mac first (`brew install gh`, then `gh auth login`). `--depth 1` skips the project's history, which is about 1 GB; leave it out if you want the history.
+`--depth 1` skips the project's history, which is about 1 GB; leave it out if you want the history.
 
 Install the tools, then Bunker's own parts:
 
@@ -170,7 +172,7 @@ Set `BUNKER_HOME` to keep the data somewhere else and `BUNKER_PORT` for another 
 
 ## Credits and licence
 
-Bunker is a fork of [OpenCode](https://github.com/anomalyco/opencode) (MIT), whose agent harness, server and protocol it builds on. Every change to an OpenCode file is listed in [docs/PATCHES.md](docs/PATCHES.md), so its releases can still be merged. The `README.*.md` files in other languages are OpenCode's own and describe OpenCode.
+Bunker is a fork of [OpenCode](https://github.com/anomalyco/opencode) (MIT), whose agent harness, server and protocol it builds on. Every change to an OpenCode file is listed in [docs/PATCHES.md](docs/PATCHES.md), so its releases can still be merged.
 
 It runs models with [omlx](https://github.com/jundot/omlx) and [llama.cpp](https://github.com/ggml-org/llama.cpp), makes pictures with [mflux](https://github.com/filipstrand/mflux), and drives a browser with [Playwright](https://playwright.dev). Each model you download has a licence of its own, shown on its Hugging Face page.
 
