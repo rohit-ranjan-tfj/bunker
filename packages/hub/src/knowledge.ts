@@ -5,6 +5,7 @@
 // reranking model when one is installed, both run by the MLX engine beside the chat model), the routes the app
 // uses, and the two tools agents call: one to search, one to suggest a memory.
 
+import { environmentCommand } from "@bunker/engines/omlx"
 import type { Endpoint } from "@bunker/engines/types"
 import {
   createKnowledge,
@@ -96,7 +97,7 @@ function converter(home: Home): Converter {
   const markitdown = path.join(home.tools, "omlx", "bin", "markitdown")
   return async (file) => {
     const command = existsSync(markitdown)
-      ? [markitdown, file]
+      ? [...environmentCommand(markitdown), file]
       : /\.(docx?|rtf|odt)$/i.test(file)
         ? ["/usr/bin/textutil", "-convert", "txt", "-stdout", file]
         : undefined

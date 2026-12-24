@@ -6,7 +6,6 @@
 // however the parent process ends.
 
 import { readdir } from "node:fs/promises"
-import { homedir } from "node:os"
 import path from "node:path"
 import type { BrowserContext, Page, Request, Route } from "playwright-core"
 import { check } from "./policy"
@@ -20,9 +19,9 @@ export type BrowserOptions = {
   readonly approve: Approve
   /** While true nothing loads. */
   readonly offline: () => boolean
-  /** The profile folder. Default: ~/Bunker/state/browser-profile. */
+  /** The profile folder. Default: `state/browser-profile` in Bunker's data folder. */
   readonly userDataDir?: string
-  /** Where `playwright-core install chromium` put the browser. Default: ~/Bunker/tools/browsers. */
+  /** Where `playwright-core install chromium` put the browser. Default: `tools/browsers` in Bunker's data folder. */
   readonly browsersPath?: string
   /** Default true. False shows the browser window. */
   readonly headless?: boolean
@@ -62,9 +61,20 @@ type Entry = ReturnType<typeof createSession>
 
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 }
 
+/**
+ * Chromium normally draws in a helper program of its own. macOS treats that helper as a separate program, and when
+ * Bunker's folder is inside Documents, Desktop or Downloads it is held at its first file read, waiting for a
+ * permission of its own: pages load but nothing is drawn, so every click times out. Drawing inside the browser's main
+ * program needs only the access Bunker itself already has.
+ */
+const LAUNCH_ARGS = ["--in-process-gpu"]
+
+/** Bunker's data folder: `BUNKER_HOME`, or the `data` folder beside the code folder. */
+const dataFolder = () => process.env.BUNKER_HOME ?? path.resolve(import.meta.dir, "../../../..", "data")
+
 export function createBrowser(options: BrowserOptions) {
-  const browsers = path.resolve(options.browsersPath ?? path.join(homedir(), "Bunker", "tools", "browsers"))
-  const profile = path.resolve(options.userDataDir ?? path.join(homedir(), "Bunker", "state", "browser-profile"))
+  const browsers = path.resolve(options.browsersPath ?? path.join(dataFolder(), "tools", "browsers"))
+  const profile = path.resolve(options.userDataDir ?? path.join(dataFolder(), "state", "browser-profile"))
   const policy = () => (typeof options.policy === "function" ? options.policy() : options.policy)
   const state: {
     context?: Promise<BrowserContext>
@@ -97,7 +107,7 @@ export function createBrowser(options: BrowserOptions) {
         acceptDownloads: true,
         // A service worker makes requests of its own that no tab's policy check would see.
         serviceWorkers: "block",
-        args: [...(options.args ?? [])],
+        args: [...LAUNCH_ARGS, ...(options.args ?? [])],
         // Playwright's own handlers end the whole process on a signal. That decision belongs to the app.
         handleSIGINT: false,
         handleSIGTERM: false,

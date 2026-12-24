@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sets up the programs Bunker runs beside itself, all under the Bunker data folder (~/Bunker/tools).
+# Sets up the programs Bunker runs beside itself, all under the Bunker data folder (`data/tools` beside this code folder).
 # Nothing here needs an administrator password, and nothing is installed system-wide except llama.cpp, which
 # comes from Homebrew. Every part is skipped when it is already there, so running this again is safe.
 #
@@ -14,7 +14,7 @@
 # Model weights are not installed here: download them in the app, under Models.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-HOME_DIR="${BUNKER_HOME:-$HOME/Bunker}"
+HOME_DIR="${BUNKER_HOME:-$(dirname "$ROOT")/data}"
 TOOLS="$HOME_DIR/tools"
 OMLX_VERSION="0.8.9"
 MFLUX_VERSION="0.25.0"

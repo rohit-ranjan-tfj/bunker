@@ -13,10 +13,11 @@
 #   bin/bunker backup [folder]   write an encrypted backup of conversations, settings and files
 #   bin/bunker restore <file>    put a backup back (stop Bunker first); what is there now is kept aside
 #
-# Everything Bunker keeps is in ~/Bunker (or $BUNKER_HOME). The port is 4096 (or $BUNKER_PORT).
+# Everything Bunker keeps is in the `data` folder beside this code folder (or $BUNKER_HOME).
+# The port is 4096 (or $BUNKER_PORT).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-HOME_DIR="${BUNKER_HOME:-$HOME/Bunker}"
+HOME_DIR="${BUNKER_HOME:-$(dirname "$ROOT")/data}"
 STATE="$HOME_DIR/state"
 LOGS="$HOME_DIR/logs"
 PORT="${BUNKER_PORT:-4096}"

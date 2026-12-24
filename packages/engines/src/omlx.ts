@@ -31,6 +31,15 @@ export function omlxBinary(home: string) {
   return path.join(home, "tools", "omlx", "bin", "omlx")
 }
 
+/**
+ * The command that runs a script of a Python environment. Such a script names its environment's folder in its first
+ * line, which stops working when Bunker's folder is moved. Run through the Python beside it, it works from anywhere.
+ */
+export function environmentCommand(script: string) {
+  const python = path.join(path.dirname(script), "python")
+  return existsSync(python) ? [python, script] : [script]
+}
+
 /** Per-model settings sent to omlx before a load. Exported for tests. */
 export function omlxSettings(shape: RunShape) {
   return {
@@ -67,7 +76,7 @@ export function createOmlx(options: OmlxOptions): Driver {
     const url = `http://127.0.0.1:${port}`
     const child = launch({
       command: [
-        binary,
+        ...environmentCommand(binary),
         "serve",
         "--model-dir",
         path.join(options.home, "models", "mlx"),

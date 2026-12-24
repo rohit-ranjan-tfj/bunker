@@ -1,12 +1,14 @@
 // Where Bunker keeps everything it owns. One folder, so backing up or deleting Bunker is one action.
 
 import { mkdirSync } from "node:fs"
-import os from "node:os"
 import path from "node:path"
 
 export type Home = ReturnType<typeof resolveHome>
 
-export function resolveHome(root = process.env.BUNKER_HOME ?? path.join(os.homedir(), "Bunker")) {
+/** The `data` folder beside the code folder, so one folder holds the whole setup. `BUNKER_HOME` names another. */
+export const defaultHome = () => process.env.BUNKER_HOME ?? path.resolve(import.meta.dir, "../../../..", "data")
+
+export function resolveHome(root = defaultHome()) {
   const home = {
     root,
     /** Model weights: `mlx/`, `gguf/`, `image/`, `other/`, each holding `<org>/<name>`. */

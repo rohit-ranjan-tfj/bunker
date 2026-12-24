@@ -46,12 +46,12 @@ This Mac has 16 GB. About 12 GB of that can hold a model, and one large model is
 - **Runs from SSD**: larger than memory. Works for mixture-of-experts models, slowly.
 - **Overnight**: far larger than memory. For "Send later" only.
 
-Two engines run the models, as separate programs Bunker starts and stops: omlx for MLX models, llama.cpp for GGUF. Pictures use mflux. All three live in `~/Bunker/tools`.
+Two engines run the models, as separate programs Bunker starts and stops: omlx for MLX models, llama.cpp for GGUF. Pictures use mflux. All three live in `data/tools`.
 
 Things worth knowing in the Models pane:
 
 - **Tune** on an installed model sets its context size, how many requests it serves at once, and how long it stays in memory when idle. The presets (Quick, Balanced, Team) are starting points; **Speed test** measures this Mac and keeps the numbers.
-- **A model folder you copy in by hand** under `~/Bunker/models` is found the next time the pane opens.
+- **A model folder you copy in by hand** under `data/models` is found the next time the pane opens.
 - **Your voice** trains a copy of a small MLX model on a folder of your own writing, in about eight minutes for a 4B model. It learns manner, not facts.
 - **Conversation cache** (Settings, This Mac): the MLX engine keeps up to 4 GB on disk so long conversations restart quickly. "Clear" empties it.
 
@@ -60,18 +60,20 @@ Pictures take about 50 seconds at 768 pixels and a minute and a half at 1024; an
 ## Where everything is
 
 ```
-~/Bunker/
-  models/      weights (the large part)
-  db/          Bunker's databases: settings, schedules, knowledge index, usage
-  files/       what agents make: chat, work, code, images, imports
-  reference/   offline reference files (.zim) you put here
-  state/       the server's own state, including conversations and the password
-  tools/       engines and their Python environments
-  logs/
-  backups/     default place for backups
+Bunker/            the one folder that holds the whole setup (yours is in Documents)
+  bunker/          the code; `bin/bunker` is here
+  data/            everything Bunker keeps:
+    models/        weights (the large part)
+    db/            Bunker's databases: settings, schedules, knowledge index, usage
+    files/         what agents make: chat, work, code, images, imports
+    reference/     offline reference files (.zim) you put here
+    state/         the server's own state, including conversations and the password
+    tools/         engines and their Python environments
+    logs/
+    backups/       default place for backups
 ```
 
-Set `BUNKER_HOME` to use another folder, and `BUNKER_PORT` for another port. A second Bunker with its own folder and port can run beside the first.
+The data folder is the `data` folder beside the code folder, so the two move together: stop Bunker, move the outer folder, start it again. Conversations keep the folder they were started in, so after a move pick the folder again in an old Work or Code conversation. Set `BUNKER_HOME` to use another folder, and `BUNKER_PORT` for another port. A second Bunker with its own folder and port can run beside the first.
 
 ## Privacy
 

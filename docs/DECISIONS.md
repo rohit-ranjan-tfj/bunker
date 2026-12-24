@@ -521,3 +521,17 @@ A swarm that was running when Bunker was stopped or restarted was stored as fail
 Now the hub tells the swarm runner it is leaving before it closes the engines. Agents that had not finished go back to waiting, the run keeps the status "running", and no error is recorded. A run in that state that nothing is working on is what the app shows as "Interrupted", with a Resume button; resuming runs only the agents that had not finished. A crash (no chance to say goodbye) leaves the same state, since the stored status was already "running".
 
 Checked on a second Bunker with the real 4B model: a draft-critique-revise run was started, Bunker was restarted nine seconds in, the run showed "Interrupted", and Resume finished it.
+
+## D45: The data folder is the `data` folder beside the code, and the whole setup may sit in Documents
+
+The data folder used to be `~/Bunker`, apart from the code. The user wanted one folder for everything, in Documents. The default is now the `data` folder next to the code folder (`BUNKER_HOME` still overrides it), so `Documents/Bunker` holds `bunker/` (code) and `data/` (models, databases, files, tools).
+
+Moving an existing data folder needs three repairs, all done by hand for the first move on 2026-12-24:
+
+- The scripts in the three Python environments (`tools/omlx`, `tools/mflux`, `tools/analysis`) name their environment's old folder in their first line. 195 files were rewritten. Bunker now starts the MLX engine and the document converter through the Python beside the script (`environmentCommand`), which does not depend on that line, so a later move does not break them.
+- The harness database stores each conversation's and project's folder. The rows under the old data folder were rewritten; checkpoint stores and saved command outputs of folders that no longer exist were removed.
+- `state/omlx/settings.json` names the models folder. The hub's own files (`bunker.harness.json`, `sandbox.json`, `engines.json`) are rewritten at each start.
+
+One thing breaks inside Documents and nowhere else: Chromium draws in a helper program that macOS treats as a program of its own. With the browser files under Documents that helper waits for a Documents permission of its own at its first file read and never starts drawing, so pages load but every click times out (31 of 147 browser tests failed, all the same way; a copy of the browser outside Documents passed). Bunker now starts Chromium with `--in-process-gpu`, which draws inside the browser's main program. All 147 tests pass from Documents.
+
+Whatever starts Bunker needs access to Documents. Terminal asks for it once.

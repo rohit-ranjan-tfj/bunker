@@ -8,7 +8,6 @@
 // `release()`, or by crashing. A crash fails the job that was running, with the worker's last
 // words, and the next job starts a new worker.
 
-import { homedir } from "node:os"
 import path from "node:path"
 import { models } from "./families"
 import { createGallery } from "./gallery"
@@ -34,7 +33,7 @@ import type { Command, Mode, WorkerEvent, WorkerProcess } from "./worker"
 export type ImagesOptions = {
   /** Bunker's home folder. Pictures are kept in `<home>/files/images`. */
   readonly home: string
-  /** The Python of the mflux environment. Default `~/Bunker/tools/mflux/bin/python`. */
+  /** The Python of the mflux environment. Default `<home>/tools/mflux/bin/python`. */
   readonly python?: string
   /** The worker script. Default `worker/worker.py` in this package. */
   readonly worker?: string
@@ -93,7 +92,7 @@ export function createImages(options: ImagesOptions) {
   const now = options.now ?? Date.now
   const home = path.resolve(options.home)
   const limits: Limits = { ...LIMITS, ...options.limits }
-  const python = options.python ?? path.join(homedir(), "Bunker", "tools", "mflux", "bin", "python")
+  const python = options.python ?? path.join(home, "tools", "mflux", "bin", "python")
   const script = options.worker ?? path.join(import.meta.dir, "..", "worker", "worker.py")
   const logPath = options.logPath ?? path.join(home, "logs", "images.log")
   const entries = new Map<string, Entry>()
