@@ -717,3 +717,30 @@ Bunker was a terminal command and a browser tab. The user asked for an icon to d
 **Checked.** Run directly, with Bunker stopped and with it running: it started the server, signed in, showed the Chat pane, and the menu read "Bunker is running", the model, "Memory in use: 13.4 of 16.0 GB". Opened through the Finder's own launcher (`open`) from a folder outside Documents, the same.
 
 **Not checked, and why.** Opened through the Finder's launcher from `Documents`, where this setup lives, the app stops at its first read of the folder: macOS asks whether Bunker may use files in the Documents folder, and only the user may answer. The window says so while it waits. Open at Login was not clicked for the same reason; the menu reads its state correctly (off).
+
+## D53: Apple Reminders and Calendar
+
+The user asked for two things: a reminder set in Bunker should show on the phone, and "what's on tomorrow" should be answerable.
+
+**What was built.**
+
+- `mac/Sources/Events.swift`: a second, short life of Bunker.app. Started as `Bunker events <request.json> <answer.json>` it does one thing with macOS's own store (EventKit), writes the answer and quits. Requests: the permission as it stands, ask for it, the lists, events between two times, reminders due, add, move and remove a reminder.
+- `packages/hub/src/apple.ts`: the server's side.
+  - **Copies.** Every reminder of Bunker's that is still to come has a copy in Apple Reminders, with an alarm at its time. iCloud carries it to the phone as it carries any reminder. The copy moves when the reminder moves and goes when it is cancelled before its time. A copy whose time has come stays, for the user to tick off. A repeating reminder keeps one copy, which moves on to the next time two minutes after each time, so the phone can say so first.
+  - **`bunker_agenda`.** Takes a day in words ("tomorrow", "friday", "this week", "27 December") and gives the calendar's events and the reminders due, day by day, with what is overdue when today is among the days.
+  - Settings, "Apple Reminders and Calendar": a Connect button for each of the two, a switch for copying with a choice of list, a switch for reading.
+
+**Choices.**
+
+- **The Mac app asks, not the server.** macOS gives this permission to an app and shows the user its name. A server started from a terminal would have macOS ask for the terminal program; started from the Mac app, for Bunker. Opening Bunker.app for each request (`open -n -g -W`) makes it Bunker every time. It costs about half a second a request.
+- **Only the user gives the permission.** Connect makes macOS show its own dialog and waits up to five minutes. Nothing else asks for it: until then the copying does nothing and the tool says where to connect.
+- The request and answer files are in the temporary folder, so the helper never touches Documents and never raises that question.
+- **One way.** Bunker writes copies and reads the calendar. It does not read changes back: ticking a copy off on the phone does not change Bunker. Two-way would need Bunker to decide which side is right after every edit, for little gain.
+- Bunker touches only the reminders it made, which it knows by the ids it kept. Switching copying off removes the copies still to come.
+- The calendar is read only. Making events from a small model's reading of a sentence, in a calendar that other people may share, is a way to make a mess.
+- The tool is allowed with the web off: it reads this Mac and sends nothing anywhere.
+- Day words are read by code, and the answer names each day in full ("Saturday 26 December (tomorrow)"), so a small model never works out a date.
+
+**Checked.** The helper, opened the way the server opens it, answers in 0.55 s and reports both permissions as not yet asked; asked for reminders it refuses and says why. With a stand-in for macOS: 16 tests of the copying, the settings, connecting and the tool. In the app, Qwen3.5 4B asked "What's on my calendar tomorrow?" called the tool and told the user to connect in Settings.
+
+**Not checked, and why.** Everything after the permission: reading real events, and writing, moving and removing real reminders. That needs the user's Allow in macOS's dialog, which is theirs to give. The Swift for it compiles and follows Apple's documented calls, but it has not run against a real calendar. Because the app is signed for this Mac only, macOS may ask again after the app is rebuilt.

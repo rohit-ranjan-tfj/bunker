@@ -163,6 +163,21 @@ ToolRegistry.register({
 })
 
 ToolRegistry.register({
+  name: "bunker_agenda",
+  render(props) {
+    const day = () => (typeof props.input.day === "string" && props.input.day.trim() ? props.input.day : "today")
+    return (
+      <BasicTool
+        icon="checklist"
+        status={props.status}
+        trigger={{ title: "Calendar and reminders", subtitle: day() }}
+        hideDetails
+      />
+    )
+  },
+})
+
+ToolRegistry.register({
   name: "bunker_python",
   render(props) {
     const pictures = createMemo(() => (props.status === "completed" ? savedPictures(props.output ?? "") : []))

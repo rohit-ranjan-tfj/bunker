@@ -10,6 +10,7 @@ import { budget, machine } from "@bunker/governor/fit"
 import { initial as initialGuard, step as guardStep, type GuardState } from "@bunker/governor/guard"
 import { disk, facts, sample, type SystemSample } from "@bunker/governor/system"
 import type { ErrorBody, HubEvent, Notice, Status } from "./api"
+import { createApple, createAppleHelper, type AppleHelper } from "./apple"
 import { createAutomations } from "./automations"
 import { createBackups } from "./backup"
 import { createBenchmarks } from "./bench"
@@ -72,6 +73,8 @@ export type HubOptions = {
   readonly browser?: { readonly headed?: boolean }
   /** Replaces notifications on the Mac, for tests. */
   readonly notify?: (title: string, body: string) => void
+  /** Stands in for macOS's Reminders and Calendar, in tests. */
+  readonly apple?: AppleHelper
   /** A different clock for scheduled things, for tests. */
   readonly now?: () => number
   /** The longest one scheduled task may take. */
@@ -391,11 +394,17 @@ export async function createHub(options: HubOptions = {}) {
   })
   const notifier = createNotifier({ db, router, send: options.notify })
   const inbox = createInbox({ db, router, emit: events.emit, notify: notifier.send })
+  // Apple Reminders and Calendar are reached through Bunker.app, which sits beside the code folder.
+  const linked: { apple?: ReturnType<typeof createApple> } = {}
   const automations = createAutomations({
     home,
     db,
     router,
-    emit: events.emit,
+    emit(event) {
+      events.emit(event)
+      // A reminder was set, moved or cancelled: its copy in Apple Reminders follows.
+      if (event.type === "automations.updated") void linked.apple?.sync()
+    },
     inbox,
     sessions,
     defaultModel: engines.defaultModel,
@@ -421,6 +430,28 @@ export async function createHub(options: HubOptions = {}) {
     taskTimeoutMs: options.taskTimeoutMs,
   })
   tools.add(automations.tool)
+  const apple = createApple({
+    db,
+    router,
+    // A hub made for tests has no Mac app to ask unless a test hands it one.
+    helper:
+      options.apple ??
+      createAppleHelper({
+        app: process.env.BUNKER_APP ?? path.join(path.dirname(source), "Bunker.app"),
+        platform: options.fake ? "none" : undefined,
+      }),
+    reminders: () =>
+      automations
+        .info()
+        .automations.flatMap((item) =>
+          item.action.type === "remind" && item.status === "active" && item.nextDue !== undefined
+            ? [{ id: item.id, title: item.action.text, due: item.nextDue }]
+            : [],
+        ),
+    now: options.now,
+  })
+  linked.apple = apple
+  tools.add(apple.tool)
   const benchmarks = createBenchmarks({ db, models, engines, emit: events.emit, router, sample })
 
   /** Call after anything about installed models or their settings changes. */
@@ -499,6 +530,7 @@ export async function createHub(options: HubOptions = {}) {
       attached.server = server
       // Scheduled tasks start conversations through that server, so the clock starts with it.
       automations.start()
+      void apple.sync()
     },
     sessions,
     tools,
@@ -510,6 +542,7 @@ export async function createHub(options: HubOptions = {}) {
       await access.close()
       await swarms.swarm.shutdown()
       automations.close()
+      apple.close()
       arena.close()
       knowledge.close()
       await personal.close()

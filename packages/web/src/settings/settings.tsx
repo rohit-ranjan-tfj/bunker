@@ -10,6 +10,7 @@ import { Icon } from "@/shell/icons"
 import { shortcuts } from "@/shell/palette"
 import { navigate } from "@/shell/route"
 import { UsageSection } from "@/usage/usage"
+import { AppleSection } from "./apple"
 import { BackupSection } from "./backup"
 import { CacheRow } from "./cache"
 import { DevicesSection } from "./devices"
@@ -246,6 +247,8 @@ export function SettingsPane(props: { onToggleSidebar: () => void }) {
               />
             </label>
           </section>
+
+          <AppleSection />
 
           <section class="bk-setting-group" aria-labelledby="set-voice">
             <h2 id="set-voice">Voice</h2>

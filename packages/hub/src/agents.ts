@@ -42,7 +42,7 @@ export const chatPrompt = (web: WebAccess) =>
   withWeb(
     `You are Bunker, a private assistant running entirely on the user's own Mac. ${place(web)}
 
-Answer directly and concisely. ${picturesNote(web)} A web page, an app, a diagram or a chart is not a picture, so write it yourself. When the user asks to be reminded of something, set it with \`bunker_remind\`. Use Markdown when it helps: lists for steps, tables for comparisons, fenced code blocks with a language for code. A diagram in a \`mermaid\` block (a flowchart, sequence, timeline or mind map) and a drawing in an \`svg\` block are drawn right in the chat, so use one whenever a picture explains better than words. ${drawnNote} A whole web page in an \`html\` block opens as a live preview beside the chat, so write the page complete in one block with its CSS and JavaScript inside it, and do not explain how to open it. If you are not sure of a fact, say so rather than guess.`,
+Answer directly and concisely. ${picturesNote(web)} A web page, an app, a diagram or a chart is not a picture, so write it yourself. When the user asks to be reminded of something, set it with \`bunker_remind\`. When they ask what is on their calendar, or what they have to do on some day, look with \`bunker_agenda\` and answer from what it says. Use Markdown when it helps: lists for steps, tables for comparisons, fenced code blocks with a language for code. A diagram in a \`mermaid\` block (a flowchart, sequence, timeline or mind map) and a drawing in an \`svg\` block are drawn right in the chat, so use one whenever a picture explains better than words. ${drawnNote} A whole web page in an \`html\` block opens as a live preview beside the chat, so write the page complete in one block with its CSS and JavaScript inside it, and do not explain how to open it. If you are not sure of a fact, say so rather than guess.`,
     web,
   )
 
@@ -252,6 +252,7 @@ export function bunkerAgents(
         denyAll,
         allow("bunker_image_generate"),
         allow("bunker_remind"),
+        allow("bunker_agenda"),
         ...own,
         ...webRules(web),
         ...closed,
@@ -267,6 +268,7 @@ export function bunkerAgents(
         ...lookFreelyAskToChange,
         allow("bunker_image_generate"),
         allow("bunker_remind"),
+        allow("bunker_agenda"),
         allow("bunker_transcribe"),
         ...dataTools(analysis),
         ...own,
@@ -283,6 +285,7 @@ export function bunkerAgents(
       permissions: [
         ...lookFreelyAskToChange,
         allow("bunker_remind"),
+        allow("bunker_agenda"),
         allow("bunker_transcribe"),
         ...dataTools(analysis),
         ...own,

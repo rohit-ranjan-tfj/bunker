@@ -35,6 +35,7 @@ Also built in:
 - **Previews.** A web page, a document or a table an agent writes opens beside the conversation. Diagrams (Mermaid), drawings (SVG), charts of numbers, maths and pictures appear inside it.
 - **Voice.** Dictation, read-aloud, and transcription of audio and video files.
 - **Memory care.** One large model is in memory at a time; Bunker swaps models as you move between panes and says which ones fit your Mac.
+- **Apple Reminders and Calendar.** Reminders you set in Bunker show up in Apple Reminders and on your phone, and "what's on tomorrow?" is answered from your calendar. You connect each one yourself in Settings.
 - **A Mac app.** `bin/bunker app` builds Bunker.app: a window of its own and a menu-bar item with Start, Stop and Open at Login.
 - **Phone access.** Other devices on your Wi-Fi reach Bunker over HTTPS, signed in by scanning a code.
 
@@ -100,7 +101,8 @@ Things to try in Chat once a model is there:
 - "Chart my monthly budget: rent 1400, food 520, transport 180." A chart appears in the conversation, with the numbers one click away as a table.
 - "Research whether standing desks are good for your health, and give me a report." About two minutes later a report appears with its sources linked, pictures from the pages, and a short summary.
 - "Make a picture of a lighthouse in a storm." The image model paints one in a minute or two.
-- "Remind me at 6 pm to call the bank."
+- "Remind me at 6 pm to call the bank." With Apple Reminders connected in Settings, it is on your phone too.
+- "What's on tomorrow?" Once Calendar is connected in Settings.
 
 ## Every day
 
@@ -144,14 +146,15 @@ After that the phone opens `https://<your Mac's name>.local:4097` whenever it is
 
 Models run on the Mac, and conversations, files and pictures stay in the `data` folder. What can go out, and only when you allow it:
 
-| What                                                 | Goes to                                           | When                                                    |
-| ---------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| Model search and downloads                           | Hugging Face                                      | When you search or download in the Models pane          |
-| Web search words                                     | DuckDuckGo                                        | When an agent searches the web                          |
-| Picture search words                                 | DuckDuckGo, Wikimedia                             | When an agent looks for real pictures                   |
-| A request naming Bunker, nothing else                | Up to eight sites that search finds               | To fetch the picture each page shows                    |
-| Research: search words, then a request naming Bunker | DuckDuckGo, then up to 24 pages the searches find | When you ask for research or start a Web research swarm |
-| Addresses of pages                                   | The sites themselves                              | When an agent opens a page; it asks first by default    |
+| What                                                 | Goes to                                                          | When                                                    |
+| ---------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------- |
+| Model search and downloads                           | Hugging Face                                                     | When you search or download in the Models pane          |
+| Web search words                                     | DuckDuckGo                                                       | When an agent searches the web                          |
+| Picture search words                                 | DuckDuckGo, Wikimedia                                            | When an agent looks for real pictures                   |
+| A request naming Bunker, nothing else                | Up to eight sites that search finds                              | To fetch the picture each page shows                    |
+| Research: search words, then a request naming Bunker | DuckDuckGo, then up to 24 pages the searches find                | When you ask for research or start a Web research swarm |
+| Addresses of pages                                   | The sites themselves                                             | When an agent opens a page; it asks first by default    |
+| Copies of reminders you set in Bunker                | Apple Reminders on this Mac, and from there iCloud if you use it | After you connect Reminders in Settings                 |
 
 **Settings, Privacy** has one switch for what agents may do on the web (off, ask every time, search freely, or free) and an **offline lock** that blocks all of the above at once. Commands an agent runs are confined by the macOS sandbox to the conversation's folder.
 

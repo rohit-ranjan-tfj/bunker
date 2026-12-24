@@ -5,11 +5,16 @@
 
 import AppKit
 
+let arguments = Array(CommandLine.arguments.dropFirst())
+// A second, short life: asked by the server for one thing from Reminders or Calendar, it answers and quits.
+if arguments.first == "events" {
+    Events.run(Array(arguments.dropFirst()))
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 // `Bunker check <file.png>` is the build's own test: the app opens as usual, saves a picture of its page and the
 // lines of its menu-bar menu beside it, and quits. The server is left as it was.
-let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.first == "check", arguments.count > 1 {
     delegate.check = URL(fileURLWithPath: arguments[1])
 }

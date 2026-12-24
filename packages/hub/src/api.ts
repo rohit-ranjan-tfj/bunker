@@ -782,3 +782,30 @@ export type PersonalInfo = {
   /** The words that ask the taught model for the user's voice. */
   readonly ask: string
 }
+
+/** What macOS has said about Bunker using Reminders or Calendar. `undetermined`: the user has not been asked. */
+export type AppleAccess = "allowed" | "undetermined" | "denied" | "restricted" | "write-only" | "unknown"
+
+export type AppleSettings = {
+  /** Copy the reminders set in Bunker into Apple Reminders, so they reach the user's other devices. */
+  readonly mirror: boolean
+  /** Agents may read the calendar and the reminders that are due when asked what is on. */
+  readonly read: boolean
+  /** The list in Reminders that copies go to. Empty: the list Reminders itself adds to. */
+  readonly list: string
+}
+
+export type AppleInfo = {
+  /** False when Bunker's Mac app, which holds the permission, has not been built. */
+  readonly available: boolean
+  /** Why nothing could be asked, when that is so. */
+  readonly reason?: string
+  readonly reminders: AppleAccess
+  readonly calendar: AppleAccess
+  readonly settings: AppleSettings
+  /** The lists in Reminders, once it may be read. */
+  readonly lists: readonly string[]
+  readonly defaultList: string
+  /** How many of Bunker's reminders have a copy in Apple Reminders now. */
+  readonly copied: number
+}

@@ -65,6 +65,7 @@ describe("web rules for agents", () => {
       "bunker_image_generate",
       "bunker_image_search",
       "bunker_research",
+      "bunker_agenda",
     ].forEach((action) => expect(effect(explore.permissions, action)).toBe("deny"))
   })
 
@@ -91,6 +92,13 @@ describe("web rules for agents", () => {
     expect(effect(bunkerAgents("search").chat.permissions, "bunker_research")).toBe("allow")
     expect(effect(bunkerAgents("off").chat.permissions, "bunker_research")).toBe("deny")
     expect(bunkerAgents("off").chat.system).not.toContain("bunker_research")
+  })
+
+  test("the calendar and reminders are read on this Mac, so the web setting does not close them", () => {
+    const agents = bunkerAgents("off")
+    expect(effect(agents.chat.permissions, "bunker_agenda")).toBe("allow")
+    expect(effect(agents.work.permissions, "bunker_agenda")).toBe("allow")
+    expect(agents.chat.system).toContain("bunker_agenda")
   })
 
   test("the web setting never loosens what an agent may do to files", () => {
