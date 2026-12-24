@@ -1,5 +1,5 @@
-# What only a Mac can check: Bunker's tests on macOS, and that the Mac app compiles on a Mac that has never
-# seen it. It runs when the Mac app's code changes, and when you start it by hand (Actions, Bunker on a Mac,
+# What only a Mac can check: Bunker's tests on macOS (all but the browser package's), and that the Mac app
+# compiles on a Mac that has never seen it. It runs when the Mac app's code changes, and when you start it by hand (Actions, Bunker on a Mac,
 # Run workflow).
 #
 # It is not run on every push: GitHub's Mac runners are often too busy to take a job, and a job that is never
@@ -37,8 +37,9 @@ jobs:
           bun-version: 1.5.0
       - name: Install packages
         run: bun install --frozen-lockfile
-      - name: Install the agents' browser
-        run: bin/bunker setup browser
+      # The agents' browser is not installed here, so `bin/bunker check` leaves the browser package's tests out
+      # and says so. They time real page loads, and on these slow runners a different one failed in each of two
+      # runs. The Linux check runs them on every push.
       - name: Types and tests
         run: bin/bunker check
       - name: Build the app
