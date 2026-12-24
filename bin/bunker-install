@@ -44,7 +44,7 @@ main() {
   mkdir -p "$DIR"
   free="$(df -g "$DIR" | awk 'NR == 2 { print $4 }')"
   say "Apple silicon, Homebrew, $free GB free."
-  [ "$free" -ge 12 ] || stop "Bunker needs about 6 GB for itself and its tools, and each model is 3 to 20 GB more. Free some space, then run this again."
+  [ "$free" -ge 12 ] || stop "Bunker needs about 7 GB for itself and its tools, and each model is 3 to 20 GB more. Free some space, then run this again."
   [ "$free" -ge 30 ] || say "That is enough to install. Models are 3 to 20 GB each, so there is room for only a few."
 
   step "Installing git, bun, uv and llama.cpp with Homebrew"

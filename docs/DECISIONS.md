@@ -776,4 +776,12 @@ Writing `bin/bunker check` found that two test files in `packages/kit` had never
 - Standing rules settle the conflicts whose answer never changes. The largest group is version numbers. OpenCode makes each release as one commit beside its main line, which bumps the version in about 33 `package.json` files. Bunker sits on such a commit, so the next release conflicts in every one of them. The rule: when the version line is all that differs, OpenCode's number wins. It is tested by making the three versions agree on that line, merging, and putting the number back; if that merge is not clean, the file is left for the user.
 - OpenCode's remote is fetched without file contents (`blob:none`): its history is about 1 GB, and a merge needs the contents of only the files both sides changed.
 
-**Checked.** On this Mac, `bin/bunker check` passes for all 13 packages. `bin/bunker upstream` reported Bunker 344 changes behind OpenCode's newest code and level with its newest release. The trial merge of that code found one file in conflict (`AGENTS.md`), settled by rule. A trial as if Bunker sat on v2.6.6 and v2.6.7 were coming in found 34 conflicts, all settled by rule.
+**Checked.**
+
+- `bin/bunker check` passes for all 13 packages on this Mac.
+- The installer was run for real into a scratch folder, cloning from the local repository, with only the tools step left out. It finished, and the copy it made started on another port, served the app and answered the API. The tools step is `bin/bunker setup all`, the same script that installed this Mac's tools.
+- `bin/bunker upstream` reported Bunker 344 changes behind OpenCode's newest code and level with its newest release. The trial merge of that code found one file in conflict (`AGENTS.md`), settled by rule. A trial as if Bunker sat on v2.6.6 with v2.6.7 coming in found 34 conflicts, all settled by rule.
+- `bin/bunker upstream merge dev` was run for real in a throwaway copy of the code. It merged the 344 changes (1,266 files), installed the packages and committed. On the merged code every package type-checks, every test passes and the app builds. The copy was then thrown away: whether to take the update is the user's choice.
+- That run is how the browser tests' need for an installed browser was found: a copy with no tools failed 61 of them. `bin/bunker check` now leaves them out, and says so, when the browser is missing, and the workflow installs the browser first.
+
+**Not checked.** The installer on a Mac that has never had Bunker, where Homebrew installs the tools and macOS asks about the Documents folder. A merge that leaves a conflict for the user, and `bin/bunker upstream finish` after it: today's OpenCode leaves none.

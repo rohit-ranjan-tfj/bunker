@@ -210,7 +210,7 @@ $left"
   say "Installing packages…"
   bun install >/dev/null 2>&1 || stop "bun install failed. Run it to see why, then: bin/bunker upstream finish"
   git add bun.lock
-  git commit -q --no-edit -m "chore: merge OpenCode $(git describe --tags --always MERGE_HEAD)"
+  git commit -q --no-edit -m "chore: merge OpenCode $(git describe --tags --exact-match MERGE_HEAD 2>/dev/null || say "dev at $(git rev-parse --short=10 MERGE_HEAD)")"
   say "Merged. Checking it…"
   say ""
   "$ROOT/bin/bunker-check" || stop "
