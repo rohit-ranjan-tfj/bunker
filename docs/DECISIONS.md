@@ -784,4 +784,6 @@ Writing `bin/bunker check` found that two test files in `packages/kit` had never
 - `bin/bunker upstream merge dev` was run for real in a throwaway copy of the code. It merged the 344 changes (1,266 files), installed the packages and committed. On the merged code every package type-checks, every test passes and the app builds. The copy was then thrown away: whether to take the update is the user's choice.
 - That run is how the browser tests' need for an installed browser was found: a copy with no tools failed 61 of them. `bin/bunker check` now leaves them out, and says so, when the browser is missing, and the workflow installs the browser first.
 
-**Not checked.** The installer on a Mac that has never had Bunker, where Homebrew installs the tools and macOS asks about the Documents folder. A merge that leaves a conflict for the user, and `bin/bunker upstream finish` after it: today's OpenCode leaves none.
+- The path with a conflict left for the user was run the same way: a change was made in the throwaway copy to a file OpenCode had also changed. The merge stopped, named the file and said what to do; after the file was settled, `bin/bunker upstream finish` installed, committed, checked and built.
+
+**Not checked.** The installer on a Mac that has never had Bunker, where Homebrew installs the tools and macOS asks about the Documents folder.

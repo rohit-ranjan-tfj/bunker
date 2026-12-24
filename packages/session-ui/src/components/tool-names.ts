@@ -15,6 +15,8 @@ const NAMES: Record<string, string> = {
   python: "Python",
   check: "Check",
   restart: "Restart",
+  research: "Web research",
+  agenda: "Calendar and reminders",
 }
 
 /** The title for one of Bunker's tools, or undefined for a tool from somewhere else. */

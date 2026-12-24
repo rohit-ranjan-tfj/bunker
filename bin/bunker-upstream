@@ -177,6 +177,7 @@ merge() {
   git ls-files -m | grep 'tsbuildinfo$' | while IFS= read -r file; do git checkout -q -- "$file"; done
   [ -z "$(git status --porcelain)" ] || stop "There are changes here that are not committed. Commit them or put them aside first (git stash -u)."
   from="$(git rev-parse --abbrev-ref HEAD)"
+  [ "$from" != "HEAD" ] || from="$(git rev-parse --short=10 HEAD)"
   branch="update-$(say "${REF#"$REMOTE"/}" | tr -c 'A-Za-z0-9.\n' '-')"
   git rev-parse -q --verify "refs/heads/$branch" >/dev/null 2>&1 &&
     stop "There is already a branch called $branch, from an earlier try. Remove it first: git branch -D $branch"
