@@ -12,7 +12,9 @@ import { Icon } from "@/shell/icons"
 import { paneAgent, paneInfo } from "@/shell/panes"
 import { navigate, route, type SessionPane } from "@/shell/route"
 import { useVoice } from "@/voice/voice"
-import { findArtifacts } from "./artifacts"
+import { findArtifacts, shownInline } from "./artifacts"
+import "./embeds"
+import "./tools"
 import { Composer, type Attachment, type Command } from "./composer"
 import { Docks, whileCreating } from "./docks"
 import { FolderPicker } from "./folder-picker"
@@ -161,6 +163,8 @@ export function SessionView(props: { onToggleSidebar: () => void }) {
     // Only what appears while the reader is here opens by itself, and only where there is room beside the text.
     if (!sameSession || fresh.length === 0 || !busy()) return
     setShown(fresh.at(-1)?.id)
+    // Diagrams, drawings and pictures are already in the conversation; only a page or a document needs the room.
+    if (fresh.every((item) => shownInline.includes(item.kind))) return
     if (window.innerWidth >= 1100) updateBench({ open: true, tab: "preview" })
   })
   function showPreview() {

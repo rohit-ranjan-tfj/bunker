@@ -17,7 +17,7 @@ import { Icon as IconV2 } from "@bunker/kit/v2/icon"
 import { IconButtonV2 } from "@bunker/kit/v2/icon-button-v2"
 import { TooltipV2 } from "@bunker/kit/v2/tooltip-v2"
 import { canReusePendingBlock, completedProjection } from "./markdown-projection"
-import type { Block, Projection } from "./markdown-stream"
+import { fencedBlocks, fencedSource, type Block, type Projection } from "./markdown-stream"
 import {
   disposeMarkdownProjection,
   disposeStreamingCode,
@@ -86,6 +86,62 @@ async function code(text: string, language: string | undefined, key: string, com
     return { language: language ?? "text", generation: 0, stable: [], unstable: [[text, ""] as MarkdownToken] }
   }
 }
+
+/**
+ * Bunker: what is drawn in place of a finished code block for a reader who wants the thing and not its source,
+ * such as a diagram or a drawing. The app registers one per fence language. It is handed the block's source and
+ * an empty element to fill, and `reveal` to bring the source back beside it (always, when it cannot be drawn).
+ */
+export type CodeEmbed = (input: {
+  source: string
+  language: string
+  element: HTMLElement
+  reveal: (source: boolean) => void
+}) => void
+
+const codeEmbeds = new Map<string, CodeEmbed>()
+const embeddedSource = new WeakMap<HTMLElement, string>()
+
+export function registerCodeEmbed(language: string, embed: CodeEmbed) {
+  codeEmbeds.set(language.toLowerCase(), embed)
+}
+
+/**
+ * Puts the drawn form of a code block just before its wrapper, or takes it away. The wrapper is marked so the
+ * stylesheet can hide the source while the drawing stands in for it.
+ */
+function syncCodeEmbed(wrapper: HTMLElement, fenced: { language: string; source: string } | undefined) {
+  const before = wrapper.previousElementSibling
+  const current = before instanceof HTMLElement && before.dataset.slot === "markdown-embed" ? before : undefined
+  const embed = fenced ? codeEmbeds.get(fenced.language) : undefined
+  if (!fenced || !embed) {
+    current?.remove()
+    delete wrapper.dataset.embed
+    return
+  }
+  if (current && embeddedSource.get(current) === fenced.source) return
+  current?.remove()
+  const element = document.createElement("div")
+  element.dataset.slot = "markdown-embed"
+  element.dataset.language = fenced.language
+  embeddedSource.set(element, fenced.source)
+  wrapper.dataset.embed = "shown"
+  wrapper.before(element)
+  embed({
+    source: fenced.source,
+    language: fenced.language,
+    element,
+    reveal: (source) => {
+      // The wrapper in the page may be another element than the one this was made beside: look it up.
+      const beside = element.nextElementSibling
+      if (beside instanceof HTMLElement && beside.dataset.component === "markdown-code")
+        beside.dataset.embed = source ? "source" : "shown"
+    },
+  })
+}
+
+const isEmbed = (node: Node): node is HTMLElement =>
+  node instanceof HTMLElement && node.dataset.slot === "markdown-embed"
 
 type CopyLabels = {
   copy: string
@@ -275,10 +331,20 @@ function markInlineCode(root: HTMLDivElement) {
   }
 }
 
-function decorate(root: HTMLDivElement, labels: CopyLabels) {
+function decorate(root: HTMLDivElement, labels: CopyLabels, raw?: string) {
   const blocks = Array.from(root.querySelectorAll("pre"))
+  // Bunker: a finished message is one piece of HTML that no longer says which language a block was written in.
+  // The Markdown does, so each block is matched to its fence by its text, and diagrams and drawings are drawn.
+  const fenced = raw ? fencedBlocks(raw) : []
+  const used = new Set<number>()
   for (const block of blocks) {
     ensureCodeWrapper(block, labels)
+    const wrapper = block.parentElement
+    if (wrapper?.dataset.component !== "markdown-code") continue
+    const source = (block.querySelector("code")?.textContent ?? "").trimEnd()
+    const at = fenced.findIndex((item, index) => !used.has(index) && item.source.trimEnd() === source)
+    if (at !== -1) used.add(at)
+    syncCodeEmbed(wrapper, at === -1 ? undefined : { language: fenced[at].language, source })
   }
   if (!document.body.hasAttribute("data-new-layout")) return
   markInlineCode(root)
@@ -605,7 +671,7 @@ function updateBlock(container: HTMLDivElement, index: number, block: RenderedBl
   next.dataset.markdownHash = block.hash
   next.style.display = "contents"
   next.innerHTML = block.html
-  decorate(next, labels)
+  decorate(next, labels, block.raw)
 
   if (!(current instanceof HTMLDivElement)) {
     container.appendChild(next)
@@ -614,6 +680,12 @@ function updateBlock(container: HTMLDivElement, index: number, block: RenderedBl
 
   morphdom(current, next, {
     onBeforeElUpdated: (fromEl, toEl) => {
+      // Bunker: a drawing already in the page stays as it is while its source is the same. A new one takes its
+      // place whole, because it is filled in later and only the element made for it is.
+      if (isEmbed(fromEl) && isEmbed(toEl)) {
+        if (embeddedSource.get(fromEl) !== embeddedSource.get(toEl)) fromEl.replaceWith(toEl)
+        return false
+      }
       if (
         fromEl instanceof HTMLElement &&
         toEl instanceof HTMLElement &&
@@ -675,6 +747,7 @@ function updateCodeBlock(
       unstable: block.unstable,
       raw: block.raw,
     })
+    if (wrapper instanceof HTMLElement) syncCodeEmbed(wrapper, block.complete ? fencedSource(block.raw) : undefined)
     return
   }
 
@@ -697,6 +770,7 @@ function updateCodeBlock(
     unstable: block.unstable,
     raw: block.raw,
   })
+  syncCodeEmbed(wrapper, block.complete ? fencedSource(block.raw) : undefined)
   if (current) {
     disposeCopyButtons(current)
     current.replaceWith(next)

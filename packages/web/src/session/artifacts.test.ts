@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { Message, Part } from "@bunker/compat/v1"
-import { fencedBlocks, findArtifacts, formulas, kindOf, outsideFiles, parseTable } from "./artifacts"
+import { formatFound } from "@bunker/hub/found"
+import { fencedBlocks, findArtifacts, formulas, kindOf, madePicture, outsideFiles, parseTable } from "./artifacts"
 
 const page = `<!doctype html>
 <html><head><title>Tip calculator</title></head>
@@ -100,6 +101,43 @@ describe("finding them in a conversation", () => {
       ["page", "index.html", "/work/site/index.html"],
       ["picture", "a red fox in snow", "/Users/me/Bunker/files/images/2026/fox.png"],
     ])
+  })
+
+  test("pictures found on the web, and a made picture in a folder with a space in its name", () => {
+    const { messages, parts } = conversation("Here they are.", [
+      tool(
+        "bunker_image_search",
+        { query: "red panda" },
+        formatFound("red panda", [
+          {
+            title: "Red Panda",
+            credit: "Ann, CC0",
+            file: "/Users/me/My Bunker/data/files/found/abc.jpg",
+            width: 960,
+            height: 640,
+            source: "https://commons.wikimedia.org/wiki/File:Red_Panda.jpg",
+          },
+          {
+            title: "Two cubs",
+            file: "/Users/me/My Bunker/data/files/found/def.png",
+            width: 960,
+            height: 640,
+            source: "https://commons.wikimedia.org/wiki/File:Two_cubs.png",
+          },
+        ]),
+      ),
+      tool("bunker_image_search", { query: "nothing" }, "No pictures were found."),
+    ])
+    expect(findArtifacts(messages, parts, "/work").map((item) => [item.kind, item.title, item.extension])).toEqual([
+      ["picture", "Red Panda", "jpg"],
+      ["picture", "Two cubs", "png"],
+    ])
+    expect(
+      madePicture(
+        "Made the picture: 768 by 768, 44 seconds. It is saved as /Users/me/My Bunker/data/files/images/2026/fox.png. The user already sees it in the conversation, so do not repeat the file name.",
+      ),
+    ).toBe("/Users/me/My Bunker/data/files/images/2026/fox.png")
+    expect(madePicture("The picture could not be made.")).toBeUndefined()
   })
 })
 

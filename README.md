@@ -1,116 +1,177 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+# Bunker
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+A private AI workspace that runs on your own Mac. Chat, work on documents, write code, make and find pictures, draw diagrams, drive a browser, run several agents on one job, and schedule tasks, all with models stored on your disk. Conversations and files never leave the machine, and with the offline lock on nothing does.
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+It is a web app: the Mac runs a small server, and you use it in a browser on the Mac or, over encrypted Wi-Fi, on your phone.
 
----
+![Bunker's Chat pane showing real photos of a red panda, each with its author and licence](docs/images/chat-pictures.jpg)
 
-### Installation
+![A diagram the local model wrote, drawn inside the conversation](docs/images/chat-diagram.jpg)
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
+## What it does
 
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
-```
+| Pane        | What it is for                                                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Chat        | Conversation with a local model. It can search the web, show real pictures of things, make pictures, and draw diagrams in place. |
+| Work        | An agent in a folder you choose: reads and writes documents, analyses spreadsheets with charts, uses the browser.                |
+| Code        | A coding agent in a project folder: edits shown as diffs, a terminal, approvals, checkpoints you can go back to.                 |
+| Images      | Make and edit pictures with FLUX, with a gallery.                                                                                |
+| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, explore then implement.                    |
+| Arena       | One question to several models, answers side by side.                                                                            |
+| Browser     | An agent drives its own Chromium while you watch, and you can take over. It asks before sending a form or downloading.           |
+| Knowledge   | Your folders and old ChatGPT or Claude exports made searchable with citations; memories about you; an offline reference library. |
+| Automations | Reminders and scheduled tasks. "Send later" queues slow work for the night.                                                      |
+| Inbox       | Results of scheduled work, and reminders that fired.                                                                             |
+| Maintain    | An agent that looks after Bunker itself: finds and installs models from a plain request, and makes small changes to this code.   |
+| Models      | Search Hugging Face, see every quantisation with its real size, download, delete, tune speed, run a speed test.                  |
+| Settings    | Appearance, privacy, other devices, sign-in, encrypted backup, notifications, voice, usage.                                      |
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
+Also built in:
 
-### Desktop App (BETA)
+- **History** across every pane, with search, pin, rename and export.
+- **Previews.** A web page, a document or a table an agent writes opens beside the conversation. Diagrams (Mermaid), drawings (SVG) and pictures appear inside it.
+- **Voice.** Dictation, read-aloud, and transcription of audio and video files.
+- **Memory care.** One large model is in memory at a time; Bunker swaps models as you move between panes and says which ones fit your Mac.
+- **Phone access.** Other devices on your Wi-Fi reach Bunker over HTTPS, signed in by scanning a code.
 
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
+## What you need
 
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+- A Mac with Apple silicon. Bunker was built and tested on a MacBook Air M5 with 16 GB of memory, on macOS 26.
+- 16 GB of memory or more. About 12 GB of that can hold a model. Larger models run from the SSD, slowly.
+- Free disk space: about 6 GB for the code and the programs Bunker runs, plus the models you choose. The two chat models are 8.5 GB together; everything listed under "First run" is 21 GB.
+- [Homebrew](https://brew.sh), to install three tools.
+
+## Set up on a Mac
+
+Bunker keeps the code and its data side by side in one folder, so the whole setup can be moved or deleted as one thing.
 
 ```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
+mkdir -p ~/Documents/Bunker
+cd ~/Documents/Bunker
+git clone --depth 1 https://github.com/rohit-ranjan-tfj/bunker.git bunker
+cd bunker
 ```
 
-To build OpenCode (Rune) from source or try `dev` desktop builds, see [`packages/desktop`](./packages/desktop).
+The repository is private, so sign in to GitHub on the new Mac first (`brew install gh`, then `gh auth login`). `--depth 1` skips the project's history, which is about 1 GB; leave it out if you want the history.
 
-#### Installation Directory
+Install the tools, then Bunker's own parts:
 
-The install script installs OpenCode to `$HOME/.opencode/bin`.
+```bash
+brew install bun llama.cpp uv
+bun install
+bin/bunker setup all
+bin/bunker build
+```
 
-### Agents
+`bin/bunker setup all` installs the programs Bunker runs beside itself, all inside the `data` folder: the model server (omlx), speech, the image generator (mflux), the agents' browser (Chromium) and Python for data analysis. It needs no administrator password and downloads about 4 GB, so give it a while. `bin/bunker setup` on its own shows what is installed and what is missing.
 
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
+Start it:
 
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
+```bash
+bin/bunker open
+```
 
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
+That starts the server and opens the app in your browser, already signed in. The first time, macOS may ask whether Terminal may use the Documents folder. Allow it.
 
-Learn more about [agents](https://opencode.ai/docs/agents).
+## First run
 
-### Documentation
+1. Open **Models** and download a chat model. The label on each one says whether it fits your memory.
+2. Open **Chat** and ask something.
 
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
+The set this project was built and tested with, on 16 GB:
 
-### Contributing
+| For                   | Model                             | Size   |
+| --------------------- | --------------------------------- | ------ |
+| Chat, quick           | Qwen3.5 4B (MLX, 4-bit)           | 2.9 GB |
+| Chat and code, better | Qwen3.5 9B (MLX, 4-bit)           | 5.6 GB |
+| Browser agent         | MolmoWeb 2 4B (GGUF)              | 3.2 GB |
+| Pictures              | FLUX 3 Image Klein (mflux, 4-bit) | 5.0 GB |
+| Your documents        | EmbeddingGemma 2, Qwen3-Reranker  | 1.5 GB |
+| Voice                 | Parakeet 0.6B, Kokoro 82M         | 2.7 GB |
 
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
+Things to try in Chat once a model is there:
 
-### Building on OpenCode
+- "Show me what a red panda looks like." Real pictures appear in the conversation, with who made each one.
+- "Draw a diagram of how a heat pump works." The diagram is drawn in place.
+- "Make a picture of a lighthouse in a storm." The image model paints one in a minute or two.
+- "Remind me at 6 pm to call the bank."
 
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
+## Every day
 
----
+```bash
+bin/bunker start      # start in the background
+bin/bunker open       # start if needed, and open the app signed in
+bin/bunker status
+bin/bunker stop       # stop it, and every model it has loaded
+bin/bunker restart
+bin/bunker logs
+```
 
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+The app is at `http://127.0.0.1:4096`, an address that only answers the Mac itself. Bunker does not start at login; add `bin/bunker start` to your login items if you want that.
+
+## On your phone
+
+In **Settings, Other devices**, switch on access for other devices. Two codes appear:
+
+1. **Trust this Mac**, once per device. Bunker made a certificate of its own on your Mac. The first code opens a page that gives your phone that certificate and says how to install it.
+2. **Pair.** The second code signs the phone in. It works once, and for five minutes.
+
+After that the phone opens `https://<your Mac's name>.local:4097` whenever it is on the same Wi-Fi. The connection is encrypted, and the certificate can only vouch for home-network addresses, never for a site on the internet.
+
+## Privacy
+
+Models run on the Mac, and conversations, files and pictures stay in the `data` folder. What can go out, and only when you allow it:
+
+| What                       | Goes to              | When                                                 |
+| -------------------------- | -------------------- | ---------------------------------------------------- |
+| Model search and downloads | Hugging Face         | When you search or download in the Models pane       |
+| Web search words           | DuckDuckGo           | When an agent searches the web                       |
+| Picture search words       | Wikimedia            | When an agent looks for real pictures                |
+| Addresses of pages         | The sites themselves | When an agent opens a page; it asks first by default |
+
+**Settings, Privacy** has one switch for what agents may do on the web (off, ask every time, search freely, or free) and an **offline lock** that blocks all of the above at once. Commands an agent runs are confined by the macOS sandbox to the conversation's folder.
+
+## Move it, back it up, update it
+
+- **Backup.** Settings, or `bin/bunker backup [folder]`, writes one encrypted file with conversations, memories, settings, schedules and files. Models and tools are not in it. `bin/bunker restore <file>` puts it back.
+- **Another Mac.** Set Bunker up there as above, then restore a backup from the old Mac. Download the models again in the Models pane, or copy the `data/models` folder across.
+- **Move the folder.** Stop Bunker, move the outer `Bunker` folder, start it again.
+- **Update.** `git pull`, then `bun install`, `bin/bunker build` and `bin/bunker restart`.
+
+## Where everything is
+
+```
+Bunker/            the one folder that holds the whole setup
+  bunker/          the code (this repository); bin/bunker is here
+  data/            everything Bunker keeps; never part of the repository
+    models/        weights (the large part)
+    db/            settings, schedules, knowledge index, usage
+    files/         what agents make and find: chat, work, code, pictures
+    state/         conversations, the password, the certificate for other devices
+    tools/         the engines and their Python environments
+    logs/
+```
+
+Set `BUNKER_HOME` to keep the data somewhere else and `BUNKER_PORT` for another port.
+
+## What to expect
+
+- Small models make mistakes. A 4B model is quick and good for chat, summaries and simple tool use. Coding agents on models this size fail often; a 9B model does better and is slower.
+- On a MacBook Air M5: Qwen3.5 4B writes about 47 tokens a second (some 35 words) and Qwen3.5 9B about 27. A made picture takes one to two and a half minutes.
+- Browser agents are slow and sometimes click the wrong thing.
+- Real pictures come from Wikimedia, which has most things and not everything, and allows only a few searches a minute.
+- A Mac without a fan slows down on long jobs as it warms.
+
+## More
+
+- [BUNKER.md](BUNKER.md) is the full guide: every pane, models and memory, privacy, backup, the password, other devices.
+- [docs/DECISIONS.md](docs/DECISIONS.md) says why things are the way they are, and [docs/BUILD_LOG.md](docs/BUILD_LOG.md) what was built and checked.
+- Working on the code: Bunker's own packages are `packages/web`, `hub`, `engines`, `governor`, `library`, `swarm`, `browser`, `smallmodel`, `images`, `knowledge`, `kit`, `session-ui` and `compat`. Checks run per package with `bun run typecheck` and `bun test`.
+
+## Credits and licence
+
+Bunker is a fork of [OpenCode](https://github.com/anomalyco/opencode) (MIT), whose agent harness, server and protocol it builds on. Every change to an OpenCode file is listed in [docs/PATCHES.md](docs/PATCHES.md), so its releases can still be merged. The `README.*.md` files in other languages are OpenCode's own and describe OpenCode.
+
+It runs models with [omlx](https://github.com/jundot/omlx) and [llama.cpp](https://github.com/ggml-org/llama.cpp), makes pictures with [mflux](https://github.com/filipstrand/mflux), and drives a browser with [Playwright](https://playwright.dev). Each model you download has a licence of its own, shown on its Hugging Face page.
+
+The code is under the [MIT licence](LICENSE).

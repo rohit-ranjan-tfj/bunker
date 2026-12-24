@@ -1,6 +1,7 @@
 // What a conversation made that is better looked at than read: pages, drawings, diagrams, formulas, documents and
 // pictures. They are found in the replies themselves (fenced blocks) and in what the agent's tools wrote to disk.
 
+import { parseFound } from "@bunker/hub/found"
 import type { Message, Part } from "@bunker/compat/v1"
 
 export type ArtifactKind = "page" | "drawing" | "diagram" | "formula" | "document" | "picture" | "table"
@@ -19,6 +20,9 @@ export type Artifact = {
   /** Still being written. */
   readonly open: boolean
 }
+
+/** What the conversation itself shows where it was made, so the panel beside it need not open for it. */
+export const shownInline: readonly ArtifactKind[] = ["diagram", "drawing", "picture"]
 
 export const kindLabel: Record<ArtifactKind, string> = {
   page: "Page",
@@ -152,6 +156,11 @@ function fromFile(file: string, directory: string): Artifact | undefined {
   return { id: `file:${full}`, kind, title: baseName(full), extension: extensionOf(full), file: full, open: false }
 }
 
+/** Where the picture tool says it saved what it made. The folder's name may have spaces in it. */
+export function madePicture(output: string) {
+  return /saved as (\/.+?\.(?:png|jpe?g|webp))(?=[\s.]|$)/i.exec(output)?.[1]
+}
+
 function fromTool(part: Extract<Part, { type: "tool" }>, directory: string): Artifact[] {
   if (part.state.status !== "completed") return []
   const input = part.state.input
@@ -161,7 +170,7 @@ function fromTool(part: Extract<Part, { type: "tool" }>, directory: string): Art
     return found ? [found] : []
   }
   if (part.tool === "bunker_image_generate") {
-    const saved = /saved as (\/\S+\.(?:png|jpe?g|webp))/i.exec(part.state.output)?.[1]
+    const saved = madePicture(part.state.output)
     if (!saved) return []
     const prompt = typeof input.prompt === "string" ? clean(input.prompt) : ""
     return [
@@ -175,6 +184,15 @@ function fromTool(part: Extract<Part, { type: "tool" }>, directory: string): Art
       },
     ]
   }
+  if (part.tool === "bunker_image_search")
+    return parseFound(part.state.output).map((picture) => ({
+      id: `file:${picture.file}`,
+      kind: "picture" as const,
+      title: clean(picture.title) || baseName(picture.file),
+      extension: extensionOf(picture.file) || "jpg",
+      file: picture.file,
+      open: false,
+    }))
   if (part.tool === "bunker_python") {
     // The analysis tool lists what a run saved, one full path to a line.
     const saved = Array.from(part.state.output.matchAll(/^- (\/.+?) \([\d,]+ (?:bytes|KB)\)$/gm), (match) => match[1])

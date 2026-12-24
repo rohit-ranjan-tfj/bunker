@@ -5,6 +5,7 @@
 const NAMES: Record<string, string> = {
   remind: "Reminder",
   image_generate: "Picture",
+  image_search: "Web pictures",
   knowledge: "Your knowledge",
   remember: "Memory",
   browser: "Browser",

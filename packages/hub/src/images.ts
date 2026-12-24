@@ -236,7 +236,7 @@ export function createImagesRoutes(options: ImagesOptions) {
   const tool: HubTool = {
     name: "image_generate",
     description:
-      "Make a picture (a photo, painting or illustration) from a description, and only when the user asks for a picture. Never for a web page, an app, code, a diagram or a chart: write those yourself. It takes about a minute. The picture is saved on this Mac and shown in the Images pane.",
+      "Make a new picture from imagination (art, an illustration, an invented scene) from a description, and only when the user asks for one. Not for showing what a real thing looks like: image_search finds real pictures. Never for a web page, an app, code, a diagram or a chart: write those yourself. It takes a minute or two. The picture appears in the conversation and is kept in the Images pane.",
     parameters: {
       type: "object",
       properties: {
@@ -264,7 +264,7 @@ export function createImagesRoutes(options: ImagesOptions) {
       const done = await images.jobs.wait(started.id)
       if (done.status !== "done" || !done.output)
         return { text: done.error ?? "The picture could not be made.", failed: true }
-      return `Made the picture: ${done.output.width} by ${done.output.height}, ${Math.round(done.output.seconds)} seconds. It is saved as ${done.output.path} and shown in the Images pane.`
+      return `Made the picture: ${done.output.width} by ${done.output.height}, ${Math.round(done.output.seconds)} seconds. It is saved as ${done.output.path}. The user already sees it in the conversation, so do not repeat the file name.`
     },
   }
 

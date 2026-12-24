@@ -550,4 +550,20 @@ A device cannot make a trusted connection before it has the certificate, so the 
 
 The Mac's name is used in lower case in links and in the certificate, because browsers lower-case host names (the first version refused to draw a pairing code for a Mac whose name has a capital letter).
 
-Not checked: installing the certificate on a real phone. The steps on the page are the standard ones for iOS and Android and have not been run on a device here.
+Checked later on a real phone by the user: the certificate installed and Bunker opened over HTTPS.
+
+## D47: Real pictures come from Wikimedia, and pictures and diagrams are shown inside the conversation
+
+The user asked a chat "can you show me a pic" of a MacBook's charging port. The only picture tool was the image model, so the chat painted an invented port for two and a half minutes, and the conversation showed one line of text the whole time. Two things were missing: a way to find real pictures, and showing any picture or diagram where it was asked for.
+
+**Finding pictures (`packages/hub/src/picture-search.ts`, tool `bunker_image_search`).** Pictures come from Wikimedia Commons, with Wikipedia as the fallback. It needs no account or key, and it says who made each picture and under which licence, which the caption shows. General web image search was not used: the services with no key are unofficial pages that change without notice and forbid programs.
+
+- The hub fetches the pictures (960 pixels wide) into `data/files/found` and the app shows them from there. The app never loads anything from another machine, and an old conversation still shows its pictures offline. Only addresses on `wikimedia.org` over HTTPS are fetched. Beyond 1000 pictures the oldest are removed.
+- Commons finds a file only when its page has every word asked for. So: Commons first; if that is short, the picture at the top of the best Wikipedia article for the same words, then what Commons has under that article's title. One request for most searches, three at most.
+- Commons is asked in plain words and non-pictures are dropped here. With its own `filetype:` filter the search answered "too busy" on most tries (measured), with plain words rarely.
+- Wikimedia limits programs. Measured here: a burst of about 25 requests in 15 seconds was refused for the next minute, searches and picture downloads alike. Its published limit for a program that names no contact is 10 requests a minute, and 200 for one that does. Bunker sends no contact by default, because that would be the user's address. `BUNKER_CONTACT` sets one. A refusal is waited out when it asks for 8 seconds or less; otherwise the agent is told to say "ask again in a minute".
+- It follows the web setting: off with the web off or the offline lock on, asks when the setting is "ask", otherwise allowed like a web search.
+
+**Showing them (`packages/web/src/session/tools.tsx`, `embeds.ts`, `diagram.ts`).** Found pictures and made pictures appear under the step that produced them; a click makes one large. While a picture is being made the step shows how far along it is. A finished `mermaid` block is drawn as a diagram in place of its source and an `svg` block as a drawing, each with "Show code"; the hook for that is `registerCodeEmbed` in `packages/session-ui`. A diagram that cannot be drawn shows its source with a note. Flowchart labels with brackets or punctuation and no quotes, the slip small models make most, are quoted and drawn again before giving up. The side panel still lists everything, but opens by itself only for a page or a document.
+
+Checked: unit tests for the search, the fallback, the refusals and the address rule; real searches against Wikimedia; the pictures and a diagram in the running app with a local model. Not good: a search for something with no article or Commons page finds nothing or something loosely related, and the chat model cannot see the pictures, so it describes them from their titles.

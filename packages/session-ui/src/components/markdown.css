@@ -383,3 +383,13 @@ body:not([data-new-layout]) [data-component="markdown"] {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Bunker: a diagram or drawing shown in place of its source. The source comes back when the reader asks for it,
+   or when it could not be drawn. */
+[data-component="markdown-code"][data-embed="shown"] {
+  display: none;
+}
+
+[data-slot="markdown-embed"] {
+  margin: 12px 0;
+}

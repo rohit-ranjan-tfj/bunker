@@ -26,6 +26,11 @@ describe("web rules for agents", () => {
     expect(effect(agents.code.permissions, "webfetch")).toBe("deny")
     expect(agents.chat.system).toContain("Nothing leaves the machine.")
     expect(agents.chat.system).not.toContain("websearch")
+    // No real pictures either: the only picture tool named is the one that makes them on this Mac.
+    expect(effect(agents.chat.permissions, "bunker_image_search")).toBe("deny")
+    expect(effect(agents.work.permissions, "bunker_image_search")).not.toBe("allow")
+    expect(agents.chat.system).not.toContain("bunker_image_search")
+    expect(agents.chat.system).toContain("bunker_image_generate")
   })
 
   test("the default lets agents search and asks before a page is opened", () => {
@@ -35,16 +40,27 @@ describe("web rules for agents", () => {
       expect(effect(agent.permissions, "webfetch")).toBe("ask")
       expect(agent.system).toContain("websearch")
       expect(agent.system).not.toContain("Nothing leaves the machine.")
+      // Real pictures are found like a search: a few words out, pictures back.
+      expect(effect(agent.permissions, "bunker_image_search")).toBe("allow")
+      expect(agent.system).toContain("bunker_image_search")
     })
+    expect(agents.chat.system).toContain("mermaid")
   })
 
   test("the explorer that swarms use can only look: no web, no changes, no commands", () => {
     const explore = bunkerAgents("allow").explore
     expect(effect(explore.permissions, "read")).toBe("allow")
     expect(effect(explore.permissions, "grep")).toBe("allow")
-    ;["edit", "write", "shell", "websearch", "webfetch", "bunker_browser", "bunker_image_generate"].forEach((action) =>
-      expect(effect(explore.permissions, action)).toBe("deny"),
-    )
+    ;[
+      "edit",
+      "write",
+      "shell",
+      "websearch",
+      "webfetch",
+      "bunker_browser",
+      "bunker_image_generate",
+      "bunker_image_search",
+    ].forEach((action) => expect(effect(explore.permissions, action)).toBe("deny"))
   })
 
   test("the maintainer exists only when Bunker's source folder is known, and asks before it installs or changes", () => {
@@ -61,9 +77,10 @@ describe("web rules for agents", () => {
     expect(effect(bunkerAgents("search", "/src/bunker").code.permissions, "bunker_models_install")).toBe("deny")
   })
 
-  test("ask asks for both, allow asks for neither", () => {
-    expect(webRules("ask").map((rule) => rule.effect)).toEqual(["ask", "ask"])
-    expect(webRules("allow").map((rule) => rule.effect)).toEqual(["allow", "allow"])
+  test("ask asks for each web tool, allow asks for none", () => {
+    expect(webRules("ask").map((rule) => rule.effect)).toEqual(["ask", "ask", "ask"])
+    expect(webRules("allow").map((rule) => rule.effect)).toEqual(["allow", "allow", "allow"])
+    expect(effect(bunkerAgents("ask").chat.permissions, "bunker_image_search")).toBe("ask")
   })
 
   test("the web setting never loosens what an agent may do to files", () => {

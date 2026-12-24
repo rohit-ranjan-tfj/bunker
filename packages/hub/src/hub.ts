@@ -18,6 +18,7 @@ import { availableEngines, createEngines } from "./engines"
 import { createEvents } from "./events"
 import { createFiles } from "./files"
 import { createImagesRoutes } from "./images"
+import { createPictureSearch } from "./picture-search"
 import { createLibrary } from "./library"
 import { createPreviews } from "./preview"
 import { createPersonal, type Merger, type Trainer } from "./personal"
@@ -326,6 +327,13 @@ export async function createHub(options: HubOptions = {}) {
     ...options.images,
   })
   tools.add(pictures.tool)
+  tools.add(
+    createPictureSearch({
+      folder: path.join(home.files, "found"),
+      web: privacy.web,
+      contact: process.env.BUNKER_CONTACT,
+    }).tool,
+  )
   createPreviews({ router, prefix, offline: privacy.offline })
   const arena = createArena({
     db,

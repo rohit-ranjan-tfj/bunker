@@ -24,6 +24,7 @@ import { useClient } from "@/server/client"
 import { Icon } from "@/shell/icons"
 import { navigate } from "@/shell/route"
 import { formulas, kindLabel, outsideFiles, parseTable, type Artifact } from "./artifacts"
+import { drawDiagram } from "./diagram"
 
 /** While a reply is still being written the frame is redrawn this often, not at every word. */
 const REDRAW_MS = 1500
@@ -154,23 +155,7 @@ export function Preview(props: {
     () => (current()?.kind === "diagram" && mode() === "preview" && !current()?.open ? drawn().trim() : undefined),
     async (source) => {
       if (!source) return undefined
-      const mermaid = (await import("mermaid")).default
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: "strict",
-        theme: document.documentElement.dataset.colorScheme === "dark" ? "dark" : "neutral",
-        fontFamily: "inherit",
-      })
-      const id = `bk-diagram-${Date.now()}`
-      return mermaid
-        .render(id, source)
-        .then((result) => ({ svg: result.svg, error: undefined }))
-        .catch((cause: unknown) => {
-          // A failed drawing leaves its scratch element behind.
-          document.getElementById(`d${id}`)?.remove()
-          document.getElementById(id)?.remove()
-          return { svg: undefined, error: cause instanceof Error ? cause.message : String(cause) }
-        })
+      return drawDiagram(source)
     },
   )
 

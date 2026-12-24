@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { canReusePendingBlock } from "./markdown-projection"
-import { project, stream } from "./markdown-stream"
+import { fencedBlocks, fencedSource, project, stream } from "./markdown-stream"
 
 describe("markdown stream", () => {
   test("heals incomplete emphasis while streaming", () => {
@@ -227,5 +227,46 @@ describe("markdown stream", () => {
       language: "ts",
       complete: true,
     })
+  })
+})
+
+describe("fenced source", () => {
+  test("gives the language and the text between the fences", () => {
+    expect(fencedSource("```mermaid\nflowchart TD\n  A --> B\n```")).toEqual({
+      language: "mermaid",
+      source: "flowchart TD\n  A --> B",
+    })
+    expect(fencedSource("~~~~SVG\n<svg></svg>\n~~~~\n")).toEqual({ language: "svg", source: "<svg></svg>" })
+    // Blank lines after the closing fence belong to the block as the reader hands it over.
+    expect(fencedSource("```mermaid\nsequenceDiagram\n  A->>B: Hi\n```\n\n")).toEqual({
+      language: "mermaid",
+      source: "sequenceDiagram\n  A->>B: Hi",
+    })
+    expect(fencedSource("   ```\nplain\n```")).toEqual({ language: "", source: "plain" })
+  })
+
+  test("keeps everything of a block whose fence was never closed", () => {
+    expect(fencedSource('```mermaid\npie\n  "a": 1')).toEqual({ language: "mermaid", source: 'pie\n  "a": 1' })
+    expect(fencedSource("no fence here")).toBeUndefined()
+  })
+})
+
+describe("fenced blocks", () => {
+  test("lists every block with its language, in order", () => {
+    const text =
+      "Intro\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\nThen:\n\n~~~\nplain\n~~~\n\n```SVG\n<svg></svg>\n```\n"
+    expect(fencedBlocks(text)).toEqual([
+      { language: "mermaid", source: "flowchart TD\n  A --> B" },
+      { language: "", source: "plain" },
+      { language: "svg", source: "<svg></svg>" },
+    ])
+  })
+
+  test("a block inside a list loses the list's indentation, and an unclosed block is kept", () => {
+    expect(fencedBlocks("1. Step\n\n   ```js\n   const a = 1\n     b()\n   ```\n\n```mermaid\npie")).toEqual([
+      { language: "js", source: "const a = 1\n  b()" },
+      { language: "mermaid", source: "pie" },
+    ])
+    expect(fencedBlocks("no blocks")).toEqual([])
   })
 })

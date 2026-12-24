@@ -120,3 +120,45 @@ export function project(previous: Projection | undefined, text: string, live: bo
     ],
   }
 }
+
+/** The language and the text of a fenced block, read from the Markdown itself: the highlighter may rename a language. */
+export function fencedSource(raw: string) {
+  // The Markdown reader hands over a block with the blank lines that follow it.
+  const lines = raw.replace(/\s+$/, "").split("\n")
+  const start = /^[ \t]{0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/.exec(lines[0] ?? "")
+  if (!start) return undefined
+  const last = lines.at(-1) ?? ""
+  const closed = lines.length > 1 && last.trim().startsWith(start[1]) && /^[`~\s]+$/.test(last)
+  return { language: start[2].toLowerCase(), source: lines.slice(1, closed ? -1 : undefined).join("\n") }
+}
+
+/** Every fenced block of a Markdown text, in order, with the language its fence names. The last may be unclosed. */
+export function fencedBlocks(text: string) {
+  const blocks: { language: string; source: string }[] = []
+  const state: { fence?: string; indent: number; language: string; lines: string[] } = {
+    indent: 0,
+    language: "",
+    lines: [],
+  }
+  const close = () => {
+    blocks.push({ language: state.language, source: state.lines.join("\n") })
+    state.fence = undefined
+  }
+  text.split("\n").forEach((line) => {
+    if (state.fence === undefined) {
+      const start = /^(\s*)(`{3,}|~{3,})\s*([\w+#.-]*)/.exec(line)
+      if (!start) return
+      state.fence = start[2]
+      state.indent = start[1].length
+      state.language = start[3].toLowerCase()
+      state.lines = []
+      return
+    }
+    const end = /^\s*(`{3,}|~{3,})\s*$/.exec(line)
+    if (end && end[1][0] === state.fence[0] && end[1].length >= state.fence.length) return close()
+    // A block inside a list is indented with it; the text of the block is not.
+    state.lines.push(line.slice(Math.min(state.indent, line.length - line.trimStart().length)))
+  })
+  if (state.fence !== undefined) close()
+  return blocks
+}
