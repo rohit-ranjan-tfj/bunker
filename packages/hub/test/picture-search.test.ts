@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { formatFound, parseFound } from "../src/found"
+import type { Look, Seen } from "../src/picture-look"
 import { agentName, createPictureSearch, fits, pictureAddress, plain, readCommons } from "../src/picture-search"
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -44,6 +45,7 @@ describe("picture search", () => {
     picture?: (address: string) => Response
     web?: "off" | "ask" | "search" | "allow"
     contact?: string
+    look?: Look
   }) {
     const folder = path.join(await mkdtemp(path.join(os.tmpdir(), "bunker-found-")), "found")
     cleanup.push(path.dirname(folder))
@@ -55,6 +57,7 @@ describe("picture search", () => {
       folder,
       web: () => answers.web ?? "search",
       contact: answers.contact,
+      look: answers.look,
       sleep: async (ms) => {
         waits.push(ms)
       },
@@ -297,6 +300,90 @@ describe("picture search", () => {
     expect(plain("a".repeat(50), 10)).toBe(`${"a".repeat(9)}…`)
   })
 
+  describe("with a model that can see", () => {
+    const five = () =>
+      pages(
+        commonsPage(1, "Plug one.jpg"),
+        commonsPage(2, "Plug banner.jpg"),
+        commonsPage(3, "Plug two.jpg"),
+        commonsPage(4, "A dog.jpg"),
+        commonsPage(5, "Plug three.jpg"),
+      )
+    const saw = (shows: string, match: boolean, words = false): Seen => ({ shows, match, words })
+
+    test("pictures that do not show the thing are left out, and the answer says what was seen", async () => {
+      const looked: { query: string; files: readonly string[] }[] = []
+      const { run } = await start({
+        commons: five,
+        look: async (query, files) => {
+          looked.push({ query, files })
+          return [
+            saw("A white plug on a table.", true),
+            saw("A banner reading PLUG SALE.", true, true),
+            saw("A plug seen from the side.", true),
+            saw("A dog on a lawn.", false),
+            saw("Three plugs.", true),
+          ]
+        },
+      })
+      const result = await run({ query: "plug", count: 3 })
+      // Two more than were asked for are fetched, because some are then left out.
+      expect(looked).toHaveLength(1)
+      expect(looked[0].query).toBe("plug")
+      expect(looked[0].files).toHaveLength(5)
+      const found = parseFound(result.text)
+      expect(found.map((picture) => picture.title)).toEqual(["Plug one", "Plug two", "Plug three"])
+      expect(found.map((picture) => picture.seen)).toEqual([
+        "A white plug on a table.",
+        "A plug seen from the side.",
+        "Three plugs.",
+      ])
+      expect(result.text).toContain('the "seen" lines say what they show')
+      expect(result.text).not.toContain("You cannot see them yourself")
+      expect(result.text).not.toContain("None of them clearly shows")
+    })
+
+    test("when nothing looks like the thing, the pictures are shown and said to be doubtful", async () => {
+      const { run } = await start({
+        commons: five,
+        look: async (_, files) => files.map(() => saw("A dog on a lawn.", false)),
+      })
+      const result = await run({ query: "plug", count: 2 })
+      expect(result.failed).toBe(false)
+      expect(parseFound(result.text)).toHaveLength(2)
+      expect(result.text).toContain('None of them clearly shows "plug", so tell the user that plainly.')
+    })
+
+    test("lettering that names the thing is shown when there is no picture of it", async () => {
+      const { run } = await start({
+        commons: five,
+        look: async (_, files) => files.map((_, index) => saw(`Logo ${index}`, index < 2, true)),
+      })
+      const result = await run({ query: "plug logo", count: 3 })
+      expect(parseFound(result.text).map((picture) => picture.seen)).toEqual(["Logo 0", "Logo 1"])
+      expect(result.text).not.toContain("None of them clearly shows")
+    })
+
+    test("with no model that can see, the search is as it was", async () => {
+      const { run } = await start({ commons: five, look: async () => undefined })
+      const result = await run({ query: "plug", count: 3 })
+      const found = parseFound(result.text)
+      expect(found.map((picture) => picture.title)).toEqual(["Plug one", "Plug banner", "Plug two"])
+      expect(found.every((picture) => picture.seen === undefined)).toBe(true)
+      expect(result.text).toContain("You cannot see them yourself")
+    })
+
+    test("a picture that could not be looked at is kept", async () => {
+      const { run } = await start({
+        commons: five,
+        look: async () => [saw("A dog.", false), undefined, saw("A plug.", true), undefined, saw("A dog.", false)],
+      })
+      const found = parseFound((await run({ query: "plug", count: 3 })).text)
+      expect(found.map((picture) => picture.title)).toEqual(["Plug two", "Plug banner", "A dog"])
+      expect(found.map((picture) => picture.seen)).toEqual(["A plug.", undefined, undefined])
+    })
+  })
+
   test("the answer reads back as it was written", () => {
     const pictures = [
       {
@@ -317,8 +404,9 @@ describe("picture search", () => {
       },
     ]
     expect(parseFound(formatFound("two things", pictures))).toEqual(
-      pictures.map((picture) => ({ about: undefined, credit: undefined, ...picture })),
+      pictures.map((picture) => ({ seen: undefined, about: undefined, credit: undefined, ...picture })),
     )
+    expect(formatFound("two things", pictures)).toContain("You cannot see them yourself")
     expect(formatFound("one", pictures.slice(0, 1))).toContain("Found 1 picture for")
     expect(parseFound("Made the picture: 768 by 768.")).toEqual([])
   })

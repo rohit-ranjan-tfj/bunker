@@ -19,6 +19,7 @@ import { createEvents } from "./events"
 import { createFiles } from "./files"
 import { createImagesRoutes } from "./images"
 import { createPictureSearch } from "./picture-search"
+import { createLook } from "./picture-look"
 import { createWebPictures } from "./web-pictures"
 import { createLibrary } from "./library"
 import { createPreviews } from "./preview"
@@ -334,6 +335,15 @@ export async function createHub(options: HubOptions = {}) {
       web: privacy.web,
       contact: process.env.BUNKER_CONTACT,
       pages: createWebPictures({}),
+      look: createLook({
+        complete: createComplete({ gateway: engines.gateway }),
+        // Only the model already in memory is asked, and only when it can see: no model is loaded for this.
+        async model() {
+          const loaded = engines.supervisor.state().loaded
+          const model = loaded && (await models.list()).find((item) => item.id === loaded.id)
+          return model && model.vision && model.role === "chat" && !model.purpose ? model.id : undefined
+        },
+      }),
     }).tool,
   )
   createPreviews({ router, prefix, offline: privacy.offline })

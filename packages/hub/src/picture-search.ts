@@ -3,13 +3,15 @@
 // picture each page of an ordinary web search names as its own: shops, makers, news sites. Only the search
 // words leave this Mac, and the pages found are opened without them. The hub fetches the pictures and keeps
 // them in the data folder, so the app itself never talks to another machine and an old conversation still shows
-// its pictures with the network off.
+// its pictures with the network off. When the model in memory can see, it looks at the pictures first
+// (`picture-look.ts`) and the ones that do not show the thing asked for are left out.
 
 import { createHash } from "node:crypto"
 import { mkdir, readdir, rm, stat } from "node:fs/promises"
 import path from "node:path"
 import type { WebAccess } from "./api"
 import { formatFound, type FoundPicture } from "./found"
+import { choose, type Look } from "./picture-look"
 import type { HubTool } from "./tools/server"
 import { pictureSize, type PagePicture, type WebPictures } from "./web-pictures"
 
@@ -35,6 +37,8 @@ const WIKIPEDIA = "https://en.wikipedia.org/w/api.php"
 const WIDTH = 960
 const MOST = 6
 const LARGEST = 8 * 1024 * 1024
+/** How many more pictures than asked for are fetched when they will be looked at, since some are then left out. */
+const SPARE = 2
 /** How many fetched pictures are kept; the oldest go first. */
 const KEPT = 1000
 /** A refusal that asks for a longer wait than this is passed on to the user, not sat through. */
@@ -214,6 +218,8 @@ export function createPictureSearch(options: {
   contact?: string
   /** Pictures from pages across the web. Without it the pictures come from Wikimedia alone. */
   pages?: WebPictures
+  /** Shows the pictures to the model in memory, when it can see, before they are shown to the user. */
+  look?: Look
   sleep?: (ms: number) => Promise<unknown>
 }) {
   const fetcher: Fetcher = options.fetch ?? ((address, init) => fetch(address, init))
@@ -412,9 +418,11 @@ export function createPictureSearch(options: {
         text: "Wikimedia, where the pictures come from, asked Bunker to slow down. Tell the user to ask again in a minute.",
         failed: true,
       }
+      // A few more than asked for when they will be looked at, since some are then left out.
+      const enough = options.look ? Math.min(count + SPARE, MOST + SPARE) : count
       const [library, pages] = await Promise.all([
-        find(query, count),
-        options.pages?.find(query, count).catch(() => []) ?? [],
+        find(query, enough),
+        options.pages?.find(query, enough).catch(() => []) ?? [],
       ])
       const picks: Pick[] = mixed(
         pages.map((page) => ({ page })),
@@ -427,15 +435,25 @@ export function createPictureSearch(options: {
           failed: true,
         }
       await mkdir(options.folder, { recursive: true })
-      const pictures = await gather(picks, count)
-      if (pictures.length === 0 && state.limited) return slowDown
-      if (pictures.length === 0)
+      const fetched = await gather(picks, enough)
+      if (fetched.length === 0 && state.limited) return slowDown
+      if (fetched.length === 0)
         return {
           text: "Pictures were found, but none could be fetched. Tell the user to try again later.",
           failed: true,
         }
       await tidy()
-      return formatFound(query, pictures)
+      const seen = await options.look?.(
+        query,
+        fetched.map((picture) => picture.file),
+      )
+      if (!seen) return formatFound(query, fetched.slice(0, count))
+      const chosen = choose(fetched, seen, count)
+      return formatFound(
+        query,
+        chosen.shown.map((item) => ({ ...item.picture, seen: item.seen?.shows })),
+        chosen.doubt,
+      )
     },
   }
 

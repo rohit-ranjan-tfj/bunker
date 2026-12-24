@@ -80,7 +80,7 @@ ToolRegistry.register({
             <For each={pictures()}>
               {(picture) => (
                 <figure>
-                  <FilePicture file={picture.file} alt={picture.about ?? picture.title} />
+                  <FilePicture file={picture.file} alt={picture.seen ?? picture.about ?? picture.title} />
                   <figcaption>
                     <a href={picture.source} target="_blank" rel="noopener noreferrer">
                       {picture.title}

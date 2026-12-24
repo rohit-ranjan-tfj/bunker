@@ -629,3 +629,27 @@ Formulas and charts of numbers opened only in the side panel, and a chart could 
 **Analysis charts.** A chart the Python tool saves as a picture is shown under the step that made it.
 
 Measured in the app with Qwen3.5 4B, light and dark: a bar chart of four laptops, two lines of monthly sales with a read-out for both years, a budget as one bar of five blocks with its table, bars for five activities with a formula and two prices in the same answer.
+
+## D50: The model looks at found pictures before they are shown
+
+D47 and D48 ended with the same gap: the chat model could not see the pictures it showed. It described them from their titles, and a page's own picture is sometimes a title card or something else altogether.
+
+**What was built (`packages/hub/src/picture-look.ts`).** After the pictures are fetched and before the tool answers, the hub shows each one to the model that is already in memory and asks three things as JSON: what it shows in at most twelve words, whether it is mostly lettering (a title card, a banner, a logo), and whether it shows what was asked for. Then:
+
+- Pictures of the thing are shown. Lettering that names the thing is shown only when there is no picture of it, which is also what someone asking for a logo wants.
+- A picture that could not be looked at is kept.
+- When nothing looks like the thing, the pictures are all shown and the conversation is told to say plainly that none clearly shows it. Hiding everything would hide good pictures whenever a small model is wrong.
+- What was seen is written into the tool's answer as a "seen" line to each picture, so the reply describes what is in the pictures. The app uses it as the picture's description for screen readers.
+- Two more pictures than asked for are fetched, since some are then left out.
+
+**Choices.**
+
+- The hub does the looking, not the conversation. Putting the pictures into the conversation would cost about 400 tokens each on every later turn, and the harness has no way for a tool to hand a picture to the model.
+- Only the model already in memory is asked, and only when it can see. No model is loaded for this: changing models in the middle of a reply would take longer than the search. With a model that cannot see, the search is as it was.
+- The model is shown a copy 448 pixels on its longer side, made with `sips`: about 400 tokens. The pictures are asked about together, since the engine reads several at once.
+- All the looking has 20 seconds. Past that, or if the model fails, the pictures are shown as found.
+- Nothing leaves this Mac for this step.
+
+**Measured (Qwen3.5 4B, M5 Air).** One picture alone: 1.4 s. Six together: 4.6 to 5.0 s. Whole searches, with the looking inside them: "Sony WH-1000XM5 headphones" 9.1 s (1.9 s looking at two), "red panda" 9.1 s (4.6 s, six), "Dyson V15 vacuum" 16.2 s (4.9 s, six). Shown six stored pictures and asked for a Dyson vacuum, it accepted the one vacuum and rejected five laptops and parts. For "MacBook Air charging port" it left out electron365.com's title card, which D48 had shown, and described the Amazon part as "a flexible ribbon cable" where the title had only a product name.
+
+Not good: it accepted a 2008 MacBook's logic board as a MacBook Air charging port. A 4B model judges loosely.
