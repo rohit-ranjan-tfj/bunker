@@ -100,13 +100,23 @@ The data folder is the `data` folder beside the code folder, so the two move tog
 
 ## A new Mac
 
+With Homebrew installed, one command sets all of it up in `~/Documents/Bunker`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rohit-ranjan-tfj/bunker/bunker/bin/bunker-install | sh
+```
+
+It is `bin/bunker-install`, and it does these, skipping what is already done:
+
 ```bash
 brew install bun llama.cpp uv
 bun install
 bin/bunker setup all      # engines, speech, pictures, the agents' browser, data analysis
 bin/bunker build
-bin/bunker start
+bin/bunker app            # Bunker.app, for the Finder
 ```
+
+`BUNKER_DIR` chooses another folder, `BUNKER_HISTORY=1` clones the whole history (needed for merging OpenCode's updates), and `BUNKER_SKIP=tools,app` leaves steps out.
 
 `bin/bunker setup check` shows what is installed. Models are downloaded from the Models pane. To bring your data across, make a backup on the old Mac and restore it on the new one.
 
@@ -114,9 +124,29 @@ bin/bunker start
 
 - New code is in `packages/web`, `hub`, `engines`, `governor`, `library`, `swarm`, `browser`, `smallmodel`, `images`, `knowledge`, `kit`, `session-ui`, `compat`.
 - Every change to an upstream file is listed in `docs/PATCHES.md`, so upstream releases can still be merged.
-- Checks run per package: `bun run typecheck` and `bun test` inside the package (`bun test src` in `packages/web`).
+- Checks run per package: `bun run typecheck` and `bun test` inside the package (`bun test src` in `packages/web`). `bin/bunker check` runs them all, and `bin/bunker check hub web` only those two.
+- GitHub runs `bin/bunker check`, builds the app and compiles the Mac app on every push to `bunker` (`.github/workflows/bunker.yml`). It is the only workflow: OpenCode's own (releases, deploys, bots) are not kept in this fork.
+- Commits carry the name and address in this copy's Git settings. To keep your own address out of a public repository, use the private one GitHub gives you (GitHub, Settings, Emails): `git config user.name "Your Name"` and `git config user.email "<number>+<login>@users.noreply.github.com"`, run inside the code folder.
 - Why things are the way they are: `docs/DECISIONS.md`. What was built when, and what was checked: `docs/BUILD_LOG.md`.
 - The Maintain pane can make small changes for you; it runs the checks and asks before it edits.
+
+## OpenCode's updates
+
+Bunker is a fork of OpenCode (`github.com/anomalyco/opencode`), based on its release `v2.6.7`. OpenCode keeps moving, and its fixes to the parts Bunker uses (the agent loop, sessions, tools, the server) are worth having. Bunker's own code is in packages of its own, so an update is an ordinary Git merge.
+
+```bash
+bin/bunker upstream              # fetch OpenCode; how far behind is Bunker?
+bin/bunker upstream try          # a trial merge that changes nothing: what would need your hand?
+bin/bunker upstream merge        # the merge, on a new branch, then the checks and a build
+```
+
+Each takes a release (`v2.7.0`) or `dev` for OpenCode's newest code. Left out, it is the newest release, or `dev` when Bunker already has that release.
+
+- Where both sides changed a file and the answer is always the same, it is settled without asking: OpenCode's workflows and `.opencode` folder stay removed, Bunker's `README.md` and `AGENTS.md` stay (OpenCode's guide goes to `docs/upstream/AGENTS.md`), version numbers and `CHANGELOG.md` follow OpenCode, and `bun.lock` is OpenCode's with Bunker's packages added back by `bun install`.
+- Anything else is listed for you. These are the files in `docs/PATCHES.md`, which says why Bunker changed each. Settle them by hand, or open the code folder in Maintain or another coding agent and ask it to. Then `git add` them and run `bin/bunker upstream finish`.
+- The merge is on a branch called `update-<release>`. Try the app from it (`bin/bunker restart`); when it is right, `git switch bunker && git merge --ff-only update-<release> && git push`. To give up, `git merge --abort` (if it stopped part-way), `git switch bunker`, and delete the branch.
+- Nothing is pushed by these commands. A copy cloned with `--depth 1` has no history to merge with: `git fetch --unshallow` first.
+- How often: when OpenCode makes a release you want, or once a month. Small, regular merges are easier than one large one.
 
 ## What to expect
 

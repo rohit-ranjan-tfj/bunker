@@ -1,0 +1,41 @@
+# Bunker's one check on GitHub: the types and tests of Bunker's own packages, that the app builds,
+# and that the Mac app compiles. `bin/bunker check` is the same run on your own Mac.
+#
+# OpenCode's workflows (releases, deploys, bots) are not kept in this fork: `bin/bunker upstream`
+# removes them again whenever an update brings them back.
+name: Bunker
+
+on:
+  push:
+    branches: [bunker]
+  pull_request:
+    branches: [bunker]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bunker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Types, tests and builds
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - name: Install packages
+        run: bun install --frozen-lockfile
+      - name: Types and tests
+        run: bin/bunker check
+      - name: Build the app
+        run: bin/bunker build
+      - name: Compile the Mac app
+        run: bin/bunker app "$RUNNER_TEMP/app"

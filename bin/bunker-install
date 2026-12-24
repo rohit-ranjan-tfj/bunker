@@ -1,0 +1,107 @@
+#!/bin/sh
+# Installs Bunker on a Mac with one command:
+#
+#   curl -fsSL https://raw.githubusercontent.com/rohit-ranjan-tfj/bunker/bunker/bin/bunker-install | sh
+#
+# What it does, in order. A step that is already done is skipped, so running it again is safe.
+#   1. Checks the Mac: Apple silicon, Homebrew, and room on the disk.
+#   2. Installs git, bun, uv and llama.cpp with Homebrew, whichever of them are missing.
+#   3. Puts Bunker's code in ~/Documents/Bunker/bunker. Its data will be beside it, in ~/Documents/Bunker/data.
+#   4. Installs the packages the code needs, and the programs Bunker runs beside itself (about 4 GB: the model
+#      server, speech, the image generator, the agents' browser, Python for data analysis).
+#   5. Builds the app, and Bunker.app for the Finder.
+#
+# It never asks for your password and changes nothing outside Homebrew and the Bunker folder. It does not
+# install Homebrew itself, because that does ask for your password: it tells you how. It downloads no models:
+# you choose those in the app.
+#
+# Choices, set before the command (for example: BUNKER_DIR=~/Bunker sh bin/bunker-install):
+#   BUNKER_DIR      the folder that holds the code and the data. Default ~/Documents/Bunker
+#   BUNKER_REPO     where the code is cloned from. Default this repository on GitHub
+#   BUNKER_HISTORY  set to 1 to clone the project's whole history (about 1 GB), which merging OpenCode's
+#                   updates needs. Default: the latest state only
+#   BUNKER_SKIP     steps to leave out, separated by commas: tools (step 4's programs), app (Bunker.app)
+set -eu
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+stop() { say "" >&2; say "$*" >&2; exit 1; }
+skipping() { case ",${BUNKER_SKIP:-}," in *",$1,"*) return 0 ;; esac; return 1; }
+
+# All of the work is in a function that is called on the last line, so a download that breaks off half-way
+# runs nothing.
+main() {
+  DIR="${BUNKER_DIR:-$HOME/Documents/Bunker}"
+  REPO="${BUNKER_REPO:-https://github.com/rohit-ranjan-tfj/bunker.git}"
+  CODE="$DIR/bunker"
+  PATH="/opt/homebrew/bin:$PATH"
+  export PATH
+
+  step "Checking this Mac"
+  [ "$(uname -s)" = "Darwin" ] || stop "Bunker runs on a Mac. This is $(uname -s)."
+  [ "$(uname -m)" = "arm64" ] || stop "Bunker needs a Mac with Apple silicon (M1 or later): its model server uses Apple's MLX."
+  command -v brew >/dev/null 2>&1 || stop "Bunker's tools come from Homebrew, which is not installed. Install it from https://brew.sh (it asks for your password), then run this again."
+  mkdir -p "$DIR"
+  free="$(df -g "$DIR" | awk 'NR == 2 { print $4 }')"
+  say "Apple silicon, Homebrew, $free GB free."
+  [ "$free" -ge 12 ] || stop "Bunker needs about 6 GB for itself and its tools, and each model is 3 to 20 GB more. Free some space, then run this again."
+  [ "$free" -ge 30 ] || say "That is enough to install. Models are 3 to 20 GB each, so there is room for only a few."
+
+  step "Installing git, bun, uv and llama.cpp with Homebrew"
+  # Each is the Homebrew name, then the command that shows it is already there, however it was installed.
+  for pair in git:git bun:bun uv:uv llama.cpp:llama-server; do
+    tool="${pair%%:*}"
+    if command -v "${pair##*:}" >/dev/null 2>&1; then
+      say "$tool is already installed."
+    else
+      brew install "$tool" </dev/null
+    fi
+  done
+
+  step "Getting Bunker's code"
+  if [ -d "$CODE/.git" ]; then
+    say "It is already in $CODE. Left as it is."
+  else
+    [ ! -e "$CODE" ] || stop "$CODE exists but is not Bunker's code. Move it away, or choose another folder with BUNKER_DIR."
+    if [ "${BUNKER_HISTORY:-}" = "1" ]; then
+      git clone --branch bunker "$REPO" "$CODE" </dev/null
+    else
+      git clone --depth 1 --branch bunker "$REPO" "$CODE" </dev/null
+    fi
+  fi
+  cd "$CODE"
+
+  step "Installing the packages the code needs"
+  bun install </dev/null
+
+  if skipping tools; then
+    step "Skipping the programs Bunker runs beside itself (install them later with: bin/bunker setup all)"
+  else
+    step "Installing the programs Bunker runs beside itself (about 4 GB; this is the long step)"
+    bin/bunker setup all </dev/null
+  fi
+
+  step "Building the app"
+  bin/bunker build </dev/null
+
+  if skipping app; then
+    step "Skipping Bunker.app (build it later with: bin/bunker app)"
+  elif xcrun -f swiftc >/dev/null 2>&1; then
+    step "Building Bunker.app"
+    bin/bunker app </dev/null
+  else
+    step "Bunker.app was not built"
+    say "It needs Apple's command-line tools. Install them with: xcode-select --install   then: bin/bunker app"
+  fi
+
+  step "Done"
+  say "Bunker is in $DIR."
+  say ""
+  say "Start it:        $CODE/bin/bunker open"
+  [ ! -d "$DIR/Bunker.app" ] || say "or double-click  $DIR/Bunker.app"
+  say ""
+  say "The first time, macOS may ask whether it may use the folder. Allow it."
+  say "Then download a model in the app, under Models. BUNKER.md in the code folder is the guide."
+}
+
+main "$@"

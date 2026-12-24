@@ -1,0 +1,32 @@
+#!/bin/sh
+# Checks Bunker's own packages: the types, then the tests. GitHub runs the same on every push
+# (.github/workflows/bunker.yml), so what passes here passes there.
+#
+#   bin/bunker check              every package of Bunker's
+#   bin/bunker check hub web      only these
+#
+# No model is needed: tests that want one use a scripted stand-in, and the few that need a real program
+# (the model server, the agents' browser) skip themselves when it is not installed.
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PACKAGES="governor library engines smallmodel swarm browser images knowledge hub kit session-ui compat web"
+
+say() { printf '%s\n' "$*"; }
+
+command -v bun >/dev/null 2>&1 || { say "This needs bun. Install it with: brew install bun"; exit 1; }
+[ -d "$ROOT/node_modules" ] || (cd "$ROOT" && bun install)
+
+failed=""
+for name in ${*:-$PACKAGES}; do
+  dir="$ROOT/packages/$name"
+  [ -f "$dir/package.json" ] || { say "There is no package called $name. Bunker's are: $PACKAGES"; exit 2; }
+  say "== $name: types"
+  (cd "$dir" && bun run typecheck) || failed="$failed $name:types"
+  grep -q '"test":' "$dir/package.json" || continue
+  say "== $name: tests"
+  (cd "$dir" && bun run test) || failed="$failed $name:tests"
+done
+
+[ -z "$failed" ] || { say ""; say "Failed:$failed"; exit 1; }
+say ""
+say "All of it passes."

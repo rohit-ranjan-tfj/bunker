@@ -48,6 +48,24 @@ Also built in:
 
 ## Set up on a Mac
 
+One command does all of it. It needs [Homebrew](https://brew.sh) and nothing else:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rohit-ranjan-tfj/bunker/bunker/bin/bunker-install | sh
+```
+
+It installs the tools that are missing (git, bun, uv, llama.cpp), puts Bunker in `~/Documents/Bunker`, installs the programs Bunker runs beside itself, and builds the app and `Bunker.app`. It never asks for your password, downloads no models, and is safe to run again. The script is [bin/bunker-install](bin/bunker-install): read it first if you like. To choose another folder: `curl … | BUNKER_DIR=~/Bunker sh`.
+
+Then start it:
+
+```bash
+~/Documents/Bunker/bunker/bin/bunker open
+```
+
+That starts the server and opens the app in your browser, already signed in. The first time, macOS may ask whether Terminal may use the Documents folder. Allow it.
+
+### The same by hand
+
 Bunker keeps the code and its data side by side in one folder, so the whole setup can be moved or deleted as one thing.
 
 ```bash
@@ -66,17 +84,10 @@ brew install bun llama.cpp uv
 bun install
 bin/bunker setup all
 bin/bunker build
+bin/bunker app
 ```
 
 `bin/bunker setup all` installs the programs Bunker runs beside itself, all inside the `data` folder: the model server (omlx), speech, the image generator (mflux), the agents' browser (Chromium) and Python for data analysis. It needs no administrator password and downloads about 4 GB, so give it a while. `bin/bunker setup` on its own shows what is installed and what is missing.
-
-Start it:
-
-```bash
-bin/bunker open
-```
-
-That starts the server and opens the app in your browser, already signed in. The first time, macOS may ask whether Terminal may use the Documents folder. Allow it.
 
 ## First run
 
@@ -164,6 +175,8 @@ Models run on the Mac, and conversations, files and pictures stay in the `data` 
 - **Another Mac.** Set Bunker up there as above, then restore a backup from the old Mac. Download the models again in the Models pane, or copy the `data/models` folder across.
 - **Move the folder.** Stop Bunker, move the outer `Bunker` folder, start it again.
 - **Update.** `git pull`, then `bun install`, `bin/bunker build` and `bin/bunker restart`.
+- **OpenCode's updates.** Bunker is a fork of OpenCode, which keeps moving. `bin/bunker upstream` says how far behind Bunker is, `bin/bunker upstream try` shows what an update would take without changing anything, and `bin/bunker upstream merge` does it on a branch of its own and runs the checks. See [BUNKER.md](BUNKER.md).
+- **Checks.** `bin/bunker check` runs the types and tests of Bunker's packages. GitHub runs the same on every push.
 
 ## Where everything is
 

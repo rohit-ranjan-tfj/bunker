@@ -1,0 +1,231 @@
+#!/bin/sh
+# Brings OpenCode's updates into Bunker.
+#
+# Bunker is a fork of OpenCode (github.com/anomalyco/opencode). Its own code is in packages of its own, and its
+# changes to OpenCode's files are few and listed in docs/PATCHES.md, so an update is an ordinary Git merge with
+# little to settle by hand.
+#
+#   bin/bunker upstream               fetch OpenCode, and say how far behind Bunker is
+#   bin/bunker upstream try [ref]     a trial merge that changes nothing: which files would need your hand
+#   bin/bunker upstream merge [ref]   the merge itself, on a new branch; then the checks
+#
+# [ref] is a release of OpenCode's such as v2.7.0, or `dev` for its newest code. Left out, it is the newest
+# release, or `dev` when Bunker already has that release.
+#
+# Nothing here pushes, and nothing touches the branch you are on: the merge is made on a branch of its own.
+#
+# Where both have changed a file, these are settled without asking, because the answer is always the same:
+#   .github/workflows/     OpenCode's workflows are removed; only Bunker's (bunker.yml) is kept
+#   .opencode/             stays removed
+#   AGENTS.md              Bunker's stays; OpenCode's goes to docs/upstream/AGENTS.md
+#   README.md, README.*    Bunker's stays; the translations stay removed
+#   CHANGELOG.md           OpenCode's
+#   package.json           version numbers follow OpenCode's, when that is all that differs
+#   bun.lock               OpenCode's, then `bun install` puts Bunker's packages back
+#   *.tsbuildinfo          OpenCode's (they are build caches)
+# Anything else is yours to settle, by hand or by asking an agent, and is listed.
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ADDRESS="https://github.com/anomalyco/opencode.git"
+# For testing the rules: BUNKER_OURS=<ref> makes `try` answer as if Bunker were at that commit.
+OURS="${BUNKER_OURS:-HEAD}"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/bunker-upstream.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+
+say() { printf '%s\n' "$*"; }
+stop() { say "$*" >&2; exit 1; }
+
+cd "$ROOT"
+command -v git >/dev/null 2>&1 || stop "This needs git."
+[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "false" ] || stop "This copy of Bunker has no history: it was cloned with --depth 1, and a merge needs the history.
+Get it with: git fetch --unshallow"
+
+# The remote that is OpenCode. On the Mac Bunker was built on it is `origin`; on a copy cloned from your own
+# repository there is none yet, and it is added as `opencode`.
+remote() {
+  found="$(git remote -v | awk '$2 ~ /anomalyco\/opencode(\.git)?$/ && $3 == "(fetch)" { print $1; exit }')"
+  if [ -z "$found" ]; then
+    found="opencode"
+    git remote add "$found" "$ADDRESS"
+    # Files' contents are fetched only when a merge needs them: OpenCode's whole history is about 1 GB.
+    git config "remote.$found.promisor" true
+    git config "remote.$found.partialclonefilter" blob:none
+    git config "remote.$found.tagOpt" --no-tags
+  fi
+  say "$found"
+}
+
+release() { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -n 1; }
+
+fetch() {
+  say "Fetching OpenCode…"
+  git fetch -q --no-tags "$REMOTE" dev || stop "Could not reach OpenCode at $ADDRESS."
+  NEWEST="$(git ls-remote --tags --refs "$REMOTE" 'v*' | sed 's#.*refs/tags/##' | release)"
+  [ -z "$NEWEST" ] || git fetch -q --no-tags "$REMOTE" "refs/tags/$NEWEST:refs/tags/$NEWEST"
+}
+
+# Turns what was asked for into a commit Git knows, fetching a release that is not here yet.
+resolve() {
+  case "${1:-}" in
+    "") if git merge-base --is-ancestor "$NEWEST" "$OURS" 2>/dev/null; then REF="$REMOTE/dev"; else REF="$NEWEST"; fi ;;
+    dev) REF="$REMOTE/dev" ;;
+    *)
+      REF="$1"
+      git rev-parse -q --verify "$REF^{commit}" >/dev/null 2>&1 ||
+        git fetch -q --no-tags "$REMOTE" "refs/tags/$REF:refs/tags/$REF" 2>/dev/null ||
+        stop "OpenCode has no release or branch called $REF."
+      ;;
+  esac
+  BASE="$(git merge-base "$OURS" "$REF")" || stop "Bunker and $REF share no history."
+}
+
+# The release of OpenCode's that Bunker has all of.
+built_on() { git tag --merged "$OURS" --list 'v[0-9]*' | release; }
+
+# Is this file settled by a rule that needs no look at its contents?
+by_rule() {
+  case "$1" in
+    .github/workflows/bunker.yml) return 1 ;;
+    .github/workflows/* | .opencode/* | AGENTS.md | docs/upstream/AGENTS.md) return 0 ;;
+    README.md | README.*.md | CHANGELOG.md | bun.lock | *.tsbuildinfo) return 0 ;;
+  esac
+  return 1
+}
+
+# A package.json where the two sides differ only in the version number: prints it with OpenCode's number.
+# Fails when more than that differs.
+versions() {
+  case "$1" in package.json | */package.json) ;; *) return 1 ;; esac
+  git show "$BASE:$1" >"$TMP/base" 2>/dev/null || return 1
+  git show "$OURS:$1" >"$TMP/ours" 2>/dev/null || return 1
+  git show "$REF:$1" >"$TMP/theirs" 2>/dev/null || return 1
+  number="$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' "$TMP/theirs" | head -n 1)"
+  [ -n "$number" ] || return 1
+  for side in base ours theirs; do
+    sed 's/^  "version": "[^"]*",$/  "version": "0.0.0-being-settled",/' "$TMP/$side" >"$TMP/$side.same"
+  done
+  git merge-file -p -q "$TMP/ours.same" "$TMP/base.same" "$TMP/theirs.same" >"$TMP/merged" 2>/dev/null || return 1
+  sed "s/^  \"version\": \"0.0.0-being-settled\",\$/  \"version\": \"$number\",/" "$TMP/merged"
+}
+
+status() {
+  resolve ""
+  say "Bunker has all of OpenCode $(built_on)."
+  say "OpenCode's newest release is $NEWEST$(git merge-base --is-ancestor "$NEWEST" "$OURS" 2>/dev/null && say ", which Bunker has." || say ", which Bunker does not have yet.")"
+  say "OpenCode's newest code (dev) has $(git rev-list --count "$OURS..$REMOTE/dev") changes that Bunker does not."
+  say ""
+  say "To see what bringing them in would take, changing nothing:   bin/bunker upstream try"
+}
+
+try() {
+  resolve "${1:-}"
+  count="$(git rev-list --count "$OURS..$REF")"
+  [ "$count" != "0" ] || { say "Bunker already has all of $REF."; return 0; }
+  say "A trial merge of $REF ($count changes) into Bunker. Nothing is changed."
+  git merge-tree --write-tree --name-only --no-messages "$OURS" "$REF" >"$TMP/tree" 2>/dev/null && {
+    say "It merges with nothing to settle."
+    say "To do it:   bin/bunker upstream merge ${1:-}"
+    return 0
+  }
+  tail -n +2 "$TMP/tree" | sed '/^$/d' >"$TMP/conflicts"
+  : >"$TMP/yours"
+  settled=0
+  while IFS= read -r file; do
+    if by_rule "$file" || versions "$file" >/dev/null; then settled=$((settled + 1)); else say "$file" >>"$TMP/yours"; fi
+  done <"$TMP/conflicts"
+  yours="$(wc -l <"$TMP/yours" | tr -d ' ')"
+  say "Files both sides changed in ways Git cannot combine by itself: $(wc -l <"$TMP/conflicts" | tr -d ' ')"
+  say "  Settled by Bunker's standing rules (listed at the top of bin/bunker-upstream): $settled"
+  say "  Left for you to settle: $yours"
+  sed 's/^/    /' "$TMP/yours"
+  say "To do it:   bin/bunker upstream merge ${1:-}"
+}
+
+# Applies the standing rules to a merge that is under way. What they cannot settle stays in conflict.
+settle() {
+  # OpenCode's workflows and agent settings, whether they came back in conflict or as new files.
+  git ls-files -- .github/workflows .opencode | sort -u | while IFS= read -r file; do
+    [ "$file" = ".github/workflows/bunker.yml" ] || git rm -q -f --ignore-unmatch -- "$file"
+  done
+  # OpenCode's guide for contributors is kept for reference beside Bunker's own.
+  if git cat-file -e "$REF:AGENTS.md" 2>/dev/null; then
+    mkdir -p docs/upstream
+    git show "$REF:AGENTS.md" >docs/upstream/AGENTS.md
+    git add docs/upstream/AGENTS.md
+  fi
+  git diff --name-only --diff-filter=U >"$TMP/unsettled"
+  while IFS= read -r file; do
+    case "$file" in
+      AGENTS.md | README.md) git checkout -q --ours -- "$file" && git add -- "$file" ;;
+      README.*.md) git rm -q -f --ignore-unmatch -- "$file" ;;
+      CHANGELOG.md | *.tsbuildinfo) git checkout -q --theirs -- "$file" && git add -- "$file" ;;
+      bun.lock) ;;
+      *)
+        if versions "$file" >"$TMP/settled"; then
+          cp "$TMP/settled" "$file"
+          git add -- "$file"
+        fi
+        ;;
+    esac
+  done <"$TMP/unsettled"
+}
+
+merge() {
+  resolve "${1:-}"
+  [ "$(git rev-list --count "HEAD..$REF")" != "0" ] || { say "Bunker already has all of $REF."; return 0; }
+  # Build caches that OpenCode keeps in Git change whenever the types are checked. They are put back.
+  git ls-files -m | grep 'tsbuildinfo$' | while IFS= read -r file; do git checkout -q -- "$file"; done
+  [ -z "$(git status --porcelain)" ] || stop "There are changes here that are not committed. Commit them or put them aside first (git stash -u)."
+  from="$(git rev-parse --abbrev-ref HEAD)"
+  branch="update-$(say "${REF#"$REMOTE"/}" | tr -c 'A-Za-z0-9.\n' '-')"
+  git rev-parse -q --verify "refs/heads/$branch" >/dev/null 2>&1 &&
+    stop "There is already a branch called $branch, from an earlier try. Remove it first: git branch -D $branch"
+  git switch -q -c "$branch"
+  say "On a new branch, $branch. Merging $REF…"
+  git merge -q --no-ff --no-commit "$REF" >/dev/null 2>&1 || true
+  settle
+  left="$(git diff --name-only --diff-filter=U | grep -v '^bun\.lock$' || true)"
+  if [ -n "$left" ]; then
+    say ""
+    say "These are yours to settle. Each has both versions marked inside it:"
+    say "$left" | sed 's/^/  /'
+    say ""
+    say "Settle each one, by hand or by asking an agent (docs/PATCHES.md says why Bunker changed it), then:"
+    say "  git add <the files>"
+    say "  bin/bunker upstream finish"
+    say "To give up instead:   git merge --abort && git switch $from && git branch -D $branch"
+    exit 1
+  fi
+  finish
+}
+
+# The end of a merge: the lock file, the commit, then the checks.
+finish() {
+  git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 || stop "No merge is under way here."
+  left="$(git diff --name-only --diff-filter=U | grep -v '^bun\.lock$' || true)"
+  [ -z "$left" ] || stop "Still to settle:
+$left"
+  # The lock file is OpenCode's, and `bun install` adds what Bunker's own packages need.
+  if git diff --name-only --diff-filter=U | grep -q '^bun\.lock$'; then git checkout -q --theirs -- bun.lock; fi
+  say "Installing packages…"
+  bun install >/dev/null 2>&1 || stop "bun install failed. Run it to see why, then: bin/bunker upstream finish"
+  git add bun.lock
+  git commit -q --no-edit -m "chore: merge OpenCode $(git describe --tags --always MERGE_HEAD)"
+  say "Merged. Checking it…"
+  say ""
+  "$ROOT/bin/bunker-check" || stop "
+The merge is committed on this branch, but the checks fail. Fix what they report and commit, then merge the branch."
+  "$ROOT/bin/bunker" build >/dev/null 2>&1 || stop "The checks pass, but the app does not build: bin/bunker build shows why."
+  say ""
+  say "It is on the branch $(git rev-parse --abbrev-ref HEAD), checked and built. Try the app (bin/bunker restart), then:"
+  say "  git switch bunker && git merge --ff-only $(git rev-parse --abbrev-ref HEAD) && git push"
+}
+
+REMOTE="$(remote)"
+case "${1:-}" in
+  "") fetch; status ;;
+  try) fetch; try "${2:-}" ;;
+  merge) fetch; merge "${2:-}" ;;
+  finish) finish ;;
+  *) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

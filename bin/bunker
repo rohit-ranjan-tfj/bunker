@@ -11,6 +11,8 @@
 #   bin/bunker build      rebuild the app after its code changed
 #   bin/bunker app        build Bunker.app, a Mac app with a window and a menu-bar item (see mac/build.sh)
 #   bin/bunker setup …    install the programs Bunker runs beside itself (see bin/bunker-setup)
+#   bin/bunker check      the types and tests of Bunker's packages, as GitHub runs them (see bin/bunker-check)
+#   bin/bunker upstream   how far behind OpenCode Bunker is, and bringing its updates in (see bin/bunker-upstream)
 #   bin/bunker backup [folder]   write an encrypted backup of conversations, settings and files
 #   bin/bunker restore <file>    put a backup back (stop Bunker first); what is there now is kept aside
 #
@@ -140,7 +142,9 @@ case "${1:-}" in
   build) build ;;
   app) shift; exec "$ROOT/mac/build.sh" "$@" ;;
   setup) shift; exec "$ROOT/bin/bunker-setup" "$@" ;;
+  check) shift; exec "$ROOT/bin/bunker-check" "$@" ;;
+  upstream) shift; exec "$ROOT/bin/bunker-upstream" "$@" ;;
   backup) backup "${2:-}" ;;
   restore) restore "${2:-}" ;;
-  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
 esac

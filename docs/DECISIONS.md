@@ -744,3 +744,36 @@ The user asked for two things: a reminder set in Bunker should show on the phone
 **Checked.** The helper, opened the way the server opens it, answers in 0.55 s and reports both permissions as not yet asked; asked for reminders it refuses and says why. With a stand-in for macOS: 16 tests of the copying, the settings, connecting and the tool. In the app, Qwen3.5 4B asked "What's on my calendar tomorrow?" called the tool and told the user to connect in Settings.
 
 **Not checked, and why.** Everything after the permission: reading real events, and writing, moving and removing real reminders. That needs the user's Allow in macOS's dialog, which is theirs to give. The Swift for it compiles and follows Apple's documented calls, but it has not run against a real calendar. Because the app is signed for this Mac only, macOS may ask again after the app is rebuilt.
+
+## D54: Housekeeping for a public repository
+
+Four things the repository needed once it was public and meant to be set up on other Macs.
+
+**Whose name is on the commits.** Commits were signed "Bunker build" with a made-up address. New commits carry the owner's name and the private address GitHub gives every account (`<number>+<login>@users.noreply.github.com`), set in this copy's Git settings only. Past commits were left as they are: rewriting them would change every commit id in a repository that is already public.
+
+**One command for a new Mac: `bin/bunker-install`.** It checks the Mac, installs the missing tools with Homebrew, clones the code, and runs the same steps the README gives by hand.
+
+- It does not install Homebrew. That asks for the user's password, and a script fetched from the internet should not be what asks.
+- All of it is in one function called on the last line, so a download that breaks off runs nothing.
+- Every step is skipped when already done, so a failed run is continued by running it again.
+- A tool counts as installed when its command exists, however it got there. Apple's own `git` is not replaced by Homebrew's.
+- It downloads no models: which ones is a choice, and the smallest useful set is 3 GB.
+
+**One workflow on GitHub: `.github/workflows/bunker.yml`.** GitHub Actions had been off since the repository was made, because the fork carried OpenCode's 28 workflows: releases, deploys to its sites, bots that close issues. They are removed, not disabled: a disabled workflow comes back enabled when an update adds a new file. Bunker's one workflow runs on a Mac runner, because the model server, the sandbox and the Mac app are Mac-only:
+
+- `bin/bunker check`: the types and tests of Bunker's 13 packages. The same command works on the user's Mac, so a failure on GitHub can be reproduced.
+- `bin/bunker build`: the app builds.
+- `bin/bunker app`: the Mac app compiles on a Mac that has never seen it.
+
+The two actions it uses are pinned to exact commits, it can only read the repository, and Actions is set to allow only GitHub's own actions and the one that installs bun. No model runs on GitHub: tests use the scripted stand-in engine.
+
+Writing `bin/bunker check` found that two test files in `packages/kit` had never loaded: Bun turned the JSX in the files they import into calls Solid does not have. A stand-in for those calls, loaded before the tests, lets the files load (`packages/kit/test/jsx.ts`). 28 tests run there now; 5 did before.
+
+**A routine for OpenCode's updates: `bin/bunker upstream`.** See "OpenCode's updates" in BUNKER.md.
+
+- The trial (`try`) uses `git merge-tree`, which works out a merge without touching any file. It can be run at any time, in the middle of other work.
+- The merge is made on a new branch, never on the one the user is on, and nothing is pushed.
+- Standing rules settle the conflicts whose answer never changes. The largest group is version numbers. OpenCode makes each release as one commit beside its main line, which bumps the version in about 33 `package.json` files. Bunker sits on such a commit, so the next release conflicts in every one of them. The rule: when the version line is all that differs, OpenCode's number wins. It is tested by making the three versions agree on that line, merging, and putting the number back; if that merge is not clean, the file is left for the user.
+- OpenCode's remote is fetched without file contents (`blob:none`): its history is about 1 GB, and a merge needs the contents of only the files both sides changed.
+
+**Checked.** On this Mac, `bin/bunker check` passes for all 13 packages. `bin/bunker upstream` reported Bunker 344 changes behind OpenCode's newest code and level with its newest release. The trial merge of that code found one file in conflict (`AGENTS.md`), settled by rule. A trial as if Bunker sat on v2.6.6 and v2.6.7 were coming in found 34 conflicts, all settled by rule.
