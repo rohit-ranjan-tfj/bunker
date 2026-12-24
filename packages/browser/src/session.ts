@@ -77,6 +77,8 @@ const LOOKUP_MS = 2_000
 /** A new tab shows up within milliseconds of its first request. Past this, it was some other session's. */
 const TAB_WAIT_MS = 2_000
 const MAX_WAIT_MS = 30_000
+/** How long a form that was just sent is given to start loading its next page. A busy Mac can need this. */
+const SUBMIT_WAIT_MS = 1_000
 
 const KEYS: Record<string, string> = {
   enter: "Enter",
@@ -636,6 +638,18 @@ export function createSession(options: SessionOptions) {
     return { ok: true, message: `Clicked ${target.name}.` }
   }
 
+  /**
+   * After Enter in a field that sends its form: waits until the next page starts to load. Without this the
+   * short pause in `settle` can end first on a slow or busy machine, and the step reports the old page.
+   */
+  const sent = async (before: string) => {
+    const until = Date.now() + SUBMIT_WAIT_MS
+    while (!state.closed && Date.now() < until) {
+      if (state.pending.size > 0 || state.loading || current().url() !== before) return
+      await Bun.sleep(20)
+    }
+  }
+
   const type = async (action: Extract<Action, { type: "type" }>): Promise<Outcome> => {
     const page = current()
     const info = action.ref ? undefined : await focused()
@@ -657,7 +671,11 @@ export function createSession(options: SessionOptions) {
       })
     }
     if ("focus" in target) await page.keyboard.type(action.text)
-    if (action.submit) await page.keyboard.press("Enter")
+    if (action.submit) {
+      const before = page.url()
+      await page.keyboard.press("Enter")
+      if (target.info?.enterSubmits) await sent(before)
+    }
     return {
       ok: true,
       message: `Typed "${clip(action.text)}" into ${target.name}${action.submit ? " and pressed Enter" : ""}.`,
@@ -673,7 +691,9 @@ export function createSession(options: SessionOptions) {
     if (letter && info?.kind) return secret(info.label, info.kind)
     const denied = enter && info?.enterSubmits ? await confirm({ name: info.label, info, focus: true }) : undefined
     if (denied) return denied
+    const before = current().url()
     await current().keyboard.press(key)
+    if (enter && info?.enterSubmits) await sent(before)
     return { ok: true, message: `Pressed ${key}.` }
   }
 
