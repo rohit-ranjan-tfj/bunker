@@ -6,6 +6,7 @@
 import type { FileContent, PreviewTicket } from "@bunker/hub/api"
 import { Markdown } from "@bunker/session-ui/markdown"
 import katex from "katex"
+import { mountChart } from "./chart-draw"
 import {
   createEffect,
   createMemo,
@@ -44,6 +45,21 @@ const fileName = (item: Artifact) =>
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-|-$/g, "") || item.kind
       }.${item.extension}`
+
+/** A chart in the side panel: the same picture the conversation shows, with room to spare. */
+function ChartView(props: { source: string }) {
+  const [host, setHost] = createSignal<HTMLDivElement>()
+  createEffect(() => {
+    const element = host()
+    if (!element) return
+    element.replaceChildren()
+    if (!props.source.trim()) return
+    const drawn = mountChart(element, props.source)
+    if (drawn.toggle) element.append(drawn.toggle)
+    if (!drawn.toggle) element.textContent = drawn.error ?? "This chart could not be drawn."
+  })
+  return <div class="bk-preview-chart bk-embed" ref={setHost} />
+}
 
 export function Preview(props: {
   artifacts: readonly Artifact[]
@@ -348,6 +364,9 @@ export function Preview(props: {
                   {(svg) => <div class="bk-preview-diagram" innerHTML={svg()} />}
                 </Show>
               </Show>
+            </Match>
+            <Match when={item().kind === "chart"}>
+              <ChartView source={item().open ? "" : drawn()} />
             </Match>
             <Match when={item().kind === "formula"}>
               <div class="bk-preview-formulas">

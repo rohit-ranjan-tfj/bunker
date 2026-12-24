@@ -1,8 +1,15 @@
-// What a conversation draws in place of a code block: a Mermaid diagram and an SVG drawing appear as pictures
-// right where they were written, with their source one click away.
+// What a conversation draws in place of a code block: a Mermaid diagram, an SVG drawing, a chart of numbers and
+// a block of formulas appear as pictures right where they were written, with their source one click away.
 
+import katex from "katex"
 import { registerCodeEmbed } from "@bunker/session-ui/markdown"
+import { formulas } from "./artifacts"
+import { saysChart } from "./chart"
+import { mountChart } from "./chart-draw"
 import { drawDiagram } from "./diagram"
+
+/** What a block's drawer is handed: its source, an empty element to fill, and a way to show the source. */
+type Embedded = Parameters<Parameters<typeof registerCodeEmbed>[1]>[0]
 
 /** A small button under the figure that brings the source back, or puts it away again. */
 function sourceButton(reveal: (source: boolean) => void) {
@@ -48,7 +55,13 @@ function problem(element: HTMLElement, text: string, reveal: (source: boolean) =
   reveal(true)
 }
 
-registerCodeEmbed("mermaid", ({ source, element, reveal }) => {
+registerCodeEmbed("mermaid", (embedded) => {
+  const { source, element, reveal } = embedded
+  // A small model now and then writes its chart under the diagram's label. It is drawn as the chart it is.
+  if (saysChart(source)) {
+    chartEmbed(embedded)
+    return
+  }
   element.classList.add("bk-embed")
   const figure = document.createElement("div")
   figure.className = "bk-embed-figure"
@@ -88,3 +101,38 @@ registerCodeEmbed("svg", ({ source, element, reveal }) => {
   figure.append(picture)
   element.append(figure, sourceButton(reveal))
 })
+
+function chartEmbed({ source, element, reveal }: Embedded) {
+  element.classList.add("bk-embed")
+  const drawn = mountChart(element, source)
+  if (!drawn.toggle) {
+    problem(element, `${drawn.error ?? "This chart could not be drawn."} Its source is shown.`, reveal)
+    return
+  }
+  const row = document.createElement("div")
+  row.className = "bk-embed-row"
+  row.append(drawn.toggle, sourceButton(reveal))
+  element.append(row)
+}
+
+registerCodeEmbed("chart", chartEmbed)
+
+/** Formulas written as a block of LaTeX are set as maths, one to a line. */
+function formulaEmbed({ source, element, reveal }: Embedded) {
+  element.classList.add("bk-embed")
+  const figure = document.createElement("div")
+  figure.className = "bk-embed-figure bk-embed-maths"
+  formulas(source).forEach((tex) => {
+    const line = document.createElement("div")
+    // KaTeX's own output. It is told not to trust the formula, so a formula cannot carry a link or markup.
+    line.innerHTML = katex.renderToString(tex, { displayMode: true, throwOnError: false, trust: false })
+    figure.append(line)
+  })
+  if (figure.childElementCount === 0) {
+    problem(element, "There is no formula here to set, so its source is shown.", reveal)
+    return
+  }
+  element.append(figure, sourceButton(reveal))
+}
+
+for (const language of ["latex", "tex", "katex", "math"]) registerCodeEmbed(language, formulaEmbed)

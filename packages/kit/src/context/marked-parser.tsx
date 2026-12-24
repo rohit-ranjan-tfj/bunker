@@ -18,7 +18,12 @@ export function createMarkdownParser(highlight: (code: string, language: string)
 }
 
 const inlineMathRegex = /^\\\(((?:\\.|[^\\\n])*?)\\\)/
-const blockMathRegex = /^\$\$\n([\s\S]+?)\n\$\$(?:\n|$)/
+// Bunker: models write maths between dollar signs far more often than between `\(` and `\)`. A price is not
+// maths: the opening sign must be followed by something other than a space, the closing one must follow
+// something other than a space and must not be followed by a digit, so "$5 and $10" stays as it is.
+const dollarMathRegex = /^\$(?![\s$])((?:\\.|[^$\\\n])+?)(?<![\s\\])\$(?!\d)/
+// Display maths between `$$` signs, on one line or several, and between `\[` and `\]`.
+const blockMathRegex = /^(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\])[ \t]*(?:\n|$)/
 
 const katexExtension: MarkedExtension = {
   extensions: [
@@ -43,6 +48,26 @@ const katexExtension: MarkedExtension = {
       renderer: renderKatexToken,
     },
     {
+      name: "dollarKatex",
+      level: "inline",
+      start(src) {
+        const index = src.indexOf("$")
+        if (index === -1) return
+        return index
+      },
+      tokenizer(src) {
+        const match = src.match(dollarMathRegex)
+        if (!match) return
+        return {
+          type: "dollarKatex",
+          raw: match[0],
+          text: match[1].trim(),
+          displayMode: false,
+        }
+      },
+      renderer: renderKatexToken,
+    },
+    {
       name: "blockKatex",
       level: "block",
       tokenizer(src) {
@@ -51,7 +76,7 @@ const katexExtension: MarkedExtension = {
         return {
           type: "blockKatex",
           raw: match[0],
-          text: match[1].trim(),
+          text: (match[1] ?? match[2] ?? "").trim(),
           displayMode: true,
         }
       },

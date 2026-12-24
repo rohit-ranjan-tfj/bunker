@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import type { Message, Part } from "@bunker/compat/v1"
 import { formatFound } from "@bunker/hub/found"
-import { fencedBlocks, findArtifacts, formulas, kindOf, madePicture, outsideFiles, parseTable } from "./artifacts"
+import {
+  fencedBlocks,
+  findArtifacts,
+  formulas,
+  kindOf,
+  madePicture,
+  outsideFiles,
+  parseTable,
+  savedPictures,
+} from "./artifacts"
 
 const page = `<!doctype html>
 <html><head><title>Tip calculator</title></head>
@@ -54,6 +63,13 @@ describe("what counts", () => {
     expect(kindOf("xml", "<note><to>x</to></note>")).toBeUndefined()
     expect(kindOf("mermaid", "graph TD\n A-->B")).toBe("diagram")
     expect(kindOf("latex", "E = mc^2")).toBe("formula")
+    expect(kindOf("chart", '{"type":"bar","labels":["A"],"values":[1]}')).toBe("chart")
+    expect(kindOf("chart", "{}")).toBeUndefined()
+    expect(
+      savedPictures(
+        "Done.\nSaved for the user:\n- /Users/me/My Files/analysis/sales by month.png (48 KB)\n- /Users/me/My Files/analysis/clean.csv (2,113 bytes)",
+      ),
+    ).toEqual(["/Users/me/My Files/analysis/sales by month.png"])
     expect(kindOf("markdown", "# Short")).toBeUndefined()
     expect(kindOf("markdown", `# Plan\n\n${"A line of the plan. ".repeat(20)}`)).toBe("document")
     expect(kindOf("python", "print(1)")).toBeUndefined()

@@ -608,3 +608,24 @@ Rules it keeps:
 **The pine seed, and the fix.** Wikipedia's search always finds some article. For the headphones its best was "DSEE", a sound technology, and Commons files matching that title were then added. With pictures from pages there is less need to guess, so an article now counts only when every word of its title is among the words asked for (`fits` in `picture-search.ts`): "MagSafe" for "MacBook Air MagSafe charging port" yes, "DSEE" for the headphones no.
 
 Not good: some sites' own picture is a title card with words on it, which cannot be told from a photo without looking at it. The chat model still cannot see any of these pictures and describes them from their titles.
+
+## D49: Charts and maths are drawn inside the conversation
+
+Formulas and charts of numbers opened only in the side panel, and a chart could be made only by running Python. The user asked for both inside the chat.
+
+**Charts (`packages/web/src/session/chart.ts`, `chart-draw.ts`).** A model writes a `chart` block holding JSON: a type, labels, one or more named series, a unit. Bunker draws it as SVG with its own code. No chart library was added: the three forms a chat needs are small, and a library's defaults (thick bars, a legend for one series, a colour for every bar) would each have to be undone.
+
+- Three forms. Bars compare amounts, a line shows change, and parts of a whole are one bar cut into blocks. A request for a pie is drawn as that bar, or as ranked bars beyond six parts, because lengths on one baseline are read more exactly than angles.
+- Bars lie on their side when their names do not fit under them. Bars start at zero. A line may leave zero out when its values sit far above it.
+- One series has no legend and its values are written on the bars or at the line's end. Two to four lines that end apart are named at their ends. Otherwise a legend names them. Text is never in a series colour.
+- Pointing at a column shows its values; "Show data" gives the same numbers as a table.
+- Eight series at most. Their colours are in a fixed order, checked for colour-blind readers on Bunker's light and dark surfaces, with a separate set of steps for dark.
+- Names and numbers come from a model, so they are only ever set as text.
+
+**What a 4B model writes.** Told only in a sentence, Qwen3.5 4B wrote its first chart under the `mermaid` label as "chart", then bare `title: …` lines with no braces, and its second as "line" with `xaxis: Month` and `yaxis: Dollars`. Two changes followed. The instructions now show the block as it must be written, fence and all, and in a new conversation the model wrote it correctly. The reader takes the loose forms anyway: a comment, a trailing comma, single quotes, no braces, the kind on a line of its own, names in any case, the shape Chart.js uses, a list of `{label, value}`, and "Dollars" for "$". A `mermaid` block that opens with "chart" or a kind of chart and names `series`, `values` or `labels` is drawn as a chart; Mermaid's own pie, which has none of those names, is left to Mermaid.
+
+**Maths.** A sentence may hold maths between dollar signs, and a line of its own between `$$` signs or `\[` and `\]`; before, only `\(` … `\)` and `$$` on separate lines were read, which models seldom write. A price is not maths: the opening sign must be followed by something other than a space, and the closing one must follow something other than a space and not be followed by a digit. "It costs $5 and $10" and "$10.00 = $50.00" stay as written (tested). A block labelled `latex`, `tex`, `math` or `katex` is set in place as well as in the side panel.
+
+**Analysis charts.** A chart the Python tool saves as a picture is shown under the step that made it.
+
+Measured in the app with Qwen3.5 4B, light and dark: a bar chart of four laptops, two lines of monthly sales with a read-out for both years, a budget as one bar of five blocks with its table, bars for five activities with a formula and two prices in the same answer.

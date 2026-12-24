@@ -22,21 +22,21 @@ Bunker does not start at login. Add `bin/bunker start` to your login items if yo
 
 ## Panes
 
-| Pane        | What it is for                                                                                                                                             |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chat        | Conversation. No access to your files. Can search the web, show real pictures and make pictures if you allow it; pictures and diagrams appear in the chat. |
-| Work        | An agent in a folder you choose: reads and writes documents, analyses spreadsheets, uses the browser.                                                      |
-| Code        | The same for source code: edits with diffs, a terminal, approvals, checkpoints you can go back to.                                                         |
-| Images      | Make and edit pictures (FLUX), with a gallery.                                                                                                             |
-| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, explore then implement. A run cut off by a restart can be resumed.   |
-| Arena       | One question to several models, side by side.                                                                                                              |
-| Browser     | An agent drives its own Chromium. You watch, and can take over.                                                                                            |
-| Knowledge   | Folders and old ChatGPT or Claude conversations made searchable; memories; the offline reference library.                                                  |
-| Automations | Reminders and scheduled tasks. "Send later" in any new conversation queues work for the night.                                                             |
-| Inbox       | Results of scheduled work, and reminders that fired.                                                                                                       |
-| Maintain    | An agent that looks after Bunker itself: finds and installs models, makes small changes to this code.                                                      |
-| Models      | Search, download with every quantisation and its real size, delete, speed settings, benchmarks, "Your voice".                                              |
-| Settings    | Appearance, privacy, other devices, sign-in, backup, notifications, voice, usage.                                                                          |
+| Pane        | What it is for                                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat        | Conversation. No access to your files. Can search the web, show real pictures and make pictures if you allow it; pictures, diagrams, charts and maths appear in the chat. |
+| Work        | An agent in a folder you choose: reads and writes documents, analyses spreadsheets, uses the browser.                                                                     |
+| Code        | The same for source code: edits with diffs, a terminal, approvals, checkpoints you can go back to.                                                                        |
+| Images      | Make and edit pictures (FLUX), with a gallery.                                                                                                                            |
+| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, explore then implement. A run cut off by a restart can be resumed.                  |
+| Arena       | One question to several models, side by side.                                                                                                                             |
+| Browser     | An agent drives its own Chromium. You watch, and can take over.                                                                                                           |
+| Knowledge   | Folders and old ChatGPT or Claude conversations made searchable; memories; the offline reference library.                                                                 |
+| Automations | Reminders and scheduled tasks. "Send later" in any new conversation queues work for the night.                                                                            |
+| Inbox       | Results of scheduled work, and reminders that fired.                                                                                                                      |
+| Maintain    | An agent that looks after Bunker itself: finds and installs models, makes small changes to this code.                                                                     |
+| Models      | Search, download with every quantisation and its real size, delete, speed settings, benchmarks, "Your voice".                                                             |
+| Settings    | Appearance, privacy, other devices, sign-in, backup, notifications, voice, usage.                                                                                         |
 
 ## Models and memory
 

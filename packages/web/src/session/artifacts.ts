@@ -3,8 +3,9 @@
 
 import { parseFound } from "@bunker/hub/found"
 import type { Message, Part } from "@bunker/compat/v1"
+import { saysChart } from "./chart"
 
-export type ArtifactKind = "page" | "drawing" | "diagram" | "formula" | "document" | "picture" | "table"
+export type ArtifactKind = "page" | "drawing" | "diagram" | "chart" | "formula" | "document" | "picture" | "table"
 
 export type Artifact = {
   /** Stays the same while the conversation grows. */
@@ -22,12 +23,13 @@ export type Artifact = {
 }
 
 /** What the conversation itself shows where it was made, so the panel beside it need not open for it. */
-export const shownInline: readonly ArtifactKind[] = ["diagram", "drawing", "picture"]
+export const shownInline: readonly ArtifactKind[] = ["diagram", "drawing", "chart", "formula", "picture"]
 
 export const kindLabel: Record<ArtifactKind, string> = {
   page: "Page",
   drawing: "Drawing",
   diagram: "Diagram",
+  chart: "Chart",
   formula: "Formulas",
   document: "Document",
   picture: "Picture",
@@ -67,6 +69,7 @@ const startsWith = (code: string, pattern: RegExp) => pattern.test(code.trimStar
 export function kindOf(lang: string, code: string): ArtifactKind | undefined {
   const svg = startsWith(code, /^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)?<svg[\s>]/i)
   if (lang === "svg") return "drawing"
+  if (lang === "chart" || (lang === "mermaid" && saysChart(code))) return code.trim().length > 8 ? "chart" : undefined
   if (lang === "mermaid") return code.trim().length > 8 ? "diagram" : undefined
   if (lang === "latex" || lang === "tex" || lang === "katex" || lang === "math")
     return code.trim().length > 2 ? "formula" : undefined
@@ -86,6 +89,7 @@ const extensions: Record<ArtifactKind, string> = {
   page: "html",
   drawing: "svg",
   diagram: "mmd",
+  chart: "json",
   formula: "tex",
   document: "md",
   picture: "png",
@@ -115,6 +119,7 @@ function titleOf(kind: ArtifactKind, code: string) {
     return clean(title ?? heading ?? "")
   }
   if (kind === "document") return clean(/^#{1,3}\s+(.+)$/m.exec(code)?.[1] ?? "")
+  if (kind === "chart") return clean(/"title"\s*:\s*"([^"]{1,120})"/.exec(code)?.[1] ?? "")
   if (kind === "diagram") {
     const first = code
       .trim()
@@ -161,6 +166,15 @@ export function madePicture(output: string) {
   return /saved as (\/.+?\.(?:png|jpe?g|webp))(?=[\s.]|$)/i.exec(output)?.[1]
 }
 
+/** What a run of the analysis tool saved. The tool lists it, one full path to a line. */
+export function savedFiles(output: string) {
+  return Array.from(output.matchAll(/^- (\/.+?) \([\d,]+ (?:bytes|KB)\)$/gm), (match) => match[1])
+}
+
+/** The pictures among them: the charts, which the conversation shows under the step that made them. */
+export const savedPictures = (output: string) =>
+  savedFiles(output).filter((file) => /\.(png|jpe?g|webp|gif)$/i.test(file))
+
 function fromTool(part: Extract<Part, { type: "tool" }>, directory: string): Artifact[] {
   if (part.state.status !== "completed") return []
   const input = part.state.input
@@ -195,8 +209,7 @@ function fromTool(part: Extract<Part, { type: "tool" }>, directory: string): Art
     }))
   if (part.tool === "bunker_python") {
     // The analysis tool lists what a run saved, one full path to a line.
-    const saved = Array.from(part.state.output.matchAll(/^- (\/.+?) \([\d,]+ (?:bytes|KB)\)$/gm), (match) => match[1])
-    return saved.flatMap((file) => fromFile(file, directory) ?? [])
+    return savedFiles(part.state.output).flatMap((file) => fromFile(file, directory) ?? [])
   }
   return []
 }

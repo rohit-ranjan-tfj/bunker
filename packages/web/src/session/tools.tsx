@@ -4,11 +4,11 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { parseFound } from "@bunker/hub/found"
 import type { ImageJob } from "@bunker/hub/api"
-import { BasicTool } from "@bunker/session-ui/basic-tool"
+import { BasicTool, GenericTool } from "@bunker/session-ui/basic-tool"
 import { ToolRegistry } from "@bunker/session-ui/message-part"
 import { useHub } from "@/hub/store"
 import { useClient } from "@/server/client"
-import { madePicture } from "./artifacts"
+import { madePicture, savedPictures } from "./artifacts"
 
 /**
  * A picture kept in Bunker's data folder, fetched through the signed-in connection and shown from memory. A click
@@ -89,6 +89,29 @@ ToolRegistry.register({
                       <span>{picture.credit}</span>
                     </Show>
                   </figcaption>
+                </figure>
+              )}
+            </For>
+          </div>
+        </Show>
+      </>
+    )
+  },
+})
+
+ToolRegistry.register({
+  name: "bunker_python",
+  render(props) {
+    const pictures = createMemo(() => (props.status === "completed" ? savedPictures(props.output ?? "") : []))
+    return (
+      <>
+        <GenericTool {...props} />
+        <Show when={pictures().length > 0}>
+          <div class="bk-chat-pictures" data-count={Math.min(pictures().length, 3)}>
+            <For each={pictures()}>
+              {(file) => (
+                <figure>
+                  <FilePicture file={file} alt="A chart made from the data" />
                 </figure>
               )}
             </For>

@@ -45,6 +45,8 @@ describe("web rules for agents", () => {
       expect(agent.system).toContain("bunker_image_search")
     })
     expect(agents.chat.system).toContain("mermaid")
+    expect(agents.chat.system).toContain("```chart\n{")
+    expect(agents.work.system).toContain("```chart\n{")
   })
 
   test("the explorer that swarms use can only look: no web, no changes, no commands", () => {

@@ -12,26 +12,26 @@ The photos in the first screenshot are from Wikimedia Commons: Mathias Appel (CC
 
 ## What it does
 
-| Pane        | What it is for                                                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Chat        | Conversation with a local model. It can search the web, show real pictures of things, make pictures, and draw diagrams in place. |
-| Work        | An agent in a folder you choose: reads and writes documents, analyses spreadsheets with charts, uses the browser.                |
-| Code        | A coding agent in a project folder: edits shown as diffs, a terminal, approvals, checkpoints you can go back to.                 |
-| Images      | Make and edit pictures with FLUX, with a gallery.                                                                                |
-| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, explore then implement.                    |
-| Arena       | One question to several models, answers side by side.                                                                            |
-| Browser     | An agent drives its own Chromium while you watch, and you can take over. It asks before sending a form or downloading.           |
-| Knowledge   | Your folders and old ChatGPT or Claude exports made searchable with citations; memories about you; an offline reference library. |
-| Automations | Reminders and scheduled tasks. "Send later" queues slow work for the night.                                                      |
-| Inbox       | Results of scheduled work, and reminders that fired.                                                                             |
-| Maintain    | An agent that looks after Bunker itself: finds and installs models from a plain request, and makes small changes to this code.   |
-| Models      | Search Hugging Face, see every quantisation with its real size, download, delete, tune speed, run a speed test.                  |
-| Settings    | Appearance, privacy, other devices, sign-in, encrypted backup, notifications, voice, usage.                                      |
+| Pane        | What it is for                                                                                                                                     |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat        | Conversation with a local model. It can search the web, show real pictures of things, make pictures, and draw diagrams, charts and maths in place. |
+| Work        | An agent in a folder you choose: reads and writes documents, analyses spreadsheets with charts, uses the browser.                                  |
+| Code        | A coding agent in a project folder: edits shown as diffs, a terminal, approvals, checkpoints you can go back to.                                   |
+| Images      | Make and edit pictures with FLUX, with a gallery.                                                                                                  |
+| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, explore then implement.                                      |
+| Arena       | One question to several models, answers side by side.                                                                                              |
+| Browser     | An agent drives its own Chromium while you watch, and you can take over. It asks before sending a form or downloading.                             |
+| Knowledge   | Your folders and old ChatGPT or Claude exports made searchable with citations; memories about you; an offline reference library.                   |
+| Automations | Reminders and scheduled tasks. "Send later" queues slow work for the night.                                                                        |
+| Inbox       | Results of scheduled work, and reminders that fired.                                                                                               |
+| Maintain    | An agent that looks after Bunker itself: finds and installs models from a plain request, and makes small changes to this code.                     |
+| Models      | Search Hugging Face, see every quantisation with its real size, download, delete, tune speed, run a speed test.                                    |
+| Settings    | Appearance, privacy, other devices, sign-in, encrypted backup, notifications, voice, usage.                                                        |
 
 Also built in:
 
 - **History** across every pane, with search, pin, rename and export.
-- **Previews.** A web page, a document or a table an agent writes opens beside the conversation. Diagrams (Mermaid), drawings (SVG) and pictures appear inside it.
+- **Previews.** A web page, a document or a table an agent writes opens beside the conversation. Diagrams (Mermaid), drawings (SVG), charts of numbers, maths and pictures appear inside it.
 - **Voice.** Dictation, read-aloud, and transcription of audio and video files.
 - **Memory care.** One large model is in memory at a time; Bunker swaps models as you move between panes and says which ones fit your Mac.
 - **Phone access.** Other devices on your Wi-Fi reach Bunker over HTTPS, signed in by scanning a code.
@@ -95,6 +95,7 @@ Things to try in Chat once a model is there:
 
 - "Show me what a red panda looks like." Real pictures appear in the conversation, each with where it comes from.
 - "Draw a diagram of how a heat pump works." The diagram is drawn in place.
+- "Chart my monthly budget: rent 1400, food 520, transport 180." A chart appears in the conversation, with the numbers one click away as a table.
 - "Make a picture of a lighthouse in a storm." The image model paints one in a minute or two.
 - "Remind me at 6 pm to call the bank."
 
