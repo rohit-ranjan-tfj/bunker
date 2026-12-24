@@ -690,14 +690,35 @@ export type UsageInfo = {
 export type AccessInfo = {
   /** What the user chose. */
   readonly lan: boolean
-  /** What the running server does. Differs from `lan` until Bunker is restarted. */
+  /** The encrypted door is open. */
   readonly active: boolean
-  readonly restartNeeded: boolean
   /** Bunker can restart itself (it was started by its launcher). */
   readonly canRestart: boolean
   /** This Mac's addresses on the home network. */
   readonly addresses: readonly string[]
+  /** The server's own port, which only this Mac can reach. */
   readonly port: number
+  /** How other devices get in, while the door is open. */
+  readonly secure?: {
+    /** The HTTPS port. */
+    readonly port: number
+    /** The port of the plain page that hands out the certificate. */
+    readonly setupPort: number
+    /** This Mac's network name (`kitchen-mac.local`), when it has one. Survives a change of address. */
+    readonly name?: string
+    /** The addresses the certificate is good for. */
+    readonly addresses: readonly string[]
+    /** The certificate authority's SHA-256 fingerprint, to compare with what a device shows. */
+    readonly fingerprint: string
+    /** What the certificate is called on a device. */
+    readonly label: string
+    /** The certificate file a device installs. */
+    readonly file: string
+    /** When the server certificate is due to be renewed, in ms. Bunker renews it by itself. */
+    readonly expires: number
+  }
+  /** Why the door could not be opened. */
+  readonly problem?: string
 }
 
 /** One backup file that was written. */

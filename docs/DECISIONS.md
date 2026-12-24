@@ -535,3 +535,19 @@ Moving an existing data folder needs three repairs, all done by hand for the fir
 One thing breaks inside Documents and nowhere else: Chromium draws in a helper program that macOS treats as a program of its own. With the browser files under Documents that helper waits for a Documents permission of its own at its first file read and never starts drawing, so pages load but every click times out (31 of 147 browser tests failed, all the same way; a copy of the browser outside Documents passed). Bunker now starts Chromium with `--in-process-gpu`, which draws inside the browser's main program. All 147 tests pass from Documents.
 
 Whatever starts Bunker needs access to Documents. Terminal asks for it once.
+
+## D46: Other devices come in through an encrypted door; the server itself never listens on the network
+
+Phone access used to bind the server to every network interface over plain HTTP. Anyone able to watch the Wi-Fi could read conversations and capture a sign-in. The user asked for HTTPS.
+
+Now the server always listens on `127.0.0.1` only. When "Other devices" is on, the hub opens a TLS listener on the next port (4097) that passes decrypted bytes straight to the server (`packages/hub/src/door.ts`). Passing bytes, not requests, means pages, event streams and terminal WebSockets work with no special cases, and the upstream server is not patched. Switching it on or off no longer needs a restart.
+
+The certificate comes from an authority Bunker makes on this Mac (`certificates.ts`, with the `openssl` that ships with macOS): a P-256 authority valid ten years, and a server certificate for this Mac's `.local` name and home-network addresses, valid 397 days and made again by itself when it nears its end or the address changes. A public certificate (Let's Encrypt) is not possible for a name that exists only on a home network, and a tunnel service would need an account and send traffic through a third party.
+
+Asking a phone to trust a private authority is a real cost: by default such an authority could vouch for any site. This one carries critical name constraints that permit only `.local`, `localhost` and private address ranges. Checked: Apple's trust engine (SecTrust, on this Mac) accepts the server certificate for the Mac's name and address, refuses another name, and refuses a certificate for `example.com` signed with the same authority key; LibreSSL refuses it too ("permitted subtree violation"). One cost found: Python 3.9 with LibreSSL 2.8 cannot evaluate address constraints and refuses the certificate outright. Current browsers and TLS libraries accept it.
+
+A device cannot make a trusted connection before it has the certificate, so the certificate is handed out on a plain HTTP page (port 4098) that serves two addresses and nothing else. Someone already on the Wi-Fi and able to tamper with traffic could swap that file; the fingerprint shown in Settings is there to compare, and the file can be sent by AirDrop instead.
+
+The Mac's name is used in lower case in links and in the certificate, because browsers lower-case host names (the first version refused to draw a pairing code for a Mac whose name has a capital letter).
+
+Not checked: installing the certificate on a real phone. The steps on the page are the standard ones for iOS and Android and have not been run on a device here.

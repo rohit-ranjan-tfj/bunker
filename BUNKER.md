@@ -16,7 +16,7 @@ bin/bunker logs
 bin/bunker build      # rebuild the web app after changing its code
 ```
 
-The app is at `http://127.0.0.1:4096`. It only answers this Mac unless you switch on "Other devices" in Settings.
+The app is at `http://127.0.0.1:4096`, and that address only ever answers this Mac. Other devices come in over HTTPS on the next port once you switch on "Other devices" in Settings.
 
 Bunker does not start at login. Add `bin/bunker start` to your login items if you want that.
 
@@ -86,7 +86,11 @@ The data folder is the `data` folder beside the code folder, so the two move tog
 
 - **Backup** (Settings, or `bin/bunker backup [folder]`): one encrypted file with conversations, memories, the knowledge index, settings, schedules and files. Not models, tools or the reference folder. The passphrase is not stored; without it the file cannot be opened. `bin/bunker restore <file>` puts one back with Bunker stopped, and moves what was there into a `before-restore-…` folder.
 - **Lock** (Settings, Sign-in): signs a browser out. Setting a password of your own signs out every browser and device.
-- **Other devices** (Settings): lets a phone on the same Wi-Fi open Bunker, paired by scanning a code. The connection is not encrypted; use it on a network you trust.
+- **Other devices** (Settings): lets a phone or tablet on the same Wi-Fi open Bunker at `https://<this Mac's name>.local:4097`. The connection is encrypted. Two steps, each with a code to scan:
+  1. **Trust this Mac, once per device.** Bunker made a certificate authority of its own on this Mac. The first code opens a plain page (port 4098) that hands the device that certificate and says how to install it. Compare the fingerprint the device shows with the one in Settings. The certificate can only vouch for `.local` names and home-network addresses, never for a site on the internet.
+  2. **Pair.** The second code is a link that signs the device in. It works once, and for five minutes.
+     The certificate and its key are in `data/state/tls`. Deleting that folder makes Bunker create a new authority, and every device has to trust the new one.
+- **The Bunker password** is what the server asks for before it answers anything. Bunker made a long random one at first start (`data/state/dev-password`, readable by your Mac account only). You rarely type it: `bin/bunker open` and the pairing codes sign a browser in without it. Settings, Sign-in replaces it with one of your own.
 
 ## A new Mac
 

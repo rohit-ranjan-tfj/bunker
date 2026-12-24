@@ -171,7 +171,7 @@ export async function createHub(options: HubOptions = {}) {
     const message = (parsed as Partial<ErrorBody> | undefined)?.error?.message
     throw new Error(message ?? `The request failed (${response.status}).`)
   }
-  createAccess({ home, router, source })
+  const access = createAccess({ home, router, source })
   createBackups({ home, db, router, version, now: options.now })
   modelTools(ask).forEach(tools.add)
   selfTools({ root: source }).forEach(tools.add)
@@ -454,6 +454,7 @@ export async function createHub(options: HubOptions = {}) {
     inbox,
     async close() {
       clearInterval(sampler)
+      await access.close()
       await swarms.swarm.shutdown()
       automations.close()
       arena.close()
