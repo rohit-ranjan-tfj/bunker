@@ -4,6 +4,9 @@ severity: error
 message: Choose a Dialog size preset instead of sizing its container or content here.
 ignores:
   - packages/ui/src/overlays/dialog/dialog.css
+  # Bunker: the web app's own kit (packages/kit) defines its dialog and the size presets in these two files.
+  - packages/kit/src/components/dialog.css
+  - packages/kit/src/v2/components/dialog-v2.css
 rule:
   kind: declaration
   has:
