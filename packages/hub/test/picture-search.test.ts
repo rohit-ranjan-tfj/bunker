@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { formatFound, parseFound } from "../src/found"
-import { agentName, createPictureSearch, pictureAddress, plain, readCommons } from "../src/picture-search"
+import { agentName, createPictureSearch, fits, pictureAddress, plain, readCommons } from "../src/picture-search"
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -169,6 +169,34 @@ describe("picture search", () => {
     })
     expect(parseFound((await run({ query: "Taj Mahal", count: 1 })).text)).toHaveLength(1)
     expect(waits).toEqual([2000])
+  })
+
+  test("an article about something else is not used, nor what Commons has under its title", async () => {
+    const { asked, run } = await start({
+      commons: (search) => (search === "DSEE" ? pages(commonsPage(1, "Dseed pinus.jpg")) : {}),
+      articles: () => ({
+        query: {
+          pages: {
+            "1": {
+              title: "DSEE",
+              index: 1,
+              pageimage: "DSEE logo.png",
+              thumbnail: { source: "https://upload.wikimedia.org/thumb/DSEE_logo.png", width: 960, height: 400 },
+            },
+          },
+        },
+      }),
+    })
+    const result = await run({ query: "Sony WH-1000XM5 headphones" })
+    expect(result.failed).toBe(true)
+    expect(result.text).toContain("No pictures were found")
+    expect(asked).toHaveLength(2)
+    expect(fits("MagSafe", "MacBook Air MagSafe charging port")).toBe(true)
+    expect(fits("Red panda", "red pandas in snow")).toBe(true)
+    expect(fits("Mercury (planet)", "planet mercury")).toBe(true)
+    expect(fits("DSEE", "Sony WH-1000XM5 headphones")).toBe(false)
+    expect(fits("MacBook Air", "charging port mac air")).toBe(false)
+    expect(fits("", "anything")).toBe(false)
   })
 
   test("told to wait a long time, it says so and does not sit through it", async () => {

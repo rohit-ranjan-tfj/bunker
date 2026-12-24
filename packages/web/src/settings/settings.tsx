@@ -32,7 +32,8 @@ const webChoices: readonly { id: WebAccess; label: string }[] = [
 const webHelp: Record<WebAccess, string> = {
   off: "Agents have no web search and cannot open web pages.",
   ask: "An agent asks you before each web search and before opening each page.",
-  search: "An agent may search the web on its own, and asks before opening a page from a site for the first time.",
+  search:
+    "An agent may search the web on its own, and asks before opening a page from a site for the first time. A picture search fetches pictures from the pages it finds without asking.",
   allow: "An agent may search the web and open pages without asking.",
 }
 

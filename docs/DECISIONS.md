@@ -567,3 +567,44 @@ The user asked a chat "can you show me a pic" of a MacBook's charging port. The 
 **Showing them (`packages/web/src/session/tools.tsx`, `embeds.ts`, `diagram.ts`).** Found pictures and made pictures appear under the step that produced them; a click makes one large. While a picture is being made the step shows how far along it is. A finished `mermaid` block is drawn as a diagram in place of its source and an `svg` block as a drawing, each with "Show code"; the hook for that is `registerCodeEmbed` in `packages/session-ui`. A diagram that cannot be drawn shows its source with a note. Flowchart labels with brackets or punctuation and no quotes, the slip small models make most, are quoted and drawn again before giving up. The side panel still lists everything, but opens by itself only for a page or a document.
 
 Checked: unit tests for the search, the fallback, the refusals and the address rule; real searches against Wikimedia; the pictures and a diagram in the running app with a local model. Not good: a search for something with no article or Commons page finds nothing or something loosely related, and the chat model cannot see the pictures, so it describes them from their titles.
+
+## D48: Pictures from the wider web are the pictures pages name as their own
+
+The user asked, the same day as D47, whether a chat could also show "public images as well like from amazon or google search".
+
+**What a program may use.** Checked on 2026-12-24:
+
+- Google's Custom Search JSON API, the only official way to Google's picture search, is closed to new customers and ends for everyone on 2027-01-01. Google's own result pages forbid programs in their robots file.
+- Brave's search API has a picture search, and needs an account and a payment card.
+- DuckDuckGo's picture search has no published API. Programs that use it take a token from a page meant for browsers and are often answered with a check for humans.
+
+So no picture search is open to a program without an account, and Bunker does not get around checks for humans.
+
+**What Bunker does (`packages/hub/src/web-pictures.ts`).** It runs the ordinary web search Bunker already has (D36, DuckDuckGo's plain results page), opens the best pages, and takes the picture each page names as its own: the `og:image` a site publishes so that other programs can show a preview of the page. That is what a chat app does when someone pastes a link. `bunker_image_search` now mixes these with Wikimedia's pictures, turn and turn about, and the caption says "From amazon.com" where a Wikimedia picture names its author and licence.
+
+Rules it keeps:
+
+- The model gives key words only. Every page comes from the search, and every address, each redirect included, must be a public HTTPS name with no port or sign-in whose name does not lead to this Mac or a home network. A result cannot point Bunker at the router.
+- Bunker names itself to the pages (`Bunker/1.0`) and sends nothing else: no cookies, no search words, no referrer.
+- It reads each site's robots file first, once a day, and does not open a page the file forbids to programs. A site whose robots file cannot be read is skipped.
+- A site that answers with a refusal or a check for humans is skipped. Nothing is retried under another name.
+- One page a site owner (`amazon.in` and `amazon.com` are one), eight pages a search at most, opened at once, six seconds in all. Wikipedia and Wikimedia pages are left to the picture library.
+- A picture is kept only if it is a JPEG, PNG, WebP or GIF of at most 5 MB, at least 300 by 200, and not a strip. A file named like a logo or a default share picture is not fetched.
+- The search asks DuckDuckGo for its strict family filter, since nobody chooses these pictures one by one.
+- When fewer than two pages give a picture, it searches once more for the same words and "review", and asks only sites it has not asked yet. Shops turn programs away much of the time; magazines and review sites rarely do, and they show the thing.
+
+**The web setting.** Under "search freely, ask before opening pages" a picture search opens the pages it finds without asking. Pages ask first because an address written by a model can carry anything out; here the model writes no address. The setting's help text says so. "Ask every time" asks before each picture search, and "off" and the offline lock switch it off.
+
+**Measured against the real web**, with the finished tool:
+
+- "MacBook Air charging port": 4 pictures in 6 s. Amazon (a replacement charging-port part), electron365.com (a title card, not a photo), two from Wikimedia. apple.com, anker.com and youtube.com gave no picture.
+- "Sony WH-1000XM5 headphones": Amazon and Walmart each gave the product photo; Best Buy kept the request waiting and sony.com refused. Before there was a time limit this search took 16 s.
+- "Eiffel Tower": britannica.com, travelandleisure.com and two from Wikimedia, in 7 s.
+- "Dyson V15 vacuum" found nothing while pages were opened three at a time: Best Buy held the first three until the time was up, and the other sites were never asked. Pages are now opened together. Amazon, Best Buy, Home Depot and Lowe's turned the request away, and Target and Walmart answered only some of the time. With the second search it shows four pictures in 14 s: Walmart, PCMag, Consumer Reports and TechRadar.
+- Amazon answered six product pages in one search with a check for humans five times, and a single product page fetched directly the same way. It gives a picture some of the time.
+
+**In the app, with Qwen3.5 4B.** "can you show me a pic of the macbook air charging port" showed four pictures: Amazon (a replacement charging-port part), iFixit (the port inside a 2020 MacBook Air), one from Wikimedia and electron365.com's title card. "show me some pics of the Sony WH-1000XM5 headphones" showed Amazon's product photo, and beside it a pine seed from Wikimedia.
+
+**The pine seed, and the fix.** Wikipedia's search always finds some article. For the headphones its best was "DSEE", a sound technology, and Commons files matching that title were then added. With pictures from pages there is less need to guess, so an article now counts only when every word of its title is among the words asked for (`fits` in `picture-search.ts`): "MagSafe" for "MacBook Air MagSafe charging port" yes, "DSEE" for the headphones no.
+
+Not good: some sites' own picture is a title card with words on it, which cannot be told from a photo without looking at it. The chat model still cannot see any of these pictures and describes them from their titles.

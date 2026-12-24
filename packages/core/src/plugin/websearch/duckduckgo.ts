@@ -14,7 +14,7 @@ export const endpoint = "https://html.duckduckgo.com/html/"
 export const MAX_RESULTS = 8
 
 /** A plain browser name: the page is served to browsers, and the request should not identify the user's setup. */
-const USER_AGENT =
+export const browserName =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }
@@ -86,7 +86,7 @@ export const Plugin = define<HttpClient.HttpClient | Scope.Scope>({
             const request = HttpClientRequest.get(endpoint).pipe(
               HttpClientRequest.setUrlParam("q", input.query),
               HttpClientRequest.accept("text/html"),
-              HttpClientRequest.setHeaders({ "User-Agent": USER_AGENT, "Accept-Language": "en" }),
+              HttpClientRequest.setHeaders({ "User-Agent": browserName, "Accept-Language": "en" }),
             )
             const html = yield* HttpClient.withScope(HttpClient.filterStatusOk(http))
               .execute(request)

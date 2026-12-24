@@ -1,7 +1,9 @@
-// Real pictures for a conversation: "show me what it looks like". They come from Wikimedia, which needs no
-// account and says who made each picture and under which licence. Only the search words leave this Mac. The hub
-// fetches the pictures and keeps them in the data folder, so the app itself never talks to another machine and
-// an old conversation still shows its pictures with the network off.
+// Real pictures for a conversation: "show me what it looks like". They come from two places. Wikimedia needs no
+// account and says who made each picture and under which licence. The wider web (`web-pictures.ts`) gives the
+// picture each page of an ordinary web search names as its own: shops, makers, news sites. Only the search
+// words leave this Mac, and the pages found are opened without them. The hub fetches the pictures and keeps
+// them in the data folder, so the app itself never talks to another machine and an old conversation still shows
+// its pictures with the network off.
 
 import { createHash } from "node:crypto"
 import { mkdir, readdir, rm, stat } from "node:fs/promises"
@@ -9,6 +11,7 @@ import path from "node:path"
 import type { WebAccess } from "./api"
 import { formatFound, type FoundPicture } from "./found"
 import type { HubTool } from "./tools/server"
+import { pictureSize, type PagePicture, type WebPictures } from "./web-pictures"
 
 type Fetcher = (address: string, init?: RequestInit) => Promise<Response>
 
@@ -158,6 +161,35 @@ export function readArticles(body: unknown): Article[] {
     })
 }
 
+/** A picture to fetch: one from Wikimedia, or one a web page names as its own. */
+type Pick = { readonly library: Candidate } | { readonly page: PagePicture }
+
+/** The two lists as one, turn and turn about, so a short answer still has pictures from both. */
+export function mixed<A, B>(first: readonly A[], second: readonly B[]): (A | B)[] {
+  return Array.from({ length: Math.max(first.length, second.length) }).flatMap((_, index) => [
+    ...first.slice(index, index + 1),
+    ...second.slice(index, index + 1),
+  ])
+}
+
+const words = (line: string) =>
+  line
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) => (word.length > 3 ? word.replace(/s$/, "") : word))
+
+/**
+ * True when an article is about the thing asked for: every word of its title is among the words asked.
+ * Wikipedia's search always finds something, and for "Sony WH-1000XM5 headphones" its best article was one
+ * about a sound technology, whose title then matched pictures of a pine seed.
+ */
+export function fits(title: string, query: string) {
+  const asked = new Set(words(query))
+  const named = words(title.replace(/\s*\([^)]*\)\s*$/, ""))
+  return named.length > 0 && named.every((word) => asked.has(word))
+}
+
 /** One picture can be reached by two pages; the address it is fetched from tells them apart. */
 const unique = (list: readonly Candidate[]) => {
   const key = (item: Candidate) => pictureAddress(item.address) ?? item.address
@@ -180,6 +212,8 @@ export function createPictureSearch(options: {
   fetch?: Fetcher
   /** An email or web address the user chose to give Wikimedia. */
   contact?: string
+  /** Pictures from pages across the web. Without it the pictures come from Wikimedia alone. */
+  pages?: WebPictures
   sleep?: (ms: number) => Promise<unknown>
 }) {
   const fetcher: Fetcher = options.fetch ?? ((address, init) => fetch(address, init))
@@ -250,13 +284,14 @@ export function createPictureSearch(options: {
   /**
    * Commons finds a picture only when its page has every word asked for, so a question in plain words often
    * finds nothing. Wikipedia's search is forgiving: the picture at the top of the best article it finds comes
-   * next, then what Commons has under that article's title, then the other articles' pictures. Most searches
-   * are one request and none is more than three, because Wikimedia allows only a few a minute.
+   * next, then what Commons has under that article's title, then the other articles' pictures. Only articles
+   * about the thing asked for count. Most searches are one request and none is more than three, because
+   * Wikimedia allows only a few a minute.
    */
   async function find(query: string, count: number): Promise<Candidate[]> {
     const direct = await searchCommons(query)
     if (direct.length >= count) return direct.slice(0, count)
-    const articles = await searchArticles(query)
+    const articles = (await searchArticles(query)).filter((article) => fits(article.title, query))
     const best = articles[0]
     const lead = best?.lead ? [best.lead] : []
     const others = articles.slice(1).flatMap((article) => article.lead ?? [])
@@ -297,6 +332,31 @@ export function createPictureSearch(options: {
     return { ...picture, file }
   }
 
+  /** Fetches the picture a web page names into the folder. */
+  async function keepPage(page: PagePicture): Promise<FoundPicture | undefined> {
+    const name = createHash("sha256").update(page.address).digest("hex").slice(0, 24)
+    const picture = { title: page.title, about: page.about, credit: `From ${page.site}`, source: page.source }
+    const before = await saved(name)
+    if (before) {
+      const size = pictureSize(new Uint8Array(await Bun.file(before).arrayBuffer()))
+      return { ...picture, width: size?.width ?? 0, height: size?.height ?? 0, file: before }
+    }
+    const fetched = await options.pages?.fetchPicture(page.address)
+    if (!fetched) return undefined
+    const file = path.join(options.folder, `${name}.${fetched.extension}`)
+    await Bun.write(file, fetched.bytes)
+    return { ...picture, width: fetched.width, height: fetched.height, file }
+  }
+
+  const fetchPick = (pick: Pick) => ("page" in pick ? keepPage(pick.page) : keep(pick.library))
+
+  /** Fetches down the list, three at a time, until `count` pictures are kept: a site may refuse its picture. */
+  async function gather(picks: readonly Pick[], count: number, kept: readonly FoundPicture[] = []) {
+    if (kept.length >= count || picks.length === 0) return kept.slice(0, count)
+    const batch = await Promise.all(picks.slice(0, AT_ONCE).map(fetchPick))
+    return gather(picks.slice(AT_ONCE), count, [...kept, ...batch.flatMap((picture) => picture ?? [])])
+  }
+
   /** Keeps the folder from growing without end: beyond `KEPT` pictures the oldest are removed. */
   async function tidy() {
     const names = await readdir(options.folder).catch(() => [])
@@ -324,7 +384,7 @@ export function createPictureSearch(options: {
   const tool: HubTool = {
     name: "image_search",
     description:
-      "Find real pictures on the web and show them to the user: a product, a place, a person, an animal, an object. Use it whenever the user wants to see what a real thing looks like. Give two or three key words, not a sentence.",
+      "Find real pictures on the web and show them to the user: a product, a place, a person, an animal, an object. They come from shops, makers, news sites and Wikimedia. Use it whenever the user wants to see what a real thing looks like. Give two or three key words, not a sentence.",
     parameters: {
       type: "object",
       properties: {
@@ -332,7 +392,7 @@ export function createPictureSearch(options: {
           type: "string",
           description: 'Two or three key words naming the thing, for example "MagSafe 3 connector" or "red panda".',
         },
-        count: { type: "integer", minimum: 1, maximum: MOST, description: "How many pictures. Default 3." },
+        count: { type: "integer", minimum: 1, maximum: MOST, description: "How many pictures. Default 4." },
       },
       required: ["query"],
     },
@@ -346,23 +406,28 @@ export function createPictureSearch(options: {
           failed: true,
         }
       const wanted = typeof args.count === "number" ? Math.round(args.count) : Number.parseInt(String(args.count), 10)
-      const count = Number.isFinite(wanted) ? Math.min(Math.max(wanted, 1), MOST) : 3
+      const count = Number.isFinite(wanted) ? Math.min(Math.max(wanted, 1), MOST) : options.pages ? 4 : 3
       state.limited = false
       const slowDown = {
         text: "Wikimedia, where the pictures come from, asked Bunker to slow down. Tell the user to ask again in a minute.",
         failed: true,
       }
-      const candidates = await find(query, count)
-      if (candidates.length === 0 && state.limited) return slowDown
-      if (candidates.length === 0)
+      const [library, pages] = await Promise.all([
+        find(query, count),
+        options.pages?.find(query, count).catch(() => []) ?? [],
+      ])
+      const picks: Pick[] = mixed(
+        pages.map((page) => ({ page })),
+        library.map((candidate) => ({ library: candidate })),
+      )
+      if (picks.length === 0 && state.limited) return slowDown
+      if (picks.length === 0)
         return {
           text: `No pictures were found for "${query}". Try once more with fewer or other key words.`,
           failed: true,
         }
       await mkdir(options.folder, { recursive: true })
-      const first = await Promise.all(candidates.slice(0, AT_ONCE).map(keep))
-      const rest = await Promise.all(candidates.slice(AT_ONCE).map(keep))
-      const pictures = [...first, ...rest].flatMap((picture) => picture ?? [])
+      const pictures = await gather(picks, count)
       if (pictures.length === 0 && state.limited) return slowDown
       if (pictures.length === 0)
         return {

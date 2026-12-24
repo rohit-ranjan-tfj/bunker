@@ -93,7 +93,7 @@ The set this project was built and tested with, on 16 GB:
 
 Things to try in Chat once a model is there:
 
-- "Show me what a red panda looks like." Real pictures appear in the conversation, with who made each one.
+- "Show me what a red panda looks like." Real pictures appear in the conversation, each with where it comes from.
 - "Draw a diagram of how a heat pump works." The diagram is drawn in place.
 - "Make a picture of a lighthouse in a storm." The image model paints one in a minute or two.
 - "Remind me at 6 pm to call the bank."
@@ -124,12 +124,13 @@ After that the phone opens `https://<your Mac's name>.local:4097` whenever it is
 
 Models run on the Mac, and conversations, files and pictures stay in the `data` folder. What can go out, and only when you allow it:
 
-| What                       | Goes to              | When                                                 |
-| -------------------------- | -------------------- | ---------------------------------------------------- |
-| Model search and downloads | Hugging Face         | When you search or download in the Models pane       |
-| Web search words           | DuckDuckGo           | When an agent searches the web                       |
-| Picture search words       | Wikimedia            | When an agent looks for real pictures                |
-| Addresses of pages         | The sites themselves | When an agent opens a page; it asks first by default |
+| What                                  | Goes to                             | When                                                 |
+| ------------------------------------- | ----------------------------------- | ---------------------------------------------------- |
+| Model search and downloads            | Hugging Face                        | When you search or download in the Models pane       |
+| Web search words                      | DuckDuckGo                          | When an agent searches the web                       |
+| Picture search words                  | DuckDuckGo, Wikimedia               | When an agent looks for real pictures                |
+| A request naming Bunker, nothing else | Up to eight sites that search finds | To fetch the picture each page shows                 |
+| Addresses of pages                    | The sites themselves                | When an agent opens a page; it asks first by default |
 
 **Settings, Privacy** has one switch for what agents may do on the web (off, ask every time, search freely, or free) and an **offline lock** that blocks all of the above at once. Commands an agent runs are confined by the macOS sandbox to the conversation's folder.
 
@@ -161,7 +162,7 @@ Set `BUNKER_HOME` to keep the data somewhere else and `BUNKER_PORT` for another 
 - Small models make mistakes. A 4B model is quick and good for chat, summaries and simple tool use. Coding agents on models this size fail often; a 9B model does better and is slower.
 - On a MacBook Air M5: Qwen3.5 4B writes about 47 tokens a second (some 35 words) and Qwen3.5 9B about 27. A made picture takes one to two and a half minutes.
 - Browser agents are slow and sometimes click the wrong thing.
-- Real pictures come from Wikimedia, which has most things and not everything, and allows only a few searches a minute.
+- Real pictures come from Wikimedia and from the pages a web search finds. Big shops turn programs away some of the time, and some pages offer a title card where you hoped for a photo. Google's picture search is not used: Google has closed its search service for programs to new users, and its pages forbid programs. Wikimedia allows only a few searches a minute.
 - A Mac without a fan slows down on long jobs as it warms.
 
 ## More

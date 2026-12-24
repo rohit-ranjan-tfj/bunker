@@ -116,7 +116,8 @@ export function webRules(web: WebAccess): Rule[] {
   return [
     web === "ask" ? ask("websearch") : allow("websearch"),
     web === "allow" ? allow("webfetch") : ask("webfetch"),
-    // A picture search sends a few words, like a web search, and fetches only from Wikimedia.
+    // A picture search sends a few words, like a web search. The pages it then opens are the ones the search
+    // found, never an address the model wrote, so nothing of the conversation can leave in one.
     web === "ask" ? ask("bunker_image_search") : allow("bunker_image_search"),
   ]
 }

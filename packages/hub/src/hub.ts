@@ -19,6 +19,7 @@ import { createEvents } from "./events"
 import { createFiles } from "./files"
 import { createImagesRoutes } from "./images"
 import { createPictureSearch } from "./picture-search"
+import { createWebPictures } from "./web-pictures"
 import { createLibrary } from "./library"
 import { createPreviews } from "./preview"
 import { createPersonal, type Merger, type Trainer } from "./personal"
@@ -332,6 +333,7 @@ export async function createHub(options: HubOptions = {}) {
       folder: path.join(home.files, "found"),
       web: privacy.web,
       contact: process.env.BUNKER_CONTACT,
+      pages: createWebPictures({}),
     }).tool,
   )
   createPreviews({ router, prefix, offline: privacy.offline })
