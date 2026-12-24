@@ -43,6 +43,8 @@ describe("web rules for agents", () => {
       // Real pictures are found like a search: a few words out, pictures back.
       expect(effect(agent.permissions, "bunker_image_search")).toBe("allow")
       expect(agent.system).toContain("bunker_image_search")
+      expect(effect(agent.permissions, "bunker_research")).toBe("allow")
+      expect(agent.system).toContain("bunker_research")
     })
     expect(agents.chat.system).toContain("mermaid")
     expect(agents.chat.system).toContain("```chart\n{")
@@ -62,6 +64,7 @@ describe("web rules for agents", () => {
       "bunker_browser",
       "bunker_image_generate",
       "bunker_image_search",
+      "bunker_research",
     ].forEach((action) => expect(effect(explore.permissions, action)).toBe("deny"))
   })
 
@@ -80,9 +83,14 @@ describe("web rules for agents", () => {
   })
 
   test("ask asks for each web tool, allow asks for none", () => {
-    expect(webRules("ask").map((rule) => rule.effect)).toEqual(["ask", "ask", "ask"])
-    expect(webRules("allow").map((rule) => rule.effect)).toEqual(["allow", "allow", "allow"])
+    expect(webRules("ask").map((rule) => rule.effect)).toEqual(["ask", "ask", "ask", "ask"])
+    expect(webRules("allow").map((rule) => rule.effect)).toEqual(["allow", "allow", "allow", "allow"])
     expect(effect(bunkerAgents("ask").chat.permissions, "bunker_image_search")).toBe("ask")
+    // Research opens the pages its searches find, so under "ask" the run itself is asked about first.
+    expect(effect(bunkerAgents("ask").chat.permissions, "bunker_research")).toBe("ask")
+    expect(effect(bunkerAgents("search").chat.permissions, "bunker_research")).toBe("allow")
+    expect(effect(bunkerAgents("off").chat.permissions, "bunker_research")).toBe("deny")
+    expect(bunkerAgents("off").chat.system).not.toContain("bunker_research")
   })
 
   test("the web setting never loosens what an agent may do to files", () => {

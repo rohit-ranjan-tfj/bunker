@@ -2,6 +2,8 @@
 // read; a task's item leads back to the conversation or swarm run it came from.
 
 import { Markdown } from "@bunker/session-ui/markdown"
+// What a result may hold besides words: diagrams, charts and pictures are drawn by these.
+import "@/session/embeds"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import type { InboxItem } from "@/hub/client"
 import { useHub } from "@/hub/store"

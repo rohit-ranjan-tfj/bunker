@@ -18,7 +18,7 @@ The photos in the first screenshot are from Wikimedia Commons: Mathias Appel (CC
 | Work        | An agent in a folder you choose: reads and writes documents, analyses spreadsheets with charts, uses the browser.                                  |
 | Code        | A coding agent in a project folder: edits shown as diffs, a terminal, approvals, checkpoints you can go back to.                                   |
 | Images      | Make and edit pictures with FLUX, with a gallery.                                                                                                  |
-| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, explore then implement.                                      |
+| Swarms      | Several small agents on one job: vote, map and combine, draft and critique, research, web research, explore then implement.                        |
 | Arena       | One question to several models, answers side by side.                                                                                              |
 | Browser     | An agent drives its own Chromium while you watch, and you can take over. It asks before sending a form or downloading.                             |
 | Knowledge   | Your folders and old ChatGPT or Claude exports made searchable with citations; memories about you; an offline reference library.                   |
@@ -30,6 +30,7 @@ The photos in the first screenshot are from Wikimedia Commons: Mathias Appel (CC
 
 Also built in:
 
+- **Research with sources.** Ask for research and Bunker searches the web, reads about eight pages, and writes a report in which each claim links to the page it came from, with pictures and the list of sources. It can run at a set time and leave the report in the Inbox.
 - **History** across every pane, with search, pin, rename and export.
 - **Previews.** A web page, a document or a table an agent writes opens beside the conversation. Diagrams (Mermaid), drawings (SVG), charts of numbers, maths and pictures appear inside it.
 - **Voice.** Dictation, read-aloud, and transcription of audio and video files.
@@ -96,6 +97,7 @@ Things to try in Chat once a model is there:
 - "Show me what a red panda looks like." Real pictures appear in the conversation, each with where it comes from. A model that can see looks at them first and leaves out the ones that are not a red panda.
 - "Draw a diagram of how a heat pump works." The diagram is drawn in place.
 - "Chart my monthly budget: rent 1400, food 520, transport 180." A chart appears in the conversation, with the numbers one click away as a table.
+- "Research whether standing desks are good for your health, and give me a report." About two minutes later a report appears with its sources linked, pictures from the pages, and a short summary.
 - "Make a picture of a lighthouse in a storm." The image model paints one in a minute or two.
 - "Remind me at 6 pm to call the bank."
 
@@ -125,13 +127,14 @@ After that the phone opens `https://<your Mac's name>.local:4097` whenever it is
 
 Models run on the Mac, and conversations, files and pictures stay in the `data` folder. What can go out, and only when you allow it:
 
-| What                                  | Goes to                             | When                                                 |
-| ------------------------------------- | ----------------------------------- | ---------------------------------------------------- |
-| Model search and downloads            | Hugging Face                        | When you search or download in the Models pane       |
-| Web search words                      | DuckDuckGo                          | When an agent searches the web                       |
-| Picture search words                  | DuckDuckGo, Wikimedia               | When an agent looks for real pictures                |
-| A request naming Bunker, nothing else | Up to eight sites that search finds | To fetch the picture each page shows                 |
-| Addresses of pages                    | The sites themselves                | When an agent opens a page; it asks first by default |
+| What                                                 | Goes to                                           | When                                                    |
+| ---------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| Model search and downloads                           | Hugging Face                                      | When you search or download in the Models pane          |
+| Web search words                                     | DuckDuckGo                                        | When an agent searches the web                          |
+| Picture search words                                 | DuckDuckGo, Wikimedia                             | When an agent looks for real pictures                   |
+| A request naming Bunker, nothing else                | Up to eight sites that search finds               | To fetch the picture each page shows                    |
+| Research: search words, then a request naming Bunker | DuckDuckGo, then up to 24 pages the searches find | When you ask for research or start a Web research swarm |
+| Addresses of pages                                   | The sites themselves                              | When an agent opens a page; it asks first by default    |
 
 **Settings, Privacy** has one switch for what agents may do on the web (off, ask every time, search freely, or free) and an **offline lock** that blocks all of the above at once. Commands an agent runs are confined by the macOS sandbox to the conversation's folder.
 
@@ -163,6 +166,7 @@ Set `BUNKER_HOME` to keep the data somewhere else and `BUNKER_PORT` for another 
 - Small models make mistakes. A 4B model is quick and good for chat, summaries and simple tool use. Coding agents on models this size fail often; a 9B model does better and is slower.
 - On a MacBook Air M5: Qwen3.5 4B writes about 47 tokens a second (some 35 words) and Qwen3.5 9B about 27. A made picture takes one to two and a half minutes.
 - Browser agents are slow and sometimes click the wrong thing.
+- A research report is as good as the pages it found and the small model that read them. Each claim links to its page so you can check it; a claim often rests on a single page.
 - Real pictures come from Wikimedia and from the pages a web search finds. Big shops turn programs away some of the time, and some pages offer a title card where you hoped for a photo. A model that can see (Qwen3.5 can) looks at each picture before it is shown and leaves out title cards and wrong pictures, which adds two to five seconds; it is a small model and is sometimes wrong. Google's picture search is not used: Google has closed its search service for programs to new users, and its pages forbid programs. Wikimedia allows only a few searches a minute.
 - A Mac without a fan slows down on long jobs as it warms.
 

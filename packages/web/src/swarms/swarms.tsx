@@ -2,6 +2,8 @@
 // agent is one request to the same model, as many at once as the model has parallel slots.
 
 import { Markdown } from "@bunker/session-ui/markdown"
+// What a result may hold besides words: diagrams, charts and pictures are drawn by these.
+import "@/session/embeds"
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import type {

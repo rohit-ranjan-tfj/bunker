@@ -25,6 +25,13 @@ export type Client = {
 
 const Context = createContext<Client>()
 
+/** The signed-in fetch, kept for drawing code that runs outside any component. */
+const signedIn: { fetch?: Client["fetch"] } = {}
+
+/** Fetch a server path with credentials from anywhere in the app, once someone is signed in. */
+export const signedFetch: Client["fetch"] = (path, init) =>
+  signedIn.fetch ? signedIn.fetch(path, init) : Promise.reject(new Error("Not signed in."))
+
 export function ClientProvider(props: ParentProps<{ authorization: string }>) {
   const headers = { authorization: props.authorization }
   const api = OpenCode.make({ baseUrl, headers })
@@ -44,6 +51,7 @@ export function ClientProvider(props: ParentProps<{ authorization: string }>) {
     fetch: (path, init) =>
       fetch(`${baseUrl}${path}`, { ...init, headers: { ...headers, ...(init?.headers as Record<string, string>) } }),
   }
+  signedIn.fetch = client.fetch
   return <Context.Provider value={client}>{props.children}</Context.Provider>
 }
 

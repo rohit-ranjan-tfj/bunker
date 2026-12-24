@@ -8,11 +8,13 @@ import {
   createFileStore,
   createSwarm,
   SwarmError,
+  templates,
   type Complete,
   type Run,
   type RunSession,
   type SourceDocument,
   type SwarmEvent,
+  type Template,
 } from "@bunker/swarm"
 import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
@@ -36,6 +38,8 @@ export type SwarmsOptions = {
   readonly fetch?: typeof fetch
   /** One full agent session, for templates whose agents need tools. */
   readonly runSession?: RunSession
+  /** Templates of the hub's own, offered after the built-in ones: those that need the web. */
+  readonly templates?: readonly Template[]
 }
 
 const statuses: Record<SwarmError["code"], number> = {
@@ -95,6 +99,7 @@ export function createSwarms(options: SwarmsOptions) {
   const current = { model: "" }
 
   const swarm = createSwarm({
+    templates: [...templates, ...(options.templates ?? [])],
     complete,
     runSession: options.runSession,
     // The read-only agent and the one that may change files, by the names in the harness config.

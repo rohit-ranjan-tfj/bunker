@@ -653,3 +653,41 @@ D47 and D48 ended with the same gap: the chat model could not see the pictures i
 **Measured (Qwen3.5 4B, M5 Air).** One picture alone: 1.4 s. Six together: 4.6 to 5.0 s. Whole searches, with the looking inside them: "Sony WH-1000XM5 headphones" 9.1 s (1.9 s looking at two), "red panda" 9.1 s (4.6 s, six), "Dyson V15 vacuum" 16.2 s (4.9 s, six). Shown six stored pictures and asked for a Dyson vacuum, it accepted the one vacuum and rejected five laptops and parts. For "MacBook Air charging port" it left out electron365.com's title card, which D48 had shown, and described the Amazon part as "a flexible ribbon cable" where the title had only a product name.
 
 Not good: it accepted a 2008 MacBook's logic board as a MacBook Air charging port. A 4B model judges loosely.
+
+## D51: Research on the web, with a report that cites its pages
+
+Asked to research something, a chat agent had one web search and its own memory. The swarm template called research answered only from texts handed to it.
+
+**What was built.**
+
+- `packages/hub/src/web-open.ts`: the careful way of opening a web page, moved out of the picture search so both use it. Public addresses only, checked again at every redirect; each site's rules for programs obeyed; no cookies; a time limit.
+- `packages/hub/src/web-read.ts`: a page's words without its menus, scripts, forms and footers. It prefers the page's `<article>` or `<main>`, keeps lines long enough to be sentences, and gives up on a page with under 400 characters of text (a sign-in wall or a page drawn by scripts).
+- `packages/hub/src/research.ts`: a swarm template, "Web research", and the tool `bunker_research` that starts it from a conversation. One run:
+  1. A planner writes up to three searches. The question's own words are always searched too, so a planner that answers nonsense still leaves one search.
+  2. The searches run one after another, 700 ms apart. Pages are chosen in turn from each search, one page a site, leaving out files, video and social sites.
+  3. Half as many pages again as asked for are opened, since some sites turn programs away. Each has 15 seconds.
+  4. The existing research template does the thinking, with the pages as numbered sources: plan the parts, answer each part from the pages that match it, write one answer.
+  5. Code, not the model, writes the report: the answer with each `[2]` made a link to its page, sources numbered in the order they are first cited, the pages read and not cited, the searches made, a diagram of how the question was split, and up to three of the pages' own pictures. With a model that can see, title cards are left out (D50).
+  6. The report is saved in `data/files/research` as Markdown.
+
+**Choices.**
+
+- A swarm template, not a new kind of job. A run then appears on the Swarms board, can be stopped there, can be scheduled with "Later…" (once or repeating, result to the Inbox) and counts in Usage, with no new machinery.
+- Code writes the links and the source list. A 4B or 9B model asked to write a list of sources invents some of them. The models here only ever write a source's number; a number with no page behind it is left as plain text and is not counted.
+- The report is shown in the conversation itself, under the step, read from the saved file. The first version gave the report's words to the chat model and asked for a summary: Qwen3.5 9B rewrote the whole report in its own words, with no links and with details that were not in it. Now the tool's answer ends with the instruction to add two or three sentences, and it does.
+- Starting a run is the go-ahead to open the pages its searches find. With the web set to "ask" the run itself is asked about first; with the web off there is no research.
+- The diagram is a flowchart. Mermaid's mind map drew grey shapes with cut-off words in this app.
+
+**Also fixed.** Mermaid 13 sizes each box by measuring its words on a canvas, and it was given the font name "inherit", which a canvas cannot use: boxes were sized for 10-pixel text and drawn with 16-pixel text. Wrapped labels overlapped. The page's real font is now passed (`packages/web/src/session/diagram.ts`). This affected every diagram in a conversation with a label long enough to wrap.
+
+**Measured (M5 Air, 24 December 2026).**
+
+| Question                                             | Model      | Pages read | Cited | Time to report |
+| ---------------------------------------------------- | ---------- | ---------- | ----- | -------------- |
+| Heat pump or gas boiler in a cold climate            | Qwen3.5 4B | 8          | 5     | 102 s          |
+| Keeping a sourdough starter alive for two weeks away | Qwen3.5 9B | 8          | 3     | 82 s           |
+| Are standing desks good for your health              | Qwen3.5 9B | 12         | 8     | 95 s           |
+
+From a conversation the third took 1 min 55 s in all, with the model's choice of tool before and its two sentences after. A run uses about 11,000 tokens of reading and 2,000 of writing.
+
+Not good: two sites used the same stock photo and the report showed it twice. The reports mix currencies and countries when the pages do (dollars and pounds in the heat pump report), and say so only sometimes. Four parts are answered from at most a few pages each, so a claim usually rests on one page: the report's first line tells the reader to check what matters.

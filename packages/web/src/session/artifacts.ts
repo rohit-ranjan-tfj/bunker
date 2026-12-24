@@ -166,6 +166,9 @@ export function madePicture(output: string) {
   return /saved as (\/.+?\.(?:png|jpe?g|webp))(?=[\s.]|$)/i.exec(output)?.[1]
 }
 
+/** Where the research tool says it kept its report. */
+export const researchReport = (output: string) => /^Report: (\/.+\.md)$/m.exec(output)?.[1]
+
 /** What a run of the analysis tool saved. The tool lists it, one full path to a line. */
 export function savedFiles(output: string) {
   return Array.from(output.matchAll(/^- (\/.+?) \([\d,]+ (?:bytes|KB)\)$/gm), (match) => match[1])
@@ -207,6 +210,12 @@ function fromTool(part: Extract<Part, { type: "tool" }>, directory: string): Art
       file: picture.file,
       open: false,
     }))
+  if (part.tool === "bunker_research") {
+    // The research tool says where it kept the report, on a line of its own.
+    const report = researchReport(part.state.output)
+    const shown = report ? fromFile(report, directory) : undefined
+    return shown ? [{ ...shown, title: "Research report" }] : []
+  }
   if (part.tool === "bunker_python") {
     // The analysis tool lists what a run saved, one full path to a line.
     return savedFiles(part.state.output).flatMap((file) => fromFile(file, directory) ?? [])
@@ -325,4 +334,38 @@ export function formulas(tex: string): string[] {
       .trim()
   })
   return (found.length > 0 ? found : [body]).filter((item) => item.length > 0)
+}
+
+/** One picture of a `pictures` block: a file Bunker keeps, and what to say under it. */
+export type ListedPicture = { file: string; title: string; source?: string; credit?: string; seen?: string }
+
+/** The pictures a block lists. Only files that are pictures count, and only web addresses become links. */
+export function readPictures(source: string): ListedPicture[] {
+  const listed: unknown = (() => {
+    try {
+      return JSON.parse(source)
+    } catch {
+      return undefined
+    }
+  })()
+  if (!Array.isArray(listed)) return []
+  return listed
+    .flatMap((item: unknown): ListedPicture[] => {
+      if (typeof item !== "object" || item === null) return []
+      const entry = item as Record<string, unknown>
+      const word = (name: string) => (typeof entry[name] === "string" ? entry[name].trim() : "")
+      const file = word("file")
+      if (!file.startsWith("/") || !/\.(png|jpe?g|webp|gif)$/i.test(file)) return []
+      const source = word("source")
+      return [
+        {
+          file,
+          title: word("title") || "Picture",
+          source: /^https:\/\//i.test(source) && URL.canParse(source) ? source : undefined,
+          credit: word("credit") || undefined,
+          seen: word("seen") || undefined,
+        },
+      ]
+    })
+    .slice(0, 6)
 }

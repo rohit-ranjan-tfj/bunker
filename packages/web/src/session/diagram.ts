@@ -13,9 +13,8 @@ const isFlowchart = (source: string) => /^\s*(?:%%[^\n]*\n\s*)*(flowchart|graph)
  */
 export function repairDiagram(source: string) {
   if (!isFlowchart(source)) return source
-  return source.replace(
-    /(?<!\[)\[(?![["(/\\])([^[\]"\n]*[(){}:;,#&|<>][^[\]"\n]*)\](?!\])/g,
-    (whole, label: string) => (/^\w*$/.test(label) ? whole : `["${label.trim()}"]`),
+  return source.replace(/(?<!\[)\[(?![["(/\\])([^[\]"\n]*[(){}:;,#&|<>][^[\]"\n]*)\](?!\])/g, (whole, label: string) =>
+    /^\w*$/.test(label) ? whole : `["${label.trim()}"]`,
   )
 }
 
@@ -30,7 +29,9 @@ export async function drawDiagram(source: string): Promise<{ svg?: string; error
     startOnLoad: false,
     securityLevel: "strict",
     theme: dark ? "dark" : "neutral",
-    fontFamily: "inherit",
+    // The page's own font by name. The library sizes each box by measuring its text, and it cannot measure
+    // "inherit": boxes then come out too small and wrapped lines overlap.
+    fontFamily: getComputedStyle(document.body).fontFamily || "sans-serif",
   })
   const attempt = (text: string) => {
     state.count += 1

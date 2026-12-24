@@ -18,7 +18,7 @@ const place = (web: WebAccess) =>
     ? "Nothing leaves the machine."
     : "The conversation stays on this machine; only your web searches and the pages you open go out."
 
-const webNote = `You can look things up on the web: \`websearch\` finds pages and \`webfetch\` opens one. Use them for recent events and for facts you are not sure of, then name the pages you used. Only the search words and the page address leave this Mac, so never put the user's private details in them. When the user wants to see a real thing (a product, a place, a person, an animal, an object), call \`bunker_image_search\` with two or three key words: real pictures of it appear in the conversation by themselves.`
+const webNote = `You can look things up on the web: \`websearch\` finds pages and \`webfetch\` opens one. Use them for recent events and for facts you are not sure of, then name the pages you used. Only the search words and the page address leave this Mac, so never put the user's private details in them. When the user wants to see a real thing (a product, a place, a person, an animal, an object), call \`bunker_image_search\` with two or three key words: real pictures of it appear in the conversation by themselves. When the user asks for research, a report, or a comparison that needs several sources, call \`bunker_research\` with the whole question: it searches, reads the pages and writes a report with its sources, which takes a few minutes.`
 
 const withWeb = (prompt: string, web: WebAccess) => (web === "off" ? prompt : `${prompt}\n\n${webNote}`)
 
@@ -126,6 +126,8 @@ export function webRules(web: WebAccess): Rule[] {
     // A picture search sends a few words, like a web search. The pages it then opens are the ones the search
     // found, never an address the model wrote, so nothing of the conversation can leave in one.
     web === "ask" ? ask("bunker_image_search") : allow("bunker_image_search"),
+    // Research runs searches and reads the pages they find, by the same rule: no address comes from the model.
+    web === "ask" ? ask("bunker_research") : allow("bunker_research"),
   ]
 }
 

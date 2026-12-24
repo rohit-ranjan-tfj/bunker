@@ -21,6 +21,9 @@ import { createImagesRoutes } from "./images"
 import { createPictureSearch } from "./picture-search"
 import { createLook } from "./picture-look"
 import { createWebPictures } from "./web-pictures"
+import { createWebOpener } from "./web-open"
+import { createPageReader } from "./web-read"
+import { researchTool, webResearch } from "./research"
 import { createLibrary } from "./library"
 import { createPreviews } from "./preview"
 import { createPersonal, type Merger, type Trainer } from "./personal"
@@ -294,10 +297,39 @@ export async function createHub(options: HubOptions = {}) {
   })
   analysis.tools.forEach(tools.add)
   holder.analysis = analysis
+  // One opener for every reader of the web, so each site's rules for programs are read once.
+  const opener = createWebOpener({})
+  const look = createLook({
+    complete: createComplete({ gateway: engines.gateway }),
+    // Only the model already in memory is asked, and only when it can see: no model is loaded for this.
+    async model() {
+      const loaded = engines.supervisor.state().loaded
+      const model = loaded && (await models.list()).find((item) => item.id === loaded.id)
+      return model && model.vision && model.role === "chat" && !model.purpose ? model.id : undefined
+    },
+  })
+  const pictureSearch = createPictureSearch({
+    folder: path.join(home.files, "found"),
+    web: privacy.web,
+    contact: process.env.BUNKER_CONTACT,
+    pages: createWebPictures({ opener }),
+    look,
+  })
   const swarms = createSwarms({
     home,
     router,
     emit: events.emit,
+    templates: [
+      webResearch({
+        access: privacy.web,
+        search: opener.search,
+        read: createPageReader(opener),
+        picture: pictureSearch.keepPage,
+        look,
+        folder: path.join(home.files, "research"),
+        now: options.now,
+      }),
+    ],
     gateway: engines.gateway,
     models: () => models.list(),
     defaultModel: engines.defaultModel,
@@ -329,22 +361,23 @@ export async function createHub(options: HubOptions = {}) {
     ...options.images,
   })
   tools.add(pictures.tool)
+  tools.add(pictureSearch.tool)
   tools.add(
-    createPictureSearch({
-      folder: path.join(home.files, "found"),
-      web: privacy.web,
-      contact: process.env.BUNKER_CONTACT,
-      pages: createWebPictures({}),
-      look: createLook({
-        complete: createComplete({ gateway: engines.gateway }),
-        // Only the model already in memory is asked, and only when it can see: no model is loaded for this.
-        async model() {
-          const loaded = engines.supervisor.state().loaded
-          const model = loaded && (await models.list()).find((item) => item.id === loaded.id)
-          return model && model.vision && model.role === "chat" && !model.purpose ? model.id : undefined
-        },
-      }),
-    }).tool,
+    researchTool({
+      access: privacy.web,
+      async run(input) {
+        // The model already in memory does the work: the conversation that asked is waiting on it anyway.
+        const loaded = engines.supervisor.state().loaded
+        const run = await swarms.start({
+          template: "webResearch",
+          input,
+          model: loaded?.id,
+          title: input.question.replace(/\s+/g, " ").slice(0, 80),
+        })
+        const done = await swarms.swarm.wait(run.id)
+        return { status: done.status, text: done.result?.text, data: done.result?.data, error: done.error }
+      },
+    }),
   )
   createPreviews({ router, prefix, offline: privacy.offline })
   const arena = createArena({

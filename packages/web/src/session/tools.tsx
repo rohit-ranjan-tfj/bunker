@@ -3,12 +3,15 @@
 
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { parseFound } from "@bunker/hub/found"
-import type { ImageJob } from "@bunker/hub/api"
+import type { FileContent, ImageJob } from "@bunker/hub/api"
 import { BasicTool, GenericTool } from "@bunker/session-ui/basic-tool"
+import { Markdown } from "@bunker/session-ui/markdown"
 import { ToolRegistry } from "@bunker/session-ui/message-part"
 import { useHub } from "@/hub/store"
 import { useClient } from "@/server/client"
-import { madePicture, savedPictures } from "./artifacts"
+import { madePicture, researchReport, savedPictures } from "./artifacts"
+// A report holds pictures and a diagram as blocks, which these draw.
+import "./embeds"
 
 /**
  * A picture kept in Bunker's data folder, fetched through the signed-in connection and shown from memory. A click
@@ -93,6 +96,66 @@ ToolRegistry.register({
               )}
             </For>
           </div>
+        </Show>
+      </>
+    )
+  },
+})
+
+/**
+ * A research report, read from the file the run kept and shown in the conversation itself. Code wrote it from
+ * what the agents found, so its links and sources are the real ones; the model only adds a few words after it.
+ */
+function Report(props: { file: string }) {
+  const hub = useHub()
+  const [text, setText] = createSignal<string>()
+  const [failed, setFailed] = createSignal(false)
+  createEffect(
+    on(
+      () => props.file,
+      (file) => {
+        setFailed(false)
+        void hub.api
+          .get<FileContent>(`/files/read?${new URLSearchParams({ path: file })}`)
+          .then((read) => (read.kind === "text" ? setText(read.text) : setFailed(true)))
+          .catch(() => setFailed(true))
+      },
+    ),
+  )
+  return (
+    <Show when={!failed()} fallback={<p class="bk-embed-note">The report is no longer kept on this Mac.</p>}>
+      <Show when={text()}>
+        {(report) => (
+          <section class="bk-report" aria-label="Research report">
+            <Markdown text={report()} />
+          </section>
+        )}
+      </Show>
+    </Show>
+  )
+}
+
+ToolRegistry.register({
+  name: "bunker_research",
+  render(props) {
+    const question = () => (typeof props.input.question === "string" ? props.input.question : "")
+    const running = () => props.status === "pending" || props.status === "running"
+    return (
+      <>
+        <BasicTool
+          icon="magnifying-glass"
+          status={props.status}
+          trigger={{ title: "Web research", subtitle: question() }}
+          hideDetails
+        />
+        <Show when={running()}>
+          <p class="bk-embed-note">
+            Searching the web, reading the pages and writing a report. This takes a few minutes; the agents at work are
+            on the Swarms pane.
+          </p>
+        </Show>
+        <Show when={props.status === "completed" ? researchReport(props.output ?? "") : undefined}>
+          {(file) => <Report file={file()} />}
         </Show>
       </>
     )

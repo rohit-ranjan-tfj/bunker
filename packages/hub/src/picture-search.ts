@@ -457,5 +457,5 @@ export function createPictureSearch(options: {
     },
   }
 
-  return { tool, find }
+  return { tool, find, keepPage }
 }

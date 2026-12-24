@@ -9,6 +9,8 @@ import {
   madePicture,
   outsideFiles,
   parseTable,
+  readPictures,
+  researchReport,
   savedPictures,
 } from "./artifacts"
 
@@ -65,6 +67,12 @@ describe("what counts", () => {
     expect(kindOf("latex", "E = mc^2")).toBe("formula")
     expect(kindOf("chart", '{"type":"bar","labels":["A"],"values":[1]}')).toBe("chart")
     expect(kindOf("chart", "{}")).toBeUndefined()
+    expect(
+      researchReport(
+        "Research finished: 5 pages were read.\n\nReport: /Users/me/Bunker data/files/research/2026-12-24-heat pumps.md\n\nThe answer.",
+      ),
+    ).toBe("/Users/me/Bunker data/files/research/2026-12-24-heat pumps.md")
+    expect(researchReport("The research did not finish: it was stopped.")).toBeUndefined()
     expect(
       savedPictures(
         "Done.\nSaved for the user:\n- /Users/me/My Files/analysis/sales by month.png (48 KB)\n- /Users/me/My Files/analysis/clean.csv (2,113 bytes)",
@@ -229,5 +237,44 @@ describe("tables", () => {
     expect(parsed.rows.at(-1)).toEqual(["9"])
     expect(parsed.more).toBe(true)
     expect(parseTable(text, 50).more).toBe(false)
+  })
+})
+
+describe("pictures named in a block", () => {
+  test("only picture files Bunker keeps are shown, and only web addresses become links", () => {
+    const listed = readPictures(
+      JSON.stringify([
+        {
+          file: "/data/files/found/a.jpg",
+          title: " A jar ",
+          source: "https://a-site.com/x",
+          credit: "From a-site.com",
+          seen: "A jar",
+        },
+        { file: "/data/files/found/b.PNG", source: "javascript:alert(1)" },
+        { file: "/data/state/dev-password", title: "Not a picture" },
+        { file: "relative/c.jpg", title: "Not a full path" },
+        { file: "https://elsewhere.example/d.jpg", title: "Not on this Mac" },
+        "words",
+        null,
+      ]),
+    )
+    expect(listed).toEqual([
+      {
+        file: "/data/files/found/a.jpg",
+        title: "A jar",
+        source: "https://a-site.com/x",
+        credit: "From a-site.com",
+        seen: "A jar",
+      },
+      { file: "/data/files/found/b.PNG", title: "Picture", source: undefined, credit: undefined, seen: undefined },
+    ])
+  })
+
+  test("anything that is not a list of them gives none, and six is the most", () => {
+    expect(readPictures("not json")).toEqual([])
+    expect(readPictures('{"file":"/a.jpg"}')).toEqual([])
+    const many = Array.from({ length: 9 }, (_, index) => ({ file: `/data/${index}.jpg` }))
+    expect(readPictures(JSON.stringify(many))).toHaveLength(6)
   })
 })

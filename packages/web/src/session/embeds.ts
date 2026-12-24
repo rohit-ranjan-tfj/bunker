@@ -6,6 +6,8 @@ import { registerCodeEmbed } from "@bunker/session-ui/markdown"
 import { formulas } from "./artifacts"
 import { saysChart } from "./chart"
 import { mountChart } from "./chart-draw"
+import { signedFetch } from "@/server/client"
+import { readPictures } from "./artifacts"
 import { drawDiagram } from "./diagram"
 
 /** What a block's drawer is handed: its source, an empty element to fill, and a way to show the source. */
@@ -136,3 +138,64 @@ function formulaEmbed({ source, element, reveal }: Embedded) {
 }
 
 for (const language of ["latex", "tex", "katex", "math"]) registerCodeEmbed(language, formulaEmbed)
+
+/**
+ * Pictures Bunker keeps on this Mac, named in a block: a research report shows the pictures of its sources
+ * this way. Each is fetched through the signed-in connection, like every picture in a conversation.
+ */
+registerCodeEmbed("pictures", ({ source, element, reveal }) => {
+  const pictures = readPictures(source)
+  if (pictures.length === 0) {
+    problem(element, "This block names no pictures that Bunker keeps, so its source is shown.", reveal)
+    return
+  }
+  element.classList.add("bk-embed")
+  const grid = document.createElement("div")
+  grid.className = "bk-chat-pictures"
+  grid.dataset.count = String(Math.min(pictures.length, 3))
+  pictures.forEach((picture) => {
+    const figure = document.createElement("figure")
+    const frame = document.createElement("button")
+    frame.type = "button"
+    frame.className = "bk-chat-picture"
+    frame.setAttribute("aria-label", "Make the picture larger")
+    frame.addEventListener("click", () => {
+      const large = frame.dataset.large === undefined
+      if (large) frame.dataset.large = ""
+      if (!large) delete frame.dataset.large
+      frame.setAttribute("aria-label", large ? "Make the picture smaller" : "Make the picture larger")
+    })
+    const caption = document.createElement("figcaption")
+    const name = document.createElement(picture.source ? "a" : "span")
+    name.textContent = picture.title
+    if (name instanceof HTMLAnchorElement && picture.source) {
+      name.href = picture.source
+      name.target = "_blank"
+      name.rel = "noopener noreferrer"
+    }
+    caption.append(name)
+    if (picture.credit) {
+      const credit = document.createElement("span")
+      credit.textContent = picture.credit
+      caption.append(credit)
+    }
+    figure.append(frame, caption)
+    grid.append(figure)
+    void signedFetch(`/api/bunker/files/raw?${new URLSearchParams({ path: picture.file })}`)
+      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("unreadable"))))
+      .then((blob) => {
+        if (!blob.type.startsWith("image/")) throw new Error("not a picture")
+        const image = document.createElement("img")
+        image.alt = picture.seen ?? picture.title
+        image.src = URL.createObjectURL(blob)
+        frame.append(image)
+      })
+      .catch(() => {
+        const gone = document.createElement("div")
+        gone.className = "bk-chat-picture-gone"
+        gone.textContent = "This picture is no longer kept on this Mac."
+        frame.replaceWith(gone)
+      })
+  })
+  element.append(grid)
+})
